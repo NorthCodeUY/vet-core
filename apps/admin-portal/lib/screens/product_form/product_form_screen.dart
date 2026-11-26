@@ -50,6 +50,7 @@ class ProductFormScreen extends StatelessWidget {
   final ValueChanged<bool> onAllowBackorderChanged;
   final List<ProductVariant> variants;
   final VoidCallback onAddVariant;
+  final ValueChanged<int>? onEditVariant;
   final ValueChanged<int> onRemoveVariant;
   final VoidCallback onSubmit;
 
@@ -90,6 +91,7 @@ class ProductFormScreen extends StatelessWidget {
     required this.onAllowBackorderChanged,
     required this.variants,
     required this.onAddVariant,
+    this.onEditVariant,
     required this.onRemoveVariant,
     required this.onSubmit,
   });
@@ -178,6 +180,7 @@ class ProductFormScreen extends StatelessWidget {
               VariantsEditorSection(
                 variants: variants,
                 onAddVariant: onAddVariant,
+                onEditVariant: onEditVariant,
                 onRemoveVariant: onRemoveVariant,
               ),
               const SizedBox(height: 24),

@@ -196,10 +196,20 @@ class _VariantListItem extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
-                  ),
-                  const SizedBox(width: 4),
+                    
+                  ),    
+                  // Indicador visual de edición disponible al tocar la tarjeta
+                  if (onTap != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                  const SizedBox(width: 2),
                   IconButton(
-                    tooltip: 'Eliminar variante',
+                    tooltip: 'Eliminar variante',                  
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.delete_outline, size: 18),
                     color: colorScheme.error,

@@ -21,9 +21,55 @@ class ProductRepository {
   /// Cliente HTTP compartido configurado con base URL dinámica e interceptores JWT.
   final ApiClient _apiClient;
 
+  static List<ProductVariant>? _cachedVariantHistory;
+
   /// Crea el repositorio permitiendo inyectar un [ApiClient] en pruebas unitarias.
   ProductRepository({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
+
+
+
+
+
+
+
+
+  /// Obtiene un catálogo deduplicado de variantes previamente utilizadas en el
+  /// comercio para ofrecer autocompletado y evitar nombres inconsistentes.
+  ///
+  /// Consolida las variantes desde `/api/productos/admin/listado` sin requerir
+  /// cambios inmediatos de backend y mantiene caché en memoria de sesión.
+  Future<List<ProductVariant>> getVariantHistory({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh && _cachedVariantHistory != null) {
+      return _cachedVariantHistory!;
+    }
+
+    final products = await getProducts(skip: 0, limit: 200);
+    final uniqueByKey = <String, ProductVariant>{};
+
+    for (final product in products) {
+      for (final variant in product.variants) {
+        final name = variant.name.trim();
+        final type = variant.type.trim();
+        if (name.isEmpty) continue;
+
+        final key = '${type.toLowerCase()}::${name.toLowerCase()}';
+        uniqueByKey.putIfAbsent(key, () => variant);
+      }
+    }
+
+    final sorted = uniqueByKey.values.toList()
+      ..sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+
+    _cachedVariantHistory = List.unmodifiable(sorted);
+    return _cachedVariantHistory!;
+  }
+
+
 
   /// Sube una imagen (`image/jpeg`, `image/png` o `image/webp`, máx. 5 MB) a Cloudflare R2
   /// (`POST /api/productos/upload-imagen`) y devuelve la URL pública `img_url`.

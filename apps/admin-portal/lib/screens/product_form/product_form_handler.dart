@@ -1,51 +1,31 @@
 // apps/admin-portal/lib/screens/product_form/product_form_handler.dart
 // Propósito: Orquestar estado del formulario maestro de producto, subcategorías,
-// subida de imágenes a Cloudflare R2 y persistencia POST/PUT contra FastAPI.
+// variantes (SKUs) con historial, captura/subida de imágenes a R2 y persistencia POST/PUT.
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-
 
 import 'package:admin_portal/models/product/product.dart';
 import 'package:admin_portal/repositories/product_repository.dart';
 import 'package:admin_portal/repositories/subcategory_repository.dart';
-import 'package:admin_portal/screens/product_form/widgets/subcategory_form_dialog.dart';
-import 'product_form_screen.dart';
-
-
-
-
-
-
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 import 'package:admin_portal/screens/product_form/widgets/camera_capture_dialog.dart';
-
-
-
+import 'package:admin_portal/screens/product_form/widgets/subcategory_form_dialog.dart';
+import 'package:admin_portal/screens/product_form/widgets/variant_form_dialog.dart';
 import 'product_form_screen.dart';
-
-
-
-
-
-
-// Make sure ProductFormScreen is defined in product_form_screen.dart and exported properly.
-
-
-
 
 /// Controlador de estado (`Handler`) para el alta y edición integral de un [Product].
 ///
 /// Separa completamente la lógica de negocio de la UI pura ([ProductFormScreen]):
 /// - Precarga campos cuando recibe [productToEdit] (`PUT`) o inicializa valores base (`POST`).
 /// - Hidrata subcategorías desde `GET /api/subcategorias` y permite crear nuevas en vivo.
+/// - Hidrata historial de variantes del tenant para evitar duplicidad de nombres en SKUs.
 /// - Calcula el margen comercial de forma reactiva ante cambios de precio/costo.
-/// - Conserva imágenes remotas previas (R2), valida fotos nuevas locales (JPG/PNG/WEBP <= 5 MB),
-///   las sube a `POST /api/productos/upload-imagen` y envía `"imagenes": List<String>` al guardar.
+/// - Captura fotos desde cámara nativa (Mobile) o WebRTC (Web/Webcam) y galería,
+///   valida formato real (`JPG`/`PNG`/`WEBP` <= 5 MB), las sube a Cloudflare R2
+///   (`POST /api/productos/upload-imagen`) y envía `"imagenes": List<String>` al guardar.
 class ProductFormHandler extends StatefulWidget {
   /// Producto existente a editar; si es `null`, el formulario opera en modo creación.
   final Product? productToEdit;
@@ -103,16 +83,13 @@ class _PendingImageEntry {
   /// Retorna `true` si la imagen aún debe subirse al endpoint `/api/productos/upload-imagen`.
   bool get isLocal => localBytes != null;
 }
-//<!>Missing concrete implementation of 'State.build'.
-// Try implementing the missing method, or make the class abstract.
+
 class _ProductFormHandlerState extends State<ProductFormHandler> {
   // ===========================================================================
   // 1. DEPENDENCIAS Y CONTROLADORES DE TEXTO
   // ===========================================================================
 
   final _formKey = GlobalKey<FormState>();
-
-
 
   final _productRepository = ProductRepository();
   final _subcategoryRepository = SubcategoryRepository();
@@ -146,10 +123,52 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   bool _isAvailable = true;
   bool _onlyVariants = false;
   bool _allowBackorder = false;
-  List<ProductVariant> _variants = [];
-  /// Proyección de solo lectura con las fuentes visuales consumidas por `GalleryPickerSection`.
-  List<_PendingImageEntry> get galleryEntries => List.unmodifiable(_galleryEntries);
 
+  List<ProductVariant> _variants = [];
+  List<ProductVariant> _variantHistory = [];
+
+  /// Proyección inmutable de la galería actual consumida por [ProductFormScreen].
+  List<_PendingImageEntry> get galleryEntries =>
+      List.unmodifiable(_galleryEntries);
+
+  // ===========================================================================
+  // 3. CICLO DE VIDA (INICIALIZACIÓN Y LIMPIEZA)
+  // ===========================================================================
+
+  @override
+  void initState() {
+    super.initState();
+    final product = widget.productToEdit;
+
+    _initCategoryCatalog(product);
+    _initTextControllers(product);
+    if (product != null) {
+      _hydrateProductState(product);
+    }
+
+    // Calcula el margen inicial sin disparar setState() durante initState().
+    _marginPercentage = _computeMarginPercentage();
+    _salePriceController.addListener(_calculateMargin);
+    _costPriceController.addListener(_calculateMargin);
+
+    // Carga asíncrona de subcategorías e historial de variantes desde FastAPI.
+    _loadSubcategories();
+    _loadVariantHistory();
+  }
+
+  @override
+  void dispose() {
+    _salePriceController.removeListener(_calculateMargin);
+    _costPriceController.removeListener(_calculateMargin);
+    _nameController.dispose();
+    _barcodeController.dispose();
+    _descriptionController.dispose();
+    _salePriceController.dispose();
+    _costPriceController.dispose();
+    _stockController.dispose();
+    _minStockController.dispose();
+    super.dispose();
+  }
 
   /// Inicializa el catálogo base de categorías asegurando que el `cat_id`
   /// del producto editado siempre exista en el selector para evitar fallos de Dropdown.
@@ -172,16 +191,11 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       );
     }
 
-    _selectedCategoryId = product?.categoryId ?? _categories.first.id;
-    _selectedCategoryId = product?.categoryId ?? (_categories.isNotEmpty ? _categories.first.id : null);
+    _selectedCategoryId =
+        product?.categoryId ?? (_categories.isNotEmpty ? _categories.first.id : null);
+  }
 
-  
-  }// Fin _initCategoryCatalog(Product? product)
-
-
-
-
-  /// Inicializa los controladores de texto con valores existentes o por defecto.
+  /// Inicializa los controladores de texto con los valores del producto o valores por defecto.
   void _initTextControllers(Product? product) {
     _nameController = TextEditingController(text: product?.name ?? '');
     _barcodeController = TextEditingController(text: product?.barcode ?? '');
@@ -201,13 +215,6 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
         TextEditingController(text: product?.minStock?.toString() ?? '5');
   }
 
-
-
-
-
-
-
-
   /// Precarga banderas de vitrina, galería (portada primero), variantes y subcategorías.
   void _hydrateProductState(Product product) {
     _isVisible = product.isVisibleInShowcase;
@@ -217,11 +224,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
     // Ubica la imagen marcada como `img_principal` al inicio (índice 0) para mantenerla al editar.
     final sortedImages = [...product.images]
-      
-      
-      // ..sort((a, b) => (a.isFeatured ? 1 : 0).compareTo(b.isFeatured ? 1 : 0));
       ..sort((a, b) => (b.isFeatured ? 1 : 0).compareTo(a.isFeatured ? 1 : 0));
-
 
     _galleryEntries.addAll(
       sortedImages
@@ -233,37 +236,8 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     _selectedSubcategoryIds.addAll(product.subcategories.map((s) => s.id));
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  @override
-  void dispose() {
-    _salePriceController.removeListener(_calculateMargin);
-    _costPriceController.removeListener(_calculateMargin);
-    _nameController.dispose();
-    _barcodeController.dispose();
-    _descriptionController.dispose();
-    _salePriceController.dispose();
-    _costPriceController.dispose();
-    _stockController.dispose();
-    _minStockController.dispose();
-    super.dispose();
-  }
-
-
   // ===========================================================================
-  // 5. SUBCATEGORÍAS (CARGA, SELECCIÓN Y ALTA RÁPIDA)
+  // 4. SUBCATEGORÍAS (CARGA, SELECCIÓN Y ALTA RÁPIDA)
   // ===========================================================================
 
   /// Consulta `GET /api/subcategorias` e hidrata el catálogo disponible.
@@ -284,107 +258,6 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       if (mounted) setState(() => _isLoadingSubcategories = false);
     }
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-/// <!> Captura foto usando cámara nativa en Android/iOS o diálogo WebRTC (webcam/móvil) en Web.
-  Future<void> _pickFromCamera() async {
-    try {
-      final XFile? picked;
-      if (kIsWeb) {
-        picked = await CameraCaptureDialog.show(context);
-      } else {
-        picked = await _imagePicker.pickImage(
-          source: ImageSource.camera,
-          imageQuality: 85,
-          maxWidth: 1600,
-        );
-      }
-      if (picked == null || !mounted) return;
-      await _processPickedFile(picked);
-    } catch (e) {
-      if (!mounted) return;
-      _showErrorSnackBar('No se pudo abrir la cámara: $e');
-    }
-  }
-
-
-
-  /// <!> Valida tamaño (<= 5 MB) y formato real (JPG/PNG/WEBP) tanto de cámara como de galería.
-  Future<void> _processPickedFile(XFile picked) async {
-    final bytes = await picked.readAsBytes();
-    const maxBytes = 5 * 1024 * 1024;
-    if (bytes.lengthInBytes > maxBytes) {
-      _showErrorSnackBar('La imagen supera el límite máximo de 5 MB.');
-      return;
-    }
-
-    final detected = _detectImageFormat(
-      bytes: bytes,
-      fallbackMime: picked.mimeType,
-      fallbackName: picked.name,
-    );
-    if (detected == null) {
-      _showErrorSnackBar(
-        'Formato no soportado. Selecciona una imagen JPG, PNG o WEBP.',
-      );
-      return;
-    }
-
-    final dataUri = 'data:${detected.mime};base64,${base64Encode(bytes)}';
-    final safeName = picked.name.trim().isNotEmpty
-        ? picked.name.trim()
-        : 'producto_${DateTime.now().millisecondsSinceEpoch}.${detected.ext}';
-
-    if (!mounted) return;
-    setState(() {
-      _galleryEntries.add(
-        _PendingImageEntry.local(
-          dataUri: dataUri,
-          bytes: bytes,
-          filename: safeName,
-          mimeType: detected.mime,
-        ),
-      );
-    });
-  }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // ===========================================================================
-  // 3. CICLO DE VIDA (INICIALIZACIÓN Y LIMPIEZA)
-  // ===========================================================================
-
-
-
 
   /// Alterna la asignación de una subcategoría por su identificador único.
   void _toggleSubcategory(int subId) {
@@ -427,36 +300,10 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     });
   }
 
- 
- 
- 
+  // ===========================================================================
+  // 5. CÁLCULO FINANCIERO Y VARIANTES (SKUs CON HISTORIAL)
+  // ===========================================================================
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- 
   /// Calcula el porcentaje de margen bruto sobre costo sin mutar el árbol UI.
   double _computeMarginPercentage() {
     final sale = double.tryParse(_salePriceController.text) ?? 0.0;
@@ -471,81 +318,158 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     setState(() => _marginPercentage = nextMargin);
   }
 
-  /// Inserta una nueva variante editable usando el PVP actual como precio base.
-  void _addEmptyVariant() {
+  /// Carga en segundo plano el historial de variantes del tenant para autocompletado.
+  Future<void> _loadVariantHistory() async {
+    try {
+      final history = await _productRepository.getVariantHistory();
+      if (!mounted) return;
+      setState(() => _variantHistory = history);
+    } catch (_) {
+      // Falla silenciosa controlada: el usuario puede seguir creando variantes manualmente.
+    }
+  }
+
+  /// Abre el modal de creación de variante conectado al historial del comercio.
+  Future<void> _openAddVariantDialog() async {
+    final created = await VariantFormDialog.show(
+      context,
+      productId: widget.productToEdit?.id ?? 0,
+      defaultSalePrice: double.tryParse(_salePriceController.text) ?? 0.0,
+      defaultCostPrice: double.tryParse(_costPriceController.text),
+      variantHistory: _variantHistory,
+      existingVariants: _variants,
+    );
+
+    if (created == null || !mounted) return;
+
     setState(() {
-      _variants.add(
-        ProductVariant(
-          id: DateTime.now().millisecondsSinceEpoch,
-          productId: widget.productToEdit?.id ?? 0,
-          type: 'Presentación',
-          name: 'Nueva Variante',
-          salePrice: double.tryParse(_salePriceController.text) ?? 0.0,
-          stock: 10,
+      _variants = [..._variants, created];
+      _mergeIntoVariantHistory(created);
+    });
+  }
+
+  /// Abre el modal de edición precargado con la variante seleccionada en [index].
+  Future<void> _openEditVariantDialog(int index) async {
+    if (index < 0 || index >= _variants.length) return;
+
+    final updated = await VariantFormDialog.show(
+      context,
+      initialVariant: _variants[index],
+      productId: widget.productToEdit?.id ?? 0,
+      defaultSalePrice: double.tryParse(_salePriceController.text) ?? 0.0,
+      defaultCostPrice: double.tryParse(_costPriceController.text),
+      variantHistory: _variantHistory,
+      existingVariants: _variants,
+      editingIndex: index,
+    );
+
+    if (updated == null || !mounted) return;
+
+    setState(() {
+      final next = [..._variants];
+      next[index] = updated;
+      _variants = next;
+      _mergeIntoVariantHistory(updated);
+    });
+  }
+
+  /// Incorpora inmediatamente la variante recién creada o editada al historial en memoria.
+  void _mergeIntoVariantHistory(ProductVariant variant) {
+    final key =
+        '${variant.type.trim().toLowerCase()}::${variant.name.trim().toLowerCase()}';
+    final exists = _variantHistory.any(
+      (h) =>
+          '${h.type.trim().toLowerCase()}::${h.name.trim().toLowerCase()}' ==
+          key,
+    );
+    if (!exists) {
+      _variantHistory = [..._variantHistory, variant]
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    }
+  }
+
+  // ===========================================================================
+  // 6. GALERÍA MULTIMEDIA (CÁMARA MULTIPLATAFORMA, ARCHIVOS Y PORTADA)
+  // ===========================================================================
+
+  /// Captura foto usando cámara nativa en Mobile o diálogo WebRTC (webcam/móvil) en Web.
+  Future<void> _pickFromCamera() async {
+    try {
+      final XFile? picked;
+      if (kIsWeb) {
+        picked = await CameraCaptureDialog.show(context);
+      } else {
+        picked = await _imagePicker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+          maxWidth: 1600,
+        );
+      }
+      if (picked == null || !mounted) return;
+      await _processPickedFile(picked);
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('No se pudo abrir la cámara: $e');
+    }
+  }
+
+  /// Selecciona una imagen desde galería o explorador de archivos del dispositivo.
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (picked == null || !mounted) return;
+      await _processPickedFile(picked);
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('No se pudo seleccionar la imagen: $e');
+    }
+  }
+
+  /// Valida tamaño (`<= 5 MB`) y formato real (`JPG`, `PNG` o `WEBP`) de una captura/archivo
+  /// y genera un Data URI local para previsualización inmediata antes de subir a R2.
+  Future<void> _processPickedFile(XFile picked) async {
+    final bytes = await picked.readAsBytes();
+    const maxBytes = 5 * 1024 * 1024;
+    if (bytes.lengthInBytes > maxBytes) {
+      _showErrorSnackBar('La imagen supera el límite máximo de 5 MB.');
+      return;
+    }
+
+    final detected = _detectImageFormat(
+      bytes: bytes,
+      fallbackMime: picked.mimeType,
+      fallbackName: picked.name,
+    );
+    if (detected == null) {
+      _showErrorSnackBar(
+        'Formato no soportado. Selecciona una imagen JPG, PNG o WEBP.',
+      );
+      return;
+    }
+
+    final dataUri = 'data:${detected.mime};base64,${base64Encode(bytes)}';
+    final safeName = picked.name.trim().isNotEmpty
+        ? picked.name.trim()
+        : 'producto_${DateTime.now().millisecondsSinceEpoch}.${detected.ext}';
+
+    if (!mounted) return;
+    setState(() {
+      _galleryEntries.add(
+        _PendingImageEntry.local(
+          dataUri: dataUri,
+          bytes: bytes,
+          filename: safeName,
+          mimeType: detected.mime,
         ),
       );
     });
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// <!> creo qeu este es el viejo
- /// Selecciona imagen desde galería o explorador de archivos y la valida antes de previsualizar.
- Future<void> _pickImage(ImageSource source) async {
-   try {
-     final picked = await _imagePicker.pickImage(
-       source: source,
-       imageQuality: 85,
-       maxWidth: 1600,
-     );
-     if (picked == null || !mounted) return;
-     await _processPickedFile(picked);
-   } catch (e) {
-     if (!mounted) return;
-     _showErrorSnackBar('No se pudo seleccionar la imagen: $e');
-   }
- }
-
-
-
-
-
-
-
-
-
-
-
-
-  /// Promueve la imagen en [index] al índice `0` para fijarla como portada.
+  /// Promueve la imagen en [index] al índice `0` para fijarla como portada de vitrina.
   void _setFeaturedImage(int index) {
     if (index <= 0 || index >= _galleryEntries.length) return;
     setState(() {
@@ -554,7 +478,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     });
   }
 
-  /// Detecta el formato real (JPEG, PNG o WEBP) mediante magic bytes con fallback a MIME/extensión.
+  /// Detecta el formato real (`JPEG`, `PNG` o `WEBP`) mediante magic bytes con fallback a MIME/extensión.
   ({String mime, String ext})? _detectImageFormat({
     required Uint8List bytes,
     String? fallbackMime,
@@ -606,15 +530,15 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   // 7. VALIDACIÓN, SUBIDA A R2 Y PERSISTENCIA (POST / PUT)
   // ===========================================================================
 
-  /// Sube primero cada imagen local nueva a `/api/productos/upload-imagen`,
-  /// conserva las URLs existentes en el orden actual y despacha `POST` o `PUT`.
+  /// Sube en paralelo cada imagen local nueva a `/api/productos/upload-imagen`,
+  /// conserva el orden de las URLs existentes y despacha `POST` o `PUT`.
   Future<void> _submitProduct() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
 
     try {
-      // Parallelize image uploads while preserving order
+      // Sube solo imágenes locales preservando el orden exacto de portada y secundarias.
       final uploadFutures = _galleryEntries.asMap().entries.map((entry) async {
         final i = entry.key;
         final img = entry.value;
@@ -626,7 +550,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
           filename: img.filename!,
           mimeType: img.mimeType!,
         );
-        // Replace in memory for consistency
+        // Reemplaza la entrada local en memoria para evitar resubirla si falla el PUT posterior.
         _galleryEntries[i] = _PendingImageEntry.remote(uploadedUrl);
         return uploadedUrl;
       }).toList();
@@ -717,25 +641,9 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final product = widget.productToEdit;
-
-    _initCategoryCatalog(product);
-    _initTextControllers(product);
-    if (product != null) {
-      _hydrateProductState(product);
-    }
-
-    // Calcula el margen inicial sin disparar setState() durante initState().
-    _marginPercentage = _computeMarginPercentage();
-    _salePriceController.addListener(_calculateMargin);
-    _costPriceController.addListener(_calculateMargin);
-
-    // Carga asíncrona del catálogo real de subcategorías desde FastAPI.
-    _loadSubcategories();
-  }
+  // ===========================================================================
+  // 8. CONSTRUCCIÓN DE VISTA PRESENTACIONAL
+  // ===========================================================================
 
   @override
   Widget build(BuildContext context) {
@@ -757,28 +665,14 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       selectedSubcategoryIds: _selectedSubcategoryIds,
       onSubcategoryToggled: _toggleSubcategory,
       onManageSubcategories: _openCreateSubcategoryDialog,
-
-       
-      // <!> nuevo probar  
       subcategoryImageBuilder: (sub) => sub.isImageActive ? sub.imageUrl : null,
-
-      imageUrls: galleryEntries.map((e) => e.previewSource).toList(growable: false),
-      
-      
-      // <!> Conecta la captura en vivo multiplataforma (Android/iOS + Web/Webcam)
+      imageUrls: galleryEntries
+          .map((e) => e.previewSource)
+          .toList(growable: false),
       onPickFromCamera: _pickFromCamera,
       onPickFromGallery: () => _pickImage(ImageSource.gallery),
       onRemoveImage: (i) => setState(() => _galleryEntries.removeAt(i)),
       onSetFeatured: _setFeaturedImage,
-      
-      
-      
-      // onPickFromCamera: () => _pickImage(ImageSource.camera),
-      // onPickFromGallery: () => _pickImage(ImageSource.gallery),
-      // onRemoveImage: (i) => setState(() => _galleryEntries.removeAt(i)),
-      // onSetFeatured: _setFeaturedImage,
-
-
       marginPercentage: _marginPercentage,
       isVisible: _isVisible,
       isAvailable: _isAvailable,
@@ -789,10 +683,10 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       onOnlyVariantsChanged: (v) => setState(() => _onlyVariants = v),
       onAllowBackorderChanged: (v) => setState(() => _allowBackorder = v),
       variants: _variants,
-      onAddVariant: _addEmptyVariant,
+      onAddVariant: _openAddVariantDialog,
+      onEditVariant: _openEditVariantDialog,
       onRemoveVariant: (i) => setState(() => _variants.removeAt(i)),
       onSubmit: _submitProduct,
     );
   }
-
 }

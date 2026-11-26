@@ -13,6 +13,26 @@ import 'package:admin_portal/repositories/product_repository.dart';
 import 'package:admin_portal/repositories/subcategory_repository.dart';
 import 'package:admin_portal/screens/product_form/widgets/subcategory_form_dialog.dart';
 import 'product_form_screen.dart';
+
+
+
+
+
+
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'package:admin_portal/screens/product_form/widgets/camera_capture_dialog.dart';
+
+
+
+import 'product_form_screen.dart';
+
+
+
+
+
+
 // Make sure ProductFormScreen is defined in product_form_screen.dart and exported properly.
 
 
@@ -267,6 +287,98 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
+
+
+
+
+
+
+
+
+
+
+/// <!> Captura foto usando cámara nativa en Android/iOS o diálogo WebRTC (webcam/móvil) en Web.
+  Future<void> _pickFromCamera() async {
+    try {
+      final XFile? picked;
+      if (kIsWeb) {
+        picked = await CameraCaptureDialog.show(context);
+      } else {
+        picked = await _imagePicker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+          maxWidth: 1600,
+        );
+      }
+      if (picked == null || !mounted) return;
+      await _processPickedFile(picked);
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('No se pudo abrir la cámara: $e');
+    }
+  }
+
+
+
+  /// <!> Valida tamaño (<= 5 MB) y formato real (JPG/PNG/WEBP) tanto de cámara como de galería.
+  Future<void> _processPickedFile(XFile picked) async {
+    final bytes = await picked.readAsBytes();
+    const maxBytes = 5 * 1024 * 1024;
+    if (bytes.lengthInBytes > maxBytes) {
+      _showErrorSnackBar('La imagen supera el límite máximo de 5 MB.');
+      return;
+    }
+
+    final detected = _detectImageFormat(
+      bytes: bytes,
+      fallbackMime: picked.mimeType,
+      fallbackName: picked.name,
+    );
+    if (detected == null) {
+      _showErrorSnackBar(
+        'Formato no soportado. Selecciona una imagen JPG, PNG o WEBP.',
+      );
+      return;
+    }
+
+    final dataUri = 'data:${detected.mime};base64,${base64Encode(bytes)}';
+    final safeName = picked.name.trim().isNotEmpty
+        ? picked.name.trim()
+        : 'producto_${DateTime.now().millisecondsSinceEpoch}.${detected.ext}';
+
+    if (!mounted) return;
+    setState(() {
+      _galleryEntries.add(
+        _PendingImageEntry.local(
+          dataUri: dataUri,
+          bytes: bytes,
+          filename: safeName,
+          mimeType: detected.mime,
+        ),
+      );
+    });
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   // ===========================================================================
   // 3. CICLO DE VIDA (INICIALIZACIÓN Y LIMPIEZA)
   // ===========================================================================
@@ -376,57 +488,62 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   }
 
 
-  /// Selecciona imagen desde cámara o archivos, valida tamaño (`<= 5 MB`) y
-  /// formato real (`JPG`, `PNG` o `WEBP`), y genera un Data URI local para preview.
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final picked = await _imagePicker.pickImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: 1600,
-      );
-      if (picked == null || !mounted) return;
 
-      final bytes = await picked.readAsBytes();
-      const maxBytes = 5 * 1024 * 1024;
-      if (bytes.lengthInBytes > maxBytes) {
-        _showErrorSnackBar('La imagen supera el límite máximo de 5 MB.');
-        return;
-      }
 
-      final detected = _detectImageFormat(
-        bytes: bytes,
-        fallbackMime: picked.mimeType,
-        fallbackName: picked.name,
-      );
-      if (detected == null) {
-        _showErrorSnackBar(
-          'Formato no soportado. Selecciona una imagen JPG, PNG o WEBP.',
-        );
-        return;
-      }
 
-      final dataUri = 'data:${detected.mime};base64,${base64Encode(bytes)}';
-      final safeName = picked.name.trim().isNotEmpty
-          ? picked.name.trim()
-          : 'producto_${DateTime.now().millisecondsSinceEpoch}.${detected.ext}';
 
-      if (!mounted) return;
-      setState(() {
-        _galleryEntries.add(
-          _PendingImageEntry.local(
-            dataUri: dataUri,
-            bytes: bytes,
-            filename: safeName,
-            mimeType: detected.mime,
-          ),
-        );
-      });
-    } catch (e) {
-      if (!mounted) return;
-      _showErrorSnackBar('No se pudo seleccionar la imagen: $e');
-    }
-  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// <!> creo qeu este es el viejo
+ /// Selecciona imagen desde galería o explorador de archivos y la valida antes de previsualizar.
+ Future<void> _pickImage(ImageSource source) async {
+   try {
+     final picked = await _imagePicker.pickImage(
+       source: source,
+       imageQuality: 85,
+       maxWidth: 1600,
+     );
+     if (picked == null || !mounted) return;
+     await _processPickedFile(picked);
+   } catch (e) {
+     if (!mounted) return;
+     _showErrorSnackBar('No se pudo seleccionar la imagen: $e');
+   }
+ }
+
+
+
+
+
+
+
+
+
+
+
 
   /// Promueve la imagen en [index] al índice `0` para fijarla como portada.
   void _setFeaturedImage(int index) {
@@ -646,10 +763,22 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       subcategoryImageBuilder: (sub) => sub.isImageActive ? sub.imageUrl : null,
 
       imageUrls: galleryEntries.map((e) => e.previewSource).toList(growable: false),
-      onPickFromCamera: () => _pickImage(ImageSource.camera),
+      
+      
+      // <!> Conecta la captura en vivo multiplataforma (Android/iOS + Web/Webcam)
+      onPickFromCamera: _pickFromCamera,
       onPickFromGallery: () => _pickImage(ImageSource.gallery),
       onRemoveImage: (i) => setState(() => _galleryEntries.removeAt(i)),
       onSetFeatured: _setFeaturedImage,
+      
+      
+      
+      // onPickFromCamera: () => _pickImage(ImageSource.camera),
+      // onPickFromGallery: () => _pickImage(ImageSource.gallery),
+      // onRemoveImage: (i) => setState(() => _galleryEntries.removeAt(i)),
+      // onSetFeatured: _setFeaturedImage,
+
+
       marginPercentage: _marginPercentage,
       isVisible: _isVisible,
       isAvailable: _isAvailable,

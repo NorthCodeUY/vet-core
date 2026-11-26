@@ -1,170 +1,164 @@
 #!/bin/bash
+# ./exponer_entorno_tem.sh
+# Propósito: Exponer temporalmente vía Cloudflare Tunnel (HTTPS) el entorno local de VetCore:
+#   1. Backend FastAPI
+#   2. Frontend Tienda Pública (React / Vite)
+#   3. Portal Administrativo (Flutter Web local :5050 o Docker NGINX :8090)
 
-#./exponer_entorno_tem.sh
+# Posiciona la ejecución en la raíz del proyecto donde vive este script.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR" || exit 1
 
 echo "=============================================================================="
-echo "Script para exponer temporalmente el entorno de desarrollo (VetCore)"
+echo "🌐 [VETCORE DEV] - EXPOSICIÓN TEMPORAL VÍA CLOUDFLARE TUNNEL (HTTPS)"
 echo "=============================================================================="
 
-# 1. Verificar si cloudflared está instalado
+# ==============================================================================
+# 1. VERIFICACIÓN E INSTALACIÓN DE CLOUDFLARED
+# ==============================================================================
 if ! command -v cloudflared &> /dev/null; then
-    echo "Instalando cloudflared..."
-    curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
-    sudo dpkg -i cloudflared.deb
-    rm cloudflared.deb
-    echo "¡Instalación de cloudflared completada!"
+  echo "📦 cloudflared no encontrado. Instalando..."
+  curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb || exit 1
+  sudo dpkg -i /tmp/cloudflared.deb
+  rm -f /tmp/cloudflared.deb
+  echo "✅ Instalación de cloudflared completada."
 fi
 
-echo "Iniciando túneles de Cloudflare..."
+# ==============================================================================
+# 2. LECTURA DE PUERTOS DESDE .ENV Y AUTODETECCIÓN DE ADMIN PORTAL
+# ==============================================================================
+# Extrae una variable de un archivo .env ignorando comentarios inline (#) y espacios.
+get_env_var() {
+  local var_name=$1
+  local file_path=$2
+  if [ -f "$file_path" ]; then
+    grep -E "^${var_name}=" "$file_path" | head -n 1 | cut -d'=' -f2- | sed 's/#.*//' | xargs
+  fi
+}
 
-# Archivos temporales para los logs de las URLs asignadas
+ENV_WEB="apps/web-client/.env"
+
+PORT_BACKEND=$(get_env_var "VITE_BACKEND_PORT" "$ENV_WEB")
+PORT_BACKEND=${PORT_BACKEND:-8001}
+
+# Soporta tanto VITE_FRONTEND_PORT como el typo histórico VITE_FRONTEN_PORT con fallback 5173.
+PORT_FRONTEND=$(get_env_var "VITE_FRONTEND_PORT" "$ENV_WEB")
+if [ -z "$PORT_FRONTEND" ]; then
+  PORT_FRONTEND=$(get_env_var "VITE_FRONTEN_PORT" "$ENV_WEB")
+fi
+PORT_FRONTEND=${PORT_FRONTEND:-5173}
+
+# Permite forzar el puerto admin como 1er argumento (ej: ./exponer_entorno_tem.sh 8090).
+# Si no se especifica, detecta automáticamente si corre Docker NGINX (8090) o run_admin.sh (5050).
+if [ -n "${1:-}" ]; then
+  PORT_ADMIN="$1"
+elif lsof -i :8090 -sTCP:LISTEN >/dev/null 2>&1; then
+  PORT_ADMIN=8090
+else
+  PORT_ADMIN=5050
+fi
+
+echo "🔌 Puertos locales configurados:"
+echo "   • Backend (FastAPI) : http://localhost:$PORT_BACKEND"
+echo "   • Tienda (Vite)     : http://localhost:$PORT_FRONTEND"
+echo "   • Admin (Flutter)   : http://localhost:$PORT_ADMIN"
+echo "------------------------------------------------------------------------------"
+
+# Alerta preventiva si algún servicio local aún no está encendido.
+for svc_port in "$PORT_BACKEND" "$PORT_FRONTEND" "$PORT_ADMIN"; do
+  if ! lsof -i :"$svc_port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "⚠️  Aviso: No hay ningún servicio escuchando en localhost:$svc_port en este momento."
+  fi
+done
+
+# ==============================================================================
+# 3. ARRANQUE DE TÚNELES EN SEGUNDO PLANO Y LIMPIEZA SEGURA
+# ==============================================================================
 LOG_BACKEND=$(mktemp)
 LOG_FRONTEND=$(mktemp)
+LOG_ADMIN=$(mktemp)
 
-# Puertos configurados para desarroll
+PID_BACKEND=""
+PID_FRONTEND=""
+PID_ADMIN=""
 
-# --- Función para leer variables de archivos .env ---
-get_env_var() {
-    local var_name=$1 # Recibe el nombre de la variable a buscar
-    local file_path=$2 # Recibe la ruta del archivo .env
-    if [ -f "$file_path" ]; then
-        # 1. Busca la línea que empieza con la variable
-        # 2. Corta por el '=' 
-        # 3. Usa sed para eliminar todo lo que esté después de un '#'
-        # 4. Usa xargs para eliminar espacios en blanco sobrantes
-        grep "^$var_name=" "$file_path" | cut -d'=' -f2 | sed 's/#.*//' | xargs
-    else
-        echo ""
-    fi
+# Garantiza el cierre de los 3 túneles y borrado de logs temporales al presionar Ctrl+C.
+cleanup() {
+  echo -e "\n🛑 Deteniendo túneles de Cloudflare..."
+  kill $PID_BACKEND $PID_FRONTEND $PID_ADMIN 2>/dev/null || true
+  wait $PID_BACKEND $PID_FRONTEND $PID_ADMIN 2>/dev/null || true
+  rm -f "$LOG_BACKEND" "$LOG_FRONTEND" "$LOG_ADMIN"
+  echo "✅ Entorno temporal cerrado con éxito."
+  exit 0
 }
+trap cleanup INT TERM
 
-# --- Cargar puertos desde los .env ---
-PORT_BACKEND=$(get_env_var  VITE_BACKEND_PORT apps/web-client/.env)
-PORT_FRONTEND=$(get_env_var VITE_FRONTEN_PORT apps/web-client/.env)
-
-echo "---------------------------"
-echo "Ruta Backend:http://localhost:$PORT_BACKEND"
-echo "---------------------------"
-echo "Ruta Frontend:http://localhost:$PORT_FRONTEND"
-echo "---------------------------"
-
-
-
-# # 2. Iniciar túnel para el Backend en segundo plano
-# cloudflared tunnel --url http://localhost:$PORT_BACKEND > /dev/null 2> "$LOG_BACKEND" &
-# PID_BACKEND=$!
-
-
-# # 3. Iniciar túnel para el Frontend (React/Vite) en segundo plano
-# cloudflared tunnel --url http://localhost:$PORT_FRONTEND > /dev/null 2> "$LOG_FRONTEND" &
-# PID_FRONTEND=$!
-
-
-# Esperar unos segundos a que Cloudflare nos asigne las URLs
-# echo -n "Obteniendo enlaces públicos de prueba"
-# for i in {1..6}; do
-#     echo -n "."
-#     sleep 1
-# done
-# echo ""
-
-
-# 4. Extraer las URLs públicas usando expresiones regulares
-# URL_BACKEND=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "$LOG_BACKEND" | head -n 1)
-# URL_FRONTEND=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "$LOG_FRONTEND" | head -n 1)
-
-
-
-
-# # 5. Mostrar los enlaces obtenidos
-# echo "=================================================="
-# echo "⚡ TÚNELES ACTIVOS (Entorno Temporal) ⚡"
-# echo "=================================================="
-# echo "🔗 Frontend (Vite) URL: $URL_FRONTEND"
-# echo "🔗 Backend (FastAPI) URL:  $URL_BACKEND"
-# echo "Puerto interno Frontend: $PORT_FRONTEND"
-# echo "Puerto interno Backend: $PORT_BACKEND"
-# echo "=================================================="
-# echo "Nota: Recuerda configurar estas URLs en tus archivos .env si es necesario."
-# echo "Presiona Ctrl+C para detener los túneles y limpiar el entorno..."
-
-
-
-
-
-
-
-# 2. Iniciar túneles capturando TODO el output (&>)
-# Usamos --logfile para forzar a cloudflared a escribir en nuestro temporal
-cloudflared tunnel --url http://localhost:$PORT_BACKEND > "$LOG_BACKEND" 2>&1 &
+echo "🚀 Iniciando túneles temporales..."
+cloudflared tunnel --url "http://localhost:$PORT_BACKEND"  > "$LOG_BACKEND"  2>&1 &
 PID_BACKEND=$!
 
-cloudflared tunnel --url http://localhost:$PORT_FRONTEND > "$LOG_FRONTEND" 2>&1 &
+cloudflared tunnel --url "http://localhost:$PORT_FRONTEND" > "$LOG_FRONTEND" 2>&1 &
 PID_FRONTEND=$!
 
-# 3. Función para extraer la URL con reintentos
-extract_url() {
-    local log_file=$1
-    local timeout=15
-    local count=0
-    local url=""
+cloudflared tunnel --url "http://localhost:$PORT_ADMIN"    > "$LOG_ADMIN"    2>&1 &
+PID_ADMIN=$!
 
-    while [ $count -lt $timeout ]; do
-        url=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "$log_file" | head -n 1)
-        if [ ! -z "$url" ]; then
-            echo "$url"
-            return 0
-        fi
-        sleep 1
-        ((count++))
-        echo -n "." >&2
-    done
-    echo "ERROR: Timeout"
+# ==============================================================================
+# 4. EXTRACCIÓN DE URLS PÚBLICAS ASIGNADAS POR CLOUDFLARE
+# ==============================================================================
+extract_url() {
+  local log_file=$1
+  local timeout=20
+  local count=0
+  local url=""
+
+  while [ $count -lt $timeout ]; do
+    url=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "$log_file" | head -n 1)
+    if [ -n "$url" ]; then
+      echo "$url"
+      return 0
+    fi
+    sleep 1
+    ((count++))
+    echo -n "." >&2
+  done
+
+  echo "ERROR_TIMEOUT"
+  return 1
 }
 
-
-# 4. Extraer las URLs públicas usando expresiones regulares
-echo -n "Obteniendo enlaces públicos"
+echo -n "⏳ Obteniendo enlaces HTTPS"
 URL_BACKEND=$(extract_url "$LOG_BACKEND")
 URL_FRONTEND=$(extract_url "$LOG_FRONTEND")
+URL_ADMIN=$(extract_url "$LOG_ADMIN")
 echo ""
 
-
-# 5. Mostrar los enlaces obtenidos
-if [[ "$URL_BACKEND" == *"ERROR"* || "$URL_FRONTEND" == *"ERROR"* ]]; then
-    echo "❌ Error: No se pudieron obtener las URLs de Cloudflare."
-    echo "Revisa si los puertos $PORT_BACKEND o $PORT_FRONTEND están ocupados."
-    # Debug: mostrar el contenido de los logs si falla
-    echo "--- Log Backend ---"
-    cat "$LOG_BACKEND"
-else
-    echo "=================================================="
-    echo "⚡ TÚNELES ACTIVOS (Entorno Temporal) ⚡"
-    echo "=================================================="
-    echo "🔗 Frontend (Vite) URL: $URL_FRONTEND"
-    echo "🔗 Backend (FastAPI) URL: $URL_BACKEND"
-    echo "--------------------------------------------------"
-    echo "🏠 Local Backend: http://localhost:$PORT_BACKEND"
-    echo "🏠 Local Frontend: http://localhost:$PORT_FRONTEND"
-    echo "=================================================="
-    echo "Nota: Copia la URL del Frontend en tu celular para probar."
+# ==============================================================================
+# 5. REPORTE DE ENLACES ACTIVOS
+# ==============================================================================
+if [[ "$URL_BACKEND" == "ERROR_TIMEOUT" || "$URL_FRONTEND" == "ERROR_TIMEOUT" || "$URL_ADMIN" == "ERROR_TIMEOUT" ]]; then
+  echo "❌ Error: Uno o más túneles tardaron demasiado en responder."
+  echo "--- Log Backend  ---"; cat "$LOG_BACKEND"
+  echo "--- Log Frontend ---"; cat "$LOG_FRONTEND"
+  echo "--- Log Admin    ---"; cat "$LOG_ADMIN"
+  cleanup
 fi
 
+echo "=============================================================================="
+echo "⚡ TÚNELES HTTPS ACTIVOS (Entorno Temporal)"
+echo "=============================================================================="
+echo "🛍️  Tienda Pública (Vite)  : $URL_FRONTEND   (-> :$PORT_FRONTEND)"
+echo "🛠️  Portal Admin (Flutter) : $URL_ADMIN   (-> :$PORT_ADMIN)"
+echo "⚙️  Backend API (FastAPI)  : $URL_BACKEND   (-> :$PORT_BACKEND)"
+echo "=============================================================================="
+if [ "$PORT_ADMIN" = "8090" ]; then
+  echo "💡 Admin corre sobre Docker NGINX (:8090): '/api/' y Cámara WebRTC funcionan directo bajo HTTPS."
+else
+  echo "💡 Tip Admin + Cámara en celular:"
+  echo "   Si usas ':5050' (web-server), recuerda que Flutter debe apuntar API_URL=$URL_BACKEND"
+  echo "   (con Docker NGINX en ':8090', en cambio, '/api/' ya funciona integrado sin cambiar API_URL)."
+fi
+echo "Presiona Ctrl+C para detener todos los túneles..."
 
-
-
-
-# Función de limpieza al finalizar
-cleanup() {
-    echo -e "\nDeteniendo túneles..."
-    kill $PID_BACKEND $PID_FRONTEND &> /dev/null
-    rm -f "$LOG_BACKEND" "$LOG_FRONTEND"
-    echo "¡Entorno temporal cerrado con éxito!"
-    exit 0
-}
-
-# Capturar Ctrl+C
-trap cleanup INT
-
-# Mantener el script en ejecución activa
+# Mantiene el proceso padre bloqueado hasta recibir Ctrl+C.
 wait

@@ -9,6 +9,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'form_section_card.dart';
 
+
+
+// <!> la interfas no me permite trabajr con la camar quiero qeu fucione con la camara 
+
+
 /// Sección atómica de presentación pura para gestionar la galería de fotos de un producto.
 ///
 /// Sigue el patrón `Screen + Handler`: no invoca selectores de archivos ni ejecuta
@@ -18,6 +23,7 @@ import 'form_section_card.dart';
 /// Soporta de forma unificada:
 /// - **URLs remotas** provenientes de Cloudflare R2 (`https://...`).
 /// - **Data URIs locales** generados tras seleccionar una imagen (`data:image/...;base64,...`).
+
 class GalleryPickerSection extends StatelessWidget {
   // ===========================================================================
   // 1. ESTADO Y CALLBACKS (INMUTABLES DESDE EL HANDLER)
@@ -328,12 +334,18 @@ class GalleryPickerSection extends StatelessWidget {
   /// navegador para preservar el *user-gesture* requerido por Chrome/Safari (que
   /// en dispositivos móviles ya ofrece cámara y galería en el mismo diálogo).
   /// En **Android/iOS**, despliega un `BottomSheet` explícito entre cámara y galería.
-  void _handleAddTap(BuildContext context) {
-    if (kIsWeb) {
-      (onPickFromGallery ?? onAddImage)?.call();
-      return;
-    }
+  
+  
+  
+  
+  
+  // ===========================================================================
+  // 5. INTERACCIÓN DE SELECCIÓN (CÁMARA EN VIVO VS GALERÍA / ARCHIVOS)
+  // ===========================================================================
 
+  /// <!> Despliega siempre el selector entre cámara (celular o webcam de notebook)
+  /// y galería/explorador de archivos, manteniendo el user-gesture en Web.
+  void _handleAddTap(BuildContext context) {
     if (onPickFromCamera == null && onPickFromGallery == null) {
       onAddImage?.call();
       return;
@@ -360,7 +372,7 @@ class GalleryPickerSection extends StatelessWidget {
                     ),
                     title: const Text('Tomar foto con cámara'),
                     subtitle: const Text(
-                      'Ideal para fotografiar productos desde el celular',
+                      'Usar cámara del celular o webcam del equipo',
                     ),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
@@ -389,4 +401,86 @@ class GalleryPickerSection extends StatelessWidget {
       },
     );
   }
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  // void _handleAddTap(BuildContext context) {
+  //   if (kIsWeb) {
+  //     (onPickFromGallery ?? onAddImage)?.call();
+  //     return;
+  //   }
+
+  //   if (onPickFromCamera == null && onPickFromGallery == null) {
+  //     onAddImage?.call();
+  //     return;
+  //   }
+
+  //   final colorScheme = Theme.of(context).colorScheme;
+
+  //   showModalBottomSheet<void>(
+  //     context: context,
+  //     useRootNavigator: true,
+  //     showDragHandle: true,
+  //     builder: (sheetContext) {
+  //       return SafeArea(
+  //         child: Padding(
+  //           padding: const EdgeInsets.only(bottom: 12),
+  //           child: Column(
+  //             mainAxisSize: MainAxisSize.min,
+  //             children: [
+  //               if (onPickFromCamera != null)
+  //                 ListTile(
+  //                   leading: Icon(
+  //                     Icons.photo_camera_outlined,
+  //                     color: colorScheme.primary,
+  //                   ),
+  //                   title: const Text('Tomar foto con cámara'),
+  //                   subtitle: const Text(
+  //                     'Ideal para fotografiar productos desde el celular',
+  //                   ),
+  //                   onTap: () {
+  //                     Navigator.of(sheetContext).pop();
+  //                     onPickFromCamera?.call();
+  //                   },
+  //                 ),
+  //               if (onPickFromGallery != null)
+  //                 ListTile(
+  //                   leading: Icon(
+  //                     Icons.photo_library_outlined,
+  //                     color: colorScheme.primary,
+  //                   ),
+  //                   title: const Text('Elegir de galería o archivos'),
+  //                   subtitle: const Text(
+  //                     'Seleccionar imagen guardada en el dispositivo',
+  //                   ),
+  //                   onTap: () {
+  //                     Navigator.of(sheetContext).pop();
+  //                     onPickFromGallery?.call();
+  //                   },
+  //                 ),
+  //             ],
+  //           ),
+  //         ),
+  //       );
+  //     },
+  //   );
+  // }
+
+
+
+
+
+
+
+
+
 }

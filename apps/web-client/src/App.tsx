@@ -26,7 +26,7 @@ const AppRoutes: React.FC = () => {
   const isDevMode = import.meta.env.DEV;
 
   /* 
-     <!> GUARDIA DE CARGA OBLIGATORIA:
+     GUARDIA DE CARGA OBLIGATORIA:
      Mientras el navegador descarga '/config/client_info.json', mostramos
      un fondo neutro para evitar que evalúe 'is_maintenance' prematuramente.
   */

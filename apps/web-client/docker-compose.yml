@@ -96,3 +96,50 @@ services:
       - ../../clients/flordeloto/assets:/usr/share/nginx/html/tenant:ro
     networks:
       - northcode-net
+
+  # ===========================================================================
+  # CLIENTE 4: EcoPercha (Boutique de Indumentaria / Modo Standalone)
+  # ===========================================================================
+  # Puerto Host: 8084 -> Enrutado por Proxy Reverso hacia 'https://ecopercha.northcode-uy.com/'
+  # Perfil: Catálogo de prendas y checkout de pedidos directos a WhatsApp.
+  front-ecopercha:
+    <<: *frontend-build
+    container_name: nc-web-ecopercha
+    restart: unless-stopped
+    ports:
+      - "8084:80"
+    environment:
+      # Host loopback seguro: Pedidos procesados en cliente vía WhatsApp
+      - BACKEND_HOST=127.0.0.1:80
+      - DOMAIN_NAME=ecopercha.northcode-uy.com
+    volumes:
+      # Inyección de configuración temática rosa pastel / magenta
+      - ../../clients/ecopercha/config.json:/usr/share/nginx/html/config/client_info.json:ro
+      # Assets de indumentaria y catálogo gráfico
+      - ../../clients/ecopercha/assets:/usr/share/nginx/html/tenant:ro
+    networks:
+      - northcode-net
+
+
+  # ===========================================================================
+  # CLIENTE 5: EcoPercha (Boutique de Indumentaria / Modo Standalone)
+  # ===========================================================================
+  # Puerto Host: 8085 -> Enrutado por Proxy Reverso hacia 'https://apjoyas.northcode-uy.com/'
+  # Perfil: Catálogo de prendas y checkout de pedidos directos a WhatsApp.
+  front-apjoya:
+    <<: *frontend-build
+    container_name: nc-web-apjoya 
+    restart: unless-stopped
+    ports:
+      - "8085:80"
+    environment:
+      # Host loopback seguro: Pedidos procesados en cliente vía WhatsApp
+      - BACKEND_HOST=127.0.0.1:80
+      - DOMAIN_NAME=apjoyas.northcode-uy.com
+    volumes:
+      # Inyección de configuración temática rosa pastel / magenta
+      - ../../clients/apjoyas/config.json:/usr/share/nginx/html/config/client_info.json:ro
+      # Assets de indumentaria y catálogo gráfico
+      - ../../clients/apjoyas/assets:/usr/share/nginx/html/tenant:ro
+    networks:
+      - northcode-net

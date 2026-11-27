@@ -303,12 +303,24 @@
   <!-- Cartel inicial instantáneo con logo del comercio y barra de progreso -->
   <div id="vetcore-splash">
     <div class="splash-card">
-      <img
+
+
+      <!-- <img
         src="assets/assets/tenant/logo.png"
         onerror="this.onerror=null;this.src='icons/Icon-192.png';"
         alt="Logo"
         class="splash-logo"
+      /> -->
+
+
+      <img
+        src="assets/tenant/logo.png"
+        onerror="if(!this.dataset.f){this.dataset.f=1;this.src='assets/assets/tenant/logo.png';}else{this.onerror=null;this.src='icons/Icon-192.png';}"
+        alt="Logo"
+        class="splash-logo"
       />
+
+
       <h1 id="splash-title" class="splash-title">Portal Administrativo</h1>
       <p id="splash-subtitle" class="splash-subtitle">Cargando módulo operativo...</p>
       <div class="splash-progress-track">

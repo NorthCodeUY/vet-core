@@ -63,6 +63,48 @@ services:
     networks:
       - northcode-net
 
+  # ---------------------------------------------------------------------------
+  # TENANT 3: BACKEND VESTIMENTA FLOR DE LOTO
+  # Consume variables exclusivamente de .env.ecopercha
+  # ---------------------------------------------------------------------------
+  backend-ecopercha:
+    build: .
+    container_name: backend_ecopercha
+    restart: always
+    # ports:
+    #   - "8003:8003"
+    env_file:
+      - .env.ecopercha
+    depends_on:
+      - db-vet_bel
+    volumes:
+      - ./app:/app/app
+      - ./static/ecopercha:/app/static
+    networks:
+      - northcode-net
+
+  # ---------------------------------------------------------------------------
+  # TENANT 4: BACKEND VESTIMENTA FLOR DE LOTO
+  # Consume variables exclusivamente de .env.apjoya
+  # ---------------------------------------------------------------------------
+  backend-apjoya:
+    build: .
+    container_name: backend_apjoya
+    restart: always
+    # ports:
+    #   - "8003:8003"
+    env_file:
+      - .env.ecopercha
+    depends_on:
+      - db-vet_bel
+    volumes:
+      - ./app:/app/app
+      - ./static/apjoya:/app/static
+    networks:
+      - northcode-net
+
+
+
 # -----------------------------------------------------------------------------
 # DEFINICIONES GLOBALES DE INFRAESTRUCTURA
 # -----------------------------------------------------------------------------

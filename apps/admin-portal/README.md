@@ -14,6 +14,16 @@ La arquitectura está diseñada para desacoplar completamente el código fuente 
 
 ### 1. Visión General Multi-Tenant y Aislamiento en Silos
 
+<!-- apps/admin-portal/README.md 
+
+<!>
+
+me gustaira que cuado ase mension a un metodo o au un pakete que sea un ipervinculo creo que tenes toda la estructura de el codigo como para hace eo 
+
+
+
+-->
+
 ```mermaid
 flowchart TD
     subgraph ConfigSource["Single Source of Truth (Raíz del Repositorio)"]
@@ -67,6 +77,51 @@ flowchart TD
 ```
 
 ---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ### 2. Flujo de Datos Arquitectónico por Capas
 

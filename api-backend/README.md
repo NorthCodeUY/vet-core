@@ -21,366 +21,493 @@ El backend de **VetCore** está estructurado bajo una **Arquitectura en Capas De
 
 ---
 
+
+
+
+
+
+
+
+
+
+
+<!-- api-backend/README.md (Sección: Estructura del Proyecto y Accesos Directos) -->
+
 ## 📦 Estructura del Proyecto y Accesos Directos
 
-Cada archivo del árbol cuenta con su enlace directo para inspección y edición inmediata:
+Árbol actualizado al estado actual del repositorio (omitidos `__pycache__/`, `venv/` y copias residuales tras limpieza):
 
 ```text
 api-backend/
-├── 📄 [Dockerfile](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/Dockerfile)                            # Imagen base de producción FastAPI
-├── 📄 [docker-compose.yml](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/docker-compose.yml)                  # Orquestador del clúster PostgreSQL y backends por tenant
-├── 📄 [requirements.txt](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/requirements.txt)                    # Dependencias exactas fijadas para el entorno
-├── 📄 [run_desarollo.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/run_desarollo.py)                    # CLI runner interactivo con auto-creación de DB y migración
-├── 📄 [.env.example](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/.env.example)                        # Plantilla base con variables requeridas
-├── 📄 [.env.veterinaria](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/.env.veterinaria)                    # Configuración: Tenant Veterinaria Beltramelli
-├── 📄 [.env.flordeloto](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/.env.flordeloto)                     # Configuración: Tenant Tienda Ropa Flor de Loto
-├── 📁 [script-sql/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/script-sql)
-│   └── 📄 [agregar.sql](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/script-sql/agregar.sql)                 # Scripts SQL manuales y migraciones de emergencia
-├── 📁 [scripts/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/scripts)
-│   ├── 📄 [crear_admin.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/scripts/crear_admin.py)              # Alta administrativa de superusuario con contraseña hasheada
-│   ├── 📄 [crear_caja.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/scripts/crear_caja.py)               # Creación de cajas de depósito y generación de QR
-│   ├── 📄 [importar_catalogo_csv.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/scripts/importar_catalogo_csv.py)    # Ingesta masiva desde planillas CSV con deduplicación
-│   └── 📄 [seed_subcategorias.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/scripts/seed_subcategorias.py)       # Poblado inicial de subcategorías con iconografía Lucide
-├── 📁 [docs/architecture/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/docs/architecture)
-│   ├── 📄 [diagrama_base_de_datos.md](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/docs/architecture/diagrama_base_de_datos.md)  # Diagrama ER completo de PostgreSQL
-│   └── 📄 [diagram_modalidadFutura_Auto.md](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/docs/architecture/diagram_modalidadFutura_Auto.md) # Extensión polimórfica para vertical automotriz
-└── 📁 [app/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app)
-    ├── 📄 [main.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/main.py)                             # Entrypoint: Inicialización FastAPI, CORS y registro de rutas
-    ├── 📄 [config.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/config.py)                           # Settings Pydantic v2: Carga dinámica de .env y feature flags
-    ├── 📄 [database.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/database.py)                         # Motor SQLAlchemy 2.0, Pool de conexiones y generador get_db
-    ├── 📄 [security.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/security.py)                         # Hashing Bcrypt y emisión / validación de tokens JWT
-    ├── 📁 [router/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/router)
-    │   ├── 📄 [producto_router.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/router/producto_router.py)       # Endpoints: Catálogo agrupado, filtros y admin
-    │   ├── 📄 [auth_router.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/router/auth_router.py)           # Endpoints: Login OAuth2, login JSON y registro
-    │   ├── 📄 [caja_router.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/router/caja_router.py)           # Endpoints: Escaneo de cajas y generación de QR
-    │   └── 📄 [pedido_route.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/router/pedido_route.py)          # Endpoints: Procesamiento y estados de pedidos
-    ├── 📁 [schemas/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas)
-    │   ├── 📄 [producto_schema.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas/producto_schema.py)       # DTOs: Catálogo, variantes, colores e imágenes
-    │   ├── 📄 [user_schema.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas/user_schema.py)           # DTOs: LoginRequest, UserRegister, TokenResponse
-    │   ├── 📄 [caja_schema.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas/caja_schema.py)           # DTOs: Contenedores físicos y productos en depósito
-    │   ├── 📄 [categoria_schema.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas/categoria_schema.py)      # DTOs: Categorías del catálogo
-    │   └── 📄 [subcategoria_schema.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/schemas/subcategoria_schema.py)   # DTOs: Subcategorías e iconografía
-    ├── 📁 [repositories/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/repositories)
-    │   └── 📄 [product_repo.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/repositories/product_repo.py)          # Queries tipadas SQLAlchemy 2.0 (Previene N+1 con joinedload)
-    ├── 📁 [models/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models)
-    │   ├── 📄 [producto_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/producto_model.py)        # Tabla 'producto': Entidad central del catálogo
-    │   ├── 📄 [producto_variante_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/producto_variante_model.py) # Tabla 'producto_variante': SKUs, talles, stock y precios
-    │   ├── 📄 [categoria_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/categoria_model.py)       # Tabla 'categoria': Agrupador principal de productos
-    │   ├── 📄 [subcategoria_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/subcategoria_model.py)    # Tabla 'subcategoria': Subclasificación con íconos
-    │   ├── 📄 [producto_subcategoria_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/producto_subcategoria_model.py) # Tabla pivote N a M: Productos y Subcategorías
-    │   ├── 📄 [color_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/color_model.py)           # Tabla 'color': Paleta comercial con códigos HEX
-    │   ├── 📄 [imagen_url_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/imagen_url_model.py)      # Tabla 'imagen_url': Enlaces a Cloudflare R2 o disco
-    │   ├── 📄 [user_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/user_model.py)            # Tabla 'usuarios': Cuentas, roles y contraseñas hasheadas
-    │   ├── 📄 [cliente_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/cliente_model.py)         # Tabla 'clientes': Perfil comercial y estado de cuenta
-    │   ├── 📄 [funcionario_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/funcionario_model.py)     # Tabla 'funcionarios': Cargo y matrícula profesional
-    │   ├── 📄 [caja_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/caja_model.py)            # Tabla 'cajas': Contenedores de depósito con código QR
-    │   ├── 📄 [caja_item_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/caja_item_model.py)       # Tabla 'caja_items': Existencias de SKUs por caja
-    │   ├── 📄 [pedido_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/pedido_model.py)          # Tabla 'pedido': Transacción comercial y estados
-    │   ├── 📄 [pedido_detalle_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/pedido_detalle_model.py)  # Tabla 'pedido_detalle': Invariante histórica de precio
-    │   └── 📄 [pago_model.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/models/pago_model.py)            # Tabla 'pagos': Comprobantes y métodos de liquidación
-    └── 📁 [services/](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/services)
-        ├── 📄 [product_service.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/services/product_service.py)       # Casos de uso y reglas de negocio del catálogo
-        ├── 📄 [storage_service.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/services/storage_service.py)       # Cliente Boto3 / S3 para Cloudflare R2 y fallback local
-        ├── 📄 [whatsapp_service.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/services/whatsapp_service.py)      # Notificaciones y confirmación por mensajería
-        └── 📄 [qr_generator.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/app/services/qr_generator.py)          # Generación en memoria de códigos QR PNG
-```
-
-
-<!> Actualizame como el diagrama de ariba pero te paso los datos reales para que lo dejes actualizado.
-
-los comtario trata que no sean muy laros en el diagam paro si esplisitos 
-no si sepuede pero estaria beno que tuveran un menu despegale para mostra detalle no se si se puede lograr con este tipo de codigo mackdown si no me equivoco 
-
-(venv)  ary@ThinkPad-L390  ~/Documentos/proyect/app/vet-core/api-backend   main ±  ll                                 
-total 136K
--rw-rw-r-- 1 ary  ary   345 Oct 20 12:22  Dockerfile
--rw-rw-r-- 1 ary  ary   32K Nov 22 13:49  README.md
-drwxrwxr-x 9 ary  ary  4,0K Nov 18 21:27  app
--rw-rw-r-- 1 ary  ary   56K Nov  5 08:19  descarte.json
--rw-rw-r-- 1 ary  ary  3,6K Nov  5 16:53 'docker-compose copy.yml'
--rw-rw-r-- 1 ary  ary  2,4K Nov 19 21:39  docker-compose.yml
-drwxrwxr-x 3 ary  ary  4,0K Oct 23 20:58  docs
--rw-rw-r-- 1 ary  ary  2,4K Nov  4 16:53  requirements.txt
--rw-rw-r-- 1 ary  ary  5,4K Oct 26 11:21  run_desarollo.py
-drwxrwxr-x 2 ary  ary  4,0K Oct 31 08:50  script-sql
-drwxrwxr-x 2 ary  ary  4,0K Nov  5 10:21  scripts
-drwxr-xr-x 4 root root 4,0K Oct 19 13:57  static
-drwxrwxr-x 5 ary  ary  4,0K Aug  6 12:07  venv
-(venv)  ary@ThinkPad-L390  ~/Documentos/proyect/app/vet-core/api-backend   main ±  tree app 
-app
-├── config.py
-├── database.py
-├── descarte.py
-├── descarte_security.py
-├── __init__.py
-├── main.py
-├── models
-│   ├── caja_item_model.py
-│   ├── caja_model.py
-│   ├── categoria_model.py
-│   ├── cliente_model.py
-│   ├── color_model.py
-│   ├── funcionario_model.py
-│   ├── imagen_url_model.py
-│   ├── __init__.py
-│   ├── pago_model.py
-│   ├── pedido_detalle_model.py
-│   ├── pedido_model.py
-│   ├── producto_model.py
-│   ├── producto_subcategoria_model.py
-│   ├── producto_variante_model.py
-│   ├── __pycache__
-│   │   ├── caja_item_model.cpython-314.pyc
-│   │   ├── caja_model.cpython-314.pyc
-│   │   ├── categoria_model.cpython-314.pyc
-│   │   ├── cliente_model.cpython-314.pyc
-│   │   ├── color_model.cpython-314.pyc
-│   │   ├── funcionario_model.cpython-314.pyc
-│   │   ├── imagen_url_model.cpython-314.pyc
-│   │   ├── __init__.cpython-314.pyc
-│   │   ├── pago_model.cpython-314.pyc
-│   │   ├── pedido_detalle_model.cpython-314.pyc
-│   │   ├── pedido_model.cpython-314.pyc
-│   │   ├── producto_model.cpython-314.pyc
-│   │   ├── producto_subcategoria_model.cpython-314.pyc
-│   │   ├── producto_variante_model.cpython-314.pyc
-│   │   ├── subcategoria_model.cpython-314.pyc
-│   │   └── user_model.cpython-314.pyc
-│   ├── subcategoria_model.py
-│   └── user_model.py
-├── __pycache__
-│   ├── config.cpython-314.pyc
-│   ├── database.cpython-314.pyc
-│   ├── __init__.cpython-314.pyc
-│   ├── main.cpython-314.pyc
-│   └── security.cpython-314.pyc
-├── repositories
-│   ├── categoria_repo.py
-│   ├── __init__.py
-│   ├── product_repo.py
-│   ├── __pycache__
-│   │   ├── categoria_repo.cpython-314.pyc
-│   │   ├── __init__.cpython-314.pyc
-│   │   ├── product_repo.cpython-314.pyc
-│   │   └── subcategoria_repo.cpython-314.pyc
-│   └── subcategoria_repo.py
-├── router
-│   ├── auth_router.py
-│   ├── caja_router.py
-│   ├── categoria_route.py
-│   ├── __init__.py
-│   ├── pedido_route.py
-│   ├── producto_router.py
-│   ├── __pycache__
-│   │   ├── auth_router.cpython-314.pyc
-│   │   ├── caja_router.cpython-314.pyc
-│   │   ├── categoria_route.cpython-314.pyc
-│   │   ├── __init__.cpython-314.pyc
-│   │   ├── pedido_route.cpython-314.pyc
-│   │   ├── producto_router.cpython-314.pyc
-│   │   └── subcategoria_route.cpython-314.pyc
-│   └── subcategoria_route.py
-├── schemas
-│   ├── caja_schema.py
-│   ├── categoria_schema.py
-│   ├── __init__.py
-│   ├── producto_schema.py
-│   ├── __pycache__
-│   │   ├── caja_schema.cpython-314.pyc
-│   │   ├── categoria_schema.cpython-314.pyc
-│   │   ├── __init__.cpython-314.pyc
-│   │   ├── producto_schema.cpython-314.pyc
-│   │   ├── subcategoria_schema.cpython-314.pyc
-│   │   └── user_schema.cpython-314.pyc
-│   ├── subcategoria_schema.py
-│   └── user_schema.py
-├── security.py
-├── services
-│   ├── descarte_storage_service.py
-│   ├── product_service.py
-│   ├── __pycache__
-│   │   ├── import_excel.cpython-314.pyc
-│   │   └── storage_service.cpython-314.pyc
-│   ├── qr_generator.py
-│   ├── storage_service.py
-│   └── whatsapp_service.py
-└── static
-    ├── productos
-    │   ├── 10.png
-    │   ├── 11.png
-    │   ├── 12.png
-    │   ├── 13.png
-    │   ├── 14.png
-    │   ├── 15.png
-    │   ├── 16.png
-    │   ├── 17.png
-    │   ├── 18.png
-    │   ├── 19.png
-    │   ├── 1.jpeg
-    │   ├── 20.png
-    │   ├── 21.png
-    │   ├── 22.png
-    │   ├── 23.png
-    │   ├── 24.png
-    │   ├── 25.png
-    │   ├── 26.png
-    │   ├── 27.png
-    │   ├── 28.png
-    │   ├── 29.png
-    │   ├── 2.png
-    │   ├── 30.png
-    │   ├── 31.png
-    │   ├── 32.png
-    │   ├── 33.png
-    │   ├── 34.png
-    │   ├── 35.png
-    │   ├── 36.png
-    │   ├── 37.png
-    │   ├── 38.png
-    │   ├── 39.png
-    │   ├── 3.png
-    │   ├── 40.png
-    │   ├── 41.png
-    │   ├── 42.png
-    │   ├── 43.png
-    │   ├── 44.png
-    │   ├── 45.png
-    │   ├── 46.png
-    │   ├── 47.png
-    │   ├── 48.png
-    │   ├── 49.png
-    │   ├── 4.png
-    │   ├── 50.png
-    │   ├── 51.png
-    │   ├── 52.png
-    │   ├── 53.png
-    │   ├── 54.png
-    │   ├── 55.png
-    │   ├── 56.png
-    │   ├── 57.png
-    │   ├── 58.png
-    │   ├── 59.png
-    │   ├── 5.png
-    │   ├── 60.png
-    │   ├── 61.png
-    │   ├── 62.png
-    │   ├── 63.png
-    │   ├── 64.png
-    │   ├── 65.png
-    │   ├── 66.png
-    │   ├── 67.png
-    │   ├── 68.png
-    │   ├── 69.png
-    │   ├── 6.png
-    │   ├── 70.png
-    │   ├── 71.png
-    │   ├── 72.png
-    │   ├── 73.png
-    │   ├── 74.png
-    │   ├── 75.png
-    │   ├── 76.png
-    │   ├── 78.png
-    │   ├── 79.png
-    │   ├── 7.png
-    │   ├── 80.png
-    │   ├── 81.png
-    │   ├── 8.png
-    │   ├── 9.png
-    │   └── imagen.py
-    └── productos.csv
-
-14 directories, 167 files
-(venv)  ary@ThinkPad-L390  ~/Documentos/proyect/app/vet-core/api-backend   main ±  
-
-
-actualiza el de arriba con la estructura real 
-
-
-
-
-
-
-
-
-
-
-api-backend/
-├── Dockerfile                     # Imagen base de producción FastAPI
+├── Dockerfile                     # Imagen de producción FastAPI
 ├── docker-compose.yml             # Orquestador PostgreSQL + backends por tenant
-├── docker-compose copy.yml        # [RESIDUAL] Copia de respaldo (eliminar en prod)
-├── requirements.txt               # Dependencias fijadas del entorno Python
+├── requirements.txt               # Dependencias Python fijadas
 ├── run_desarollo.py               # CLI dev: auto-crea DB, migra y lanza Uvicorn
 ├── README.md                      # Documentación técnica del backend
-├── descarte.json                  # [RESIDUAL] Dump temporal de pruebas
 ├── .env.example                   # Plantilla base de variables de entorno
 ├── .env.veterinaria               # Config tenant: Veterinaria Beltramelli
 ├── .env.flordeloto                # Config tenant: Flor de Loto
-├── static/                        # [LEGACY/ROOT] Estáticos en raíz (permisos root)
-├── venv/                          # Entorno virtual local (ignorado en Git/Docker)
 ├── script-sql/
-│   └── agregar.sql                # Scripts SQL manuales / migraciones rápidas
+│   └── agregar.sql                # Scripts SQL manuales y migraciones rápidas
 ├── scripts/
 │   ├── crear_admin.py             # Alta de superusuario con hash Bcrypt
 │   ├── crear_caja.py              # Alta de cajas de depósito y QR
 │   ├── importar_catalogo_csv.py   # Ingesta masiva CSV con deduplicación
-│   └── seed_subcategorias.py      # Seed inicial de subcategorías + íconos
-├── docs/architecture/
-│   ├── diagrama_base_de_datos.md  # Diagrama ER completo PostgreSQL
-│   └── diagram_modalidadFutura_Auto.md # Extensión polimórfica vertical automotriz
+│   └── seed_subcategorias.py      # Seed inicial de subcategorías e íconos
+├── docs/
+│   └── architecture/
+│       ├── diagrama_base_de_datos.md       # Diagrama ER completo PostgreSQL
+│       └── diagram_modalidadFutura_Auto.md # Extensión polimórfica automotriz
 └── app/
-    ├── __init__.py                # Inicializador de paquete Python
+    ├── __init__.py                # Inicializador del paquete app
     ├── main.py                    # Entrypoint FastAPI, CORS, /static y routers
-    ├── config.py                  # Settings Pydantic v2 y carga dinámica .env
+    ├── config.py                  # Settings Pydantic v2 (R2, Storefront, Tenant)
     ├── database.py                # Motor SQLAlchemy 2.0, Pool LIFO y get_db()
     ├── security.py                # Hashing Bcrypt y emisión/validación JWT
-    ├── descarte.py                # [RESIDUAL] Código descartado
-    ├── descarte_security.py       # [RESIDUAL] Seguridad legacy descartada
     ├── router/                    # Controladores HTTP (Endpoints REST)
     │   ├── __init__.py
-    │   ├── auth_router.py         # Login OAuth2/JSON y registro de clientes
-    │   ├── caja_router.py         # Lectura de cajas y generación de QR PNG
-    │   ├── categoria_route.py     # CRUD / consultas de categorías
-    │   ├── pedido_route.py        # Procesamiento y estados de pedidos
-    │   ├── producto_router.py     # Catálogo agrupado, filtros y admin
-    │   └── subcategoria_route.py  # CRUD / consultas de subcategorías
+    │   ├── auth_router.py         # Login OAuth2/JSON, registro y avatar
+    │   ├── caja_router.py         # Lectura de cajas por código y QR
+    │   ├── categoria_route.py     # CRUD de categorías
+    │   ├── pedido_route.py        # Router base reservado para pedidos
+    │   ├── producto_router.py     # Catálogo, buscadores, upload R2 y QR producto
+    │   └── subcategoria_route.py  # CRUD de subcategorías
     ├── schemas/                   # DTOs Pydantic v2 (Validación / Serialización)
     │   ├── __init__.py
     │   ├── caja_schema.py         # Contenedores físicos e ítems en depósito
     │   ├── categoria_schema.py    # DTOs de categorías
-    │   ├── producto_schema.py     # Catálogo, variantes, colores e imágenes
+    │   ├── producto_schema.py     # Catálogo, variantes, upload R2 y QR
     │   ├── subcategoria_schema.py # DTOs de subcategorías e iconografía
     │   └── user_schema.py         # LoginRequest, UserRegister y TokenResponse
-    ├── repositories/              # Queries SQLAlchemy 2.0 (Sin lógica de negocio)
+    ├── repositories/              # Persistencia SQLAlchemy 2.0 (Sin lógica negocio)
     │   ├── __init__.py
-    │   ├── categoria_repo.py      # Consultas de categorías
-    │   ├── product_repo.py        # Queries catálogo con joinedload/selectinload
-    │   └── subcategoria_repo.py   # Consultas de subcategorías
-    ├── models/                    # Entidades ORM declarativas PostgreSQL
+    │   ├── categoria_repo.py      # Queries CRUD de categorías
+    │   ├── product_repo.py        # Queries catálogo, búsqueda admin/pública e imgs
+    │   └── subcategoria_repo.py   # Queries CRUD de subcategorías
+    ├── models/                    # Entidades ORM declarativas PostgreSQL (15 tablas)
     │   ├── __init__.py
-    │   ├── caja_model.py          # Tabla 'cajas': depósitos físicos y QR
     │   ├── caja_item_model.py     # Tabla 'caja_items': stock de SKUs por caja
+    │   ├── caja_model.py          # Tabla 'cajas': depósitos físicos con QR
     │   ├── categoria_model.py     # Tabla 'categoria': agrupador principal
-    │   ├── cliente_model.py       # Tabla 'clientes': perfil y cuenta corriente
+    │   ├── cliente_model.py       # Tabla 'clientes': perfil y deuda corriente
     │   ├── color_model.py         # Tabla 'color': paleta comercial HEX
     │   ├── funcionario_model.py   # Tabla 'funcionarios': cargo y matrícula
-    │   ├── imagen_url_model.py    # Tabla 'imagen_url': URLs R2 o fallback local
+    │   ├── imagen_url_model.py    # Tabla 'imagen_url': URLs R2 / fallback local
     │   ├── pago_model.py          # Tabla 'pagos': comprobantes y liquidación
-    │   ├── pedido_model.py        # Tabla 'pedido': cabecera y estado comercial
     │   ├── pedido_detalle_model.py# Tabla 'pedido_detalle': snapshot de precio
-    │   ├── producto_model.py      # Tabla 'producto': entidad base de catálogo
+    │   ├── pedido_model.py        # Tabla 'pedido': cabecera y estado comercial
+    │   ├── producto_model.py      # Tabla 'producto': entidad central del catálogo
     │   ├── producto_subcategoria_model.py # Pivote N:M producto <-> subcategoría
     │   ├── producto_variante_model.py # Tabla 'producto_variante': SKU, talle, stock
     │   ├── subcategoria_model.py  # Tabla 'subcategoria': subclasificación + ícono
-    │   └── user_model.py          # Tabla 'usuarios': credenciales y roles RBAC
+    │   └── user_model.py          # Tabla 'usuarios': cuentas y roles RBAC
     ├── services/                  # Lógica de dominio e integraciones externas
-    │   ├── descarte_storage_service.py # [RESIDUAL] Cliente storage anterior
-    │   ├── product_service.py     # Reglas de negocio del catálogo
-    │   ├── qr_generator.py        # Generación en memoria de QR PNG
-    │   ├── storage_service.py     # Cliente Boto3/S3 para Cloudflare R2 / local
+    │   ├── product_service.py     # Importación CSV / reglas de catálogo
+    │   ├── qr_generator.py        # Payloads carrito/interno y PNG QR en memoria
+    │   ├── storage_service.py     # Cliente Boto3/S3 Cloudflare R2 + fallback local
     │   └── whatsapp_service.py    # Notificaciones vía mensajería WhatsApp
-    └── static/                    # Recursos locales de fallback / ingesta
+    └── static/                    # Fallback estático local e ingesta
         ├── productos.csv          # Planilla origen para importación masiva
-        └── productos/             # 79 imágenes (1.jpeg, 2.png–81.png) + imagen.py
+        └── productos/             # Imágenes locales (1.jpeg, 2.png–81.png) + imagen.py
+```
+
+---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### 📂 Accesos Directos por Capa (Desplegables)
+
+<details>
+<summary><b>⚙️ Raíz, Configuración, Scripts y Arquitectura</b></summary>
+
+* **Raíz:**
+  [Dockerfile](./Dockerfile) ·
+  [docker-compose.yml](./docker-compose.yml) ·
+  [requirements.txt](./requirements.txt) ·
+  [run_desarollo.py](./run_desarollo.py) ·
+  [README.md](./README.md)
+* **Entornos:**
+  [.env.example](./.env.example) ·
+  [.env.veterinaria](./.env.veterinaria) ·
+  [.env.flordeloto](./.env.flordeloto)
+* **Scripts y SQL:**
+  [script-sql/agregar.sql](./script-sql/agregar.sql) ·
+  [crear_admin.py](./scripts/crear_admin.py) ·
+  [crear_caja.py](./scripts/crear_caja.py) ·
+  [importar_catalogo_csv.py](./scripts/importar_catalogo_csv.py) ·
+  [seed_subcategorias.py](./scripts/seed_subcategorias.py)
+* **Arquitectura:**
+  [diagrama_base_de_datos.md](./docs/architecture/diagrama_base_de_datos.md) ·
+  [diagram_modalidadFutura_Auto.md](./docs/architecture/diagram_modalidadFutura_Auto.md)
+
+</details>
+
+<details>
+<summary><b>🚀 Core, Routers, Schemas, Repositories y Services</b></summary>
+
+* **Core (`app/`):**
+  [main.py](./app/main.py) ·
+  [config.py](./app/config.py) ·
+  [database.py](./app/database.py) ·
+  [security.py](./app/security.py)
+* **Routers (`app/router/`):**
+  [auth_router.py](./app/router/auth_router.py) ·
+  [caja_router.py](./app/router/caja_router.py) ·
+  [categoria_route.py](./app/router/categoria_route.py) ·
+  [pedido_route.py](./app/router/pedido_route.py) ·
+  [producto_router.py](./app/router/producto_router.py) ·
+  [subcategoria_route.py](./app/router/subcategoria_route.py)
+* **Schemas (`app/schemas/`):**
+  [caja_schema.py](./app/schemas/caja_schema.py) ·
+  [categoria_schema.py](./app/schemas/categoria_schema.py) ·
+  [producto_schema.py](./app/schemas/producto_schema.py) ·
+  [subcategoria_schema.py](./app/schemas/subcategoria_schema.py) ·
+  [user_schema.py](./app/schemas/user_schema.py)
+* **Repositories (`app/repositories/`):**
+  [categoria_repo.py](./app/repositories/categoria_repo.py) ·
+  [product_repo.py](./app/repositories/product_repo.py) ·
+  [subcategoria_repo.py](./app/repositories/subcategoria_repo.py)
+* **Services (`app/services/`):**
+  [product_service.py](./app/services/product_service.py) ·
+  [qr_generator.py](./app/services/qr_generator.py) ·
+  [storage_service.py](./app/services/storage_service.py) ·
+  [whatsapp_service.py](./app/services/whatsapp_service.py)
+
+</details>
+
+<details>
+<summary><b>🗄️ Modelos ORM (15 tablas) y Estáticos</b></summary>
+
+* **Catálogo:**
+  [producto_model.py](./app/models/producto_model.py) ·
+  [producto_variante_model.py](./app/models/producto_variante_model.py) ·
+  [categoria_model.py](./app/models/categoria_model.py) ·
+  [subcategoria_model.py](./app/models/subcategoria_model.py) ·
+  [producto_subcategoria_model.py](./app/models/producto_subcategoria_model.py) ·
+  [color_model.py](./app/models/color_model.py) ·
+  [imagen_url_model.py](./app/models/imagen_url_model.py)
+* **Usuarios / Roles:**
+  [user_model.py](./app/models/user_model.py) ·
+  [cliente_model.py](./app/models/cliente_model.py) ·
+  [funcionario_model.py](./app/models/funcionario_model.py)
+* **Depósito / Pedidos / Pagos:**
+  [caja_model.py](./app/models/caja_model.py) ·
+  [caja_item_model.py](./app/models/caja_item_model.py) ·
+  [pedido_model.py](./app/models/pedido_model.py) ·
+  [pedido_detalle_model.py](./app/models/pedido_detalle_model.py) ·
+  [pago_model.py](./app/models/pago_model.py)
+* **Estáticos (`app/static/`):**
+  [productos.csv](./app/static/productos.csv) ·
+  [imagen.py](./app/static/productos/imagen.py)
+
+</details>
+
+### Justificación Técnica
+1. **Rutas relativas (`./...`) en lugar de `file:///`:** como `README.md` ya está ubicado dentro de `api-backend/`, el esquema `file:///.Dockerfile` o `file:///.api-backend/...` intentaba abrir archivos en la raíz del sistema (`/`) en lugar de `api-backend/`. Con `./Dockerfile`, `./app/main.py`, etc., todos los enlaces resuelven directo en VS Code, preview local y GitHub.
+2. **Comentario HTML roto eliminado:** se quitó el comentario HTML anidado (`<!-- ... <!-- ... -->`) encima del encabezado que interfería con el renderizado de Markdown.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- api-backend/README.md (Sección: Accesos Directos por Capa) 
+
+
+<!-- <!> ACA ESTA MAL NO FUCIOA E LA RUTA ESTOESTA EN  -->
+-->
+
+### 📂 Accesos Directos por Capa (Desplegables)
+
+<details>
+<summary><b>⚙️ Raíz, Configuración, Scripts y Arquitectura</b></summary> 
+
+* **Raíz:**
+  [Dockerfile](file:///.Dockerfile) ·
+  [docker-compose.yml](file:///.api-backend/docker-compose.yml) ·
+  [requirements.txt](file:///.api-backend/requirements.txt) ·
+  [run_desarollo.py](file:///.api-backend/run_desarollo.py) ·
+  [README.md](file:///.api-backend/README.md)
+* **Entornos:**
+  [.env.example](file:///.api-backend/.env.example) ·
+  [.env.veterinaria](file:///.api-backend/.env.veterinaria) ·
+  [.env.flordeloto](file:///.api-backend/.env.flordeloto)
+* **Scripts y SQL:**
+  [script-sql/agregar.sql](file:///.api-backend/script-sql/agregar.sql) ·
+  [crear_admin.py](file:///.api-backend/scripts/crear_admin.py) ·
+  [crear_caja.py](file:///.api-backend/scripts/crear_caja.py) ·
+  [importar_catalogo_csv.py](file:///.api-backend/scripts/importar_catalogo_csv.py) ·
+  [seed_subcategorias.py](file:///.api-backend/scripts/seed_subcategorias.py)
+* **Arquitectura:**
+  [diagrama_base_de_datos.md](file:///.api-backend/docs/architecture/diagrama_base_de_datos.md) ·
+  [diagram_modalidadFutura_Auto.md](file:///.api-backend/docs/architecture/diagram_modalidadFutura_Auto.md)
+
+</details>
+
+<details>
+<summary><b>🚀 Core, Routers, Schemas, Repositories y Services</b></summary>
+
+* **Core (`app/`):**
+  [main.py](file:///.api-backend/app/main.py) ·
+  [config.py](file:///.api-backend/app/config.py) ·
+  [database.py](file:///.api-backend/app/database.py) ·
+  [security.py](file:///.api-backend/app/security.py)
+* **Routers (`app/router/`):**
+  [auth_router.py](file:///.api-backend/app/router/auth_router.py) ·
+  [caja_router.py](file:///.api-backend/app/router/caja_router.py) ·
+  [categoria_route.py](file:///.api-backend/app/router/categoria_route.py) ·
+  [pedido_route.py](file:///.api-backend/app/router/pedido_route.py) ·
+  [producto_router.py](file:///.api-backend/app/router/producto_router.py) ·
+  [subcategoria_route.py](file:///.api-backend/app/router/subcategoria_route.py)
+* **Schemas (`app/schemas/`):**
+  [caja_schema.py](file:///.api-backend/app/schemas/caja_schema.py) ·
+  [categoria_schema.py](file:///.api-backend/app/schemas/categoria_schema.py) ·
+  [producto_schema.py](file:///.api-backend/app/schemas/producto_schema.py) ·
+  [subcategoria_schema.py](file:///.api-backend/app/schemas/subcategoria_schema.py) ·
+  [user_schema.py](file:///.api-backend/app/schemas/user_schema.py)
+* **Repositories (`app/repositories/`):**
+  [categoria_repo.py](file:///.api-backend/app/repositories/categoria_repo.py) ·
+  [product_repo.py](file:///.api-backend/app/repositories/product_repo.py) ·
+  [subcategoria_repo.py](file:///.api-backend/app/repositories/subcategoria_repo.py)
+* **Services (`app/services/`):**
+  [product_service.py](file:///.api-backend/app/services/product_service.py) ·
+  [qr_generator.py](file:///.api-backend/app/services/qr_generator.py) ·
+  [storage_service.py](file:///.api-backend/app/services/storage_service.py) ·
+  [whatsapp_service.py](file:///.api-backend/app/services/whatsapp_service.py)
+
+</details>
+
+<details>
+<summary><b>🗄️ Modelos ORM (15 tablas) y Estáticos</b></summary>
+
+* **Catálogo:**
+  [producto_model.py](file:///.api-backend/app/models/producto_model.py) ·
+  [producto_variante_model.py](file:///.api-backend/app/models/producto_variante_model.py) ·
+  [categoria_model.py](file:///.api-backend/app/models/categoria_model.py) ·
+  [subcategoria_model.py](file:///.api-backend/app/models/subcategoria_model.py) ·
+  [producto_subcategoria_model.py](file:///.api-backend/app/models/producto_subcategoria_model.py) ·
+  [color_model.py](file:///.api-backend/app/models/color_model.py) ·
+  [imagen_url_model.py](file:///.api-backend/app/models/imagen_url_model.py)
+* **Usuarios / Roles:**
+  [user_model.py](file:///.api-backend/app/models/user_model.py) ·
+  [cliente_model.py](file:///.api-backend/app/models/cliente_model.py) ·
+  [funcionario_model.py](file:///.api-backend/app/models/funcionario_model.py)
+* **Depósito / Pedidos / Pagos:**
+  [caja_model.py](file:///.api-backend/app/models/caja_model.py) ·
+  [caja_item_model.py](file:///.api-backend/app/models/caja_item_model.py) ·
+  [pedido_model.py](file:///.api-backend/app/models/pedido_model.py) ·
+  [pedido_detalle_model.py](file:///.api-backend/app/models/pedido_detalle_model.py) ·
+  [pago_model.py](file:///.api-backend/app/models/pago_model.py)
+* **Estáticos (`app/static/`):**
+  [productos.csv](file:///.api-backend/app/static/productos.csv) ·
+  [imagen.py](file:///.api-backend/app/static/productos/imagen.py)
+
+</details>
+
+### Justificación Técnica
+1. **Unificación de esquema de enlaces:** Se reemplazaron todas las rutas absolutas locales (`file:///home/ary/...`) por el prefijo `file:///.api-backend/...` que resuelve correctamente en tu entorno.
+2. **Nota de portabilidad (GitHub / otros equipos):** Si subes este `README.md` a GitHub o lo abres en otra máquina, los enlaces relativos estándar desde `api-backend/README.md` (ej. `./app/main.py`) funcionan en cualquier navegador e IDE sin depender del esquema `file:///`.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -507,7 +634,7 @@ sequenceDiagram
     Main->>CORS: Validar cabeceras Origin y Allowed Methods
     CORS-->>Main: Origen permitido
     Main->>Router: Enrutar a listar_agrupados()
-    
+
     Router->>DBDep: Inyectar dependencia Session = Depends(get_db)
     DBDep->>DBDep: Adquirir conexión del pool (SessionLocal)
     DBDep-->>Router: Sesión transaccional activa (db)
@@ -614,7 +741,7 @@ Para que cualquier desarrollador entienda exactamente qué rol cumple cada archi
 ## 🌐 Infraestructura y Orquestación Multi-Tenant
 
 > 💡 **Nota de Arquitectura:** La documentación completa sobre Docker Compose, la red `northcode-net`, los túneles de Cloudflare y los procedimientos estandarizados de alta de clientes se encuentra en el directorio raíz de infraestructura:
-> 
+>
 > 👉 **[Centro de Documentación de Infraestructura: infrastructure/README.md](file:///home/ary/Documentos/proyect/app/vet-core/infrastructure/README.md)**
 > 👉 **[Diagrama de Topología de Red: infrastructure/diagrama_arquitectura.md](file:///home/ary/Documentos/proyect/app/vet-core/infrastructure/diagrama_arquitectura.md)**
 

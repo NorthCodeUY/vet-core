@@ -425,80 +425,151 @@ export const TenantStudioDrawer: React.FC = () => {
         {/* CUERPO DEL EDITOR SCROLLEABLE */}
         <div className="flex-1 overflow-y-auto py-4 space-y-5 pr-1">
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
           {/* ===================================================================
              PESTAÑA 1: SECCIONES Y CONTENIDOS (Renombrado de Identidad)
              =================================================================== */}
+
           {activeTab === 'sections' && (
             <div className="space-y-4">
               <InputField
                 label="Nombre de Empresa / Comercial"
-                value={config.business_name}
+                value={config.business_name || ''}
                 onChange={(val) => updateNestedConfig((d) => { d.business_name = val; })}
               />
 
               {/* 1. Hero Section */}
-              <SectionHeaderEditor
-                sectionName="Hero"
-                titleHtml={config.hero.title_html || ''}
-                titleImageUrl={config.hero.title_image_url || ''}
-                description={config.hero.description || ''}
-                onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
-                  d.hero.title_html = val; 
-                })}
-                onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
-                  d.hero.title_image_url = val; 
-                })}
-                onUpdateDescription={(val) => updateNestedConfig((d) => { 
-                  d.hero.description = val; 
-                })}
-              />
+              {config.features?.has_hero !== false && config.hero && (
+                <SectionHeaderEditor
+                  sectionName="Hero"
+                  titleHtml={config.hero.title_html || ''}
+                  titleImageUrl={config.hero.title_image_url || ''}
+                  description={config.hero.description || ''}
+                  /* <!> CORRECCIÓN: Se eliminó 'has_section_dividers' que no existe en HeroSectionConfig */
+                  onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
+                    const hero = d.hero ?? { title_html: '', description: '' };
+                    hero.title_html = val;
+                    d.hero = hero;
+                  })}
+                  onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
+                    const hero = d.hero ?? { title_html: '', description: '' };
+                    hero.title_image_url = val;
+                    d.hero = hero;
+                  })}
+                  onUpdateDescription={(val) => updateNestedConfig((d) => { 
+                    const hero = d.hero ?? { title_html: '', description: '' };
+                    hero.description = val;
+                    d.hero = hero;
+                  })}
+                />
+              )}
 
               {/* 2. Servicios */}
-              <SectionHeaderEditor
-                sectionName="Servicios"
-                titleHtml={config.services_section?.title_html || ''}
-                titleImageUrl={config.services_section?.title_image_url || ''}
-                description={config.services_section?.description || ''}
-                onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
-                  if (d.services_section) d.services_section.title_html = val; 
-                })}
-                onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
-                  if (d.services_section) d.services_section.title_image_url = val; 
-                })}
-                onUpdateDescription={(val) => updateNestedConfig((d) => { 
-                  if (d.services_section) d.services_section.description = val; 
-                })}
-              />
+              {config.features?.has_services && (
+                <SectionHeaderEditor
+                  sectionName="Servicios"
+                  titleHtml={config.services_section?.title_html || ''}
+                  titleImageUrl={config.services_section?.title_image_url || ''}
+                  description={config.services_section?.description || ''}
+                  /* <!> CORRECCIÓN: Asignación segura sin errores de possibly undefined */
+                  onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
+                    const services = d.services_section ?? { title_html: '', description: '', items: [] };
+                    services.title_html = val;
+                    d.services_section = services;
+                  })}
+                  onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
+                    const services = d.services_section ?? { title_html: '', description: '', items: [] };
+                    services.title_image_url = val;
+                    d.services_section = services;
+                  })}
+                  onUpdateDescription={(val) => updateNestedConfig((d) => { 
+                    const services = d.services_section ?? { title_html: '', description: '', items: [] };
+                    services.description = val;
+                    d.services_section = services;
+                  })}
+                />
+              )}
 
               {/* 3. Planes / Promociones */}
-              <SectionHeaderEditor
-                sectionName="Planes"
-                titleHtml={config.plans_section?.title_html || ''}
-                titleImageUrl={config.plans_section?.title_image_url || ''}
-                description={config.plans_section?.description || ''}
-                onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
-                  if (d.plans_section) d.plans_section.title_html = val; 
-                })}
-                onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
-                  if (d.plans_section) d.plans_section.title_image_url = val; 
-                })}
-                onUpdateDescription={(val) => updateNestedConfig((d) => { 
-                  if (d.plans_section) d.plans_section.description = val; 
-                })}
-              />
+              {config.features?.has_health_plans && (
+                <SectionHeaderEditor
+                  sectionName="Planes"
+                  titleHtml={config.plans_section?.title_html || ''}
+                  titleImageUrl={config.plans_section?.title_image_url || ''}
+                  description={config.plans_section?.description || ''}
+                  /* <!> CORRECCIÓN: Se resuelve 'd.plans_section is possibly undefined' aislando la variable local */
+                  onUpdateTitleHtml={(val) => updateNestedConfig((d) => {
+                    const plans = d.plans_section ?? { title_html: '', description: '', items: [] };
+                    plans.title_html = val;
+                    d.plans_section = plans;
+                  })}
+                  onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
+                    const plans = d.plans_section ?? { title_html: '', description: '', items: [] };
+                    plans.title_image_url = val;
+                    d.plans_section = plans;
+                  })}
+                  onUpdateDescription={(val) => updateNestedConfig((d) => { 
+                    const plans = d.plans_section ?? { title_html: '', description: '', items: [] };
+                    plans.description = val;
+                    d.plans_section = plans;
+                  })}
+                />
+              )}
 
-              {/* 4. Ubicación / Dónde Estamos */}
-              <SectionHeaderEditor
-                sectionName="Ubicación"
-                titleHtml={config.location_section.title_html}
-                titleImageUrl={config.location_section.title_image_url}
-                description={config.location_section.description_html}
-                onUpdateTitleHtml={(val) => updateNestedConfig((d) => { d.location_section.title_html = val; })}
-                onUpdateTitleImage={(val) => updateNestedConfig((d) => { d.location_section.title_image_url = val; })}
-                onUpdateDescription={(val) => updateNestedConfig((d) => { d.location_section.description_html = val; })}
-              />
+              {/* 4. Ubicación */}
+              {config.features?.has_locations && (
+                <SectionHeaderEditor
+                  sectionName="Ubicación"
+                  titleHtml={config.location_section?.title_html || ''}
+                  titleImageUrl={config.location_section?.title_image_url || ''}
+                  description={config.location_section?.description_html || ''}
+                  /* <!> CORRECCIÓN: Patrón unificado y seguro de asignación */
+                  onUpdateTitleHtml={(val) => updateNestedConfig((d) => { 
+                    const loc = d.location_section ?? { title_html: '', description_html: '' };
+                    loc.title_html = val;
+                    d.location_section = loc;
+                  })}
+                  onUpdateTitleImage={(val) => updateNestedConfig((d) => { 
+                    const loc = d.location_section ?? { title_html: '', description_html: '' };
+                    loc.title_image_url = val;
+                    d.location_section = loc;
+                  })}
+                  onUpdateDescription={(val) => updateNestedConfig((d) => { 
+                    const loc = d.location_section ?? { title_html: '', description_html: '' };
+                    loc.description_html = val;
+                    d.location_section = loc;
+                  })}
+                />
+              )}
+
+              {/* Mensaje informativo si el cliente tiene todo apagado excepto Hero */}
+              {!config.features?.has_services && !config.features?.has_health_plans && !config.features?.has_locations && (
+                <div className="p-3 bg-slate-900/40 border border-slate-800 rounded-xl text-center">
+                  <span className="text-[11px] text-slate-400">
+                    Los módulos adicionales (Servicios, Planes, Mapas) están desactivados para este comercio. Puedes activarlos en la pestaña <strong>Módulos</strong>.
+                  </span>
+                </div>
+              )}
             </div>
           )}
+             
 
           {/* ===================================================================
              PESTAÑA 2: PALETA DE COLORES (:root)

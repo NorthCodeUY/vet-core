@@ -71,3 +71,4 @@ clients/*
 !clients/_template/
 public/tenant/*
 !public/tenant/.gitkeep
+!clients/README.md

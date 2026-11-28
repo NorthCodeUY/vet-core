@@ -48,3 +48,88 @@ services:
       - ../../clients/veterinariabeltrameli/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
       # 2. Imagotipo institucional de alta resolución  
       - ../../clients/veterinariabeltrameli/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
+
+
+
+  # ============================================================================
+  # SILO ADMIN PORTAL: EcoPercha (FLUTTER WEB EN PRODUCCIÓN)
+  # ============================================================================
+  admin-ecopercha:
+    build:
+      dockerfile: Dockerfile
+    container_name: nc-admin-ecopercha
+    restart: unless-stopped
+
+    # Vinculación a la red donde ya conviven tu FastAPI y Nginx Proxy Manager
+    networks:
+      - northcode-net
+
+    # Mapeo de puerto para acceso directo desde el navegador
+    ports:
+      - "8091:80"
+
+    environment:
+      # ========================================================================
+      # RESOLUCIÓN DE BACKEND POR DNS INTERNO DE DOCKER (ZERO HARDCODING)
+      # ========================================================================
+      # NGINX (dentro de este contenedor) usará esta variable para redirigir /api/
+      # Apunta al nombre del contenedor de FastAPI en la red 'northcode-net'.
+      # NOTA: Asegúrate de que coincida con el 'container_name' de tu backend. <!> pnese queesto se comunicaba solo por nombre de contenedor no reqe3ria puerto no se es mas yo en produccion tendira que ocultar todo los purtos extornos no se 
+      - BACKEND_HOST=backend_ecopercha:8001
+
+    volumes:
+      # ========================================================================
+      # INYECCIÓN DINÁMICA DE CONFIGURACIÓN EN RUNTIME (ZERO-REBUILD)
+      # ========================================================================
+      # Permite actualizar paleta de colores, módulos y logotipos sin recompilar
+      # la imagen de Docker de Flutter.
+
+      # 1. Configuración administrativa tipada (Módulos activos, banderas, temas)
+      - ../../clients/ecopercha/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
+      # 2. Imagotipo institucional de alta resolución  
+      - ../../clients/ecopercha/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
+
+
+
+
+
+
+
+  # ============================================================================
+  # SILO ADMIN PORTAL: AP_Joyas (FLUTTER WEB EN PRODUCCIÓN)
+  # ============================================================================
+  admin-apjoyas:
+    build:
+      dockerfile: Dockerfile
+    container_name: nc-admin-apjoyas
+    restart: unless-stopped
+
+    # Vinculación a la red donde ya conviven tu FastAPI y Nginx Proxy Manager
+    networks:
+      - northcode-net
+
+    # Mapeo de puerto para acceso directo desde el navegador
+    ports:
+      - "8093:80"
+
+    environment:
+      # ========================================================================
+      # RESOLUCIÓN DE BACKEND POR DNS INTERNO DE DOCKER (ZERO HARDCODING) 
+      # ========================================================================
+      # NGINX (dentro de este contenedor) usará esta variable para redirigir /api/
+      # Apunta al nombre del contenedor de FastAPI en la red 'northcode-net'.
+      # NOTA: Asegúrate de que coincida con el 'container_name' de tu backend. <!> pnese queesto se comunicaba solo por nombre de contenedor no reqe3ria puerto no se es mas yo en produccion tendira que ocultar todo los purtos extornos no se 
+      - BACKEND_HOST=backend_apjoyas:8001
+
+    volumes:
+      # ========================================================================
+      # INYECCIÓN DINÁMICA DE CONFIGURACIÓN EN RUNTIME (ZERO-REBUILD)
+      # ========================================================================
+      # Permite actualizar paleta de colores, módulos y logotipos sin recompilar
+      # la imagen de Docker de Flutter.
+
+      # 1. Configuración administrativa tipada (Módulos activos, banderas, temas)
+      - ../../clients/apjoyas/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
+      # 2. Imagotipo institucional de alta resolución  
+      - ../../clients/apjoyas/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
+

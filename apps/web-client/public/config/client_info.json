@@ -11,30 +11,65 @@
   },
 
   // ===========================================================================
-  // PALETA CROMÁTICA EXTRAÍDA DEL LOGOTIPO (EcoPercha)
+  // PALETA CROMÁTICA EXTRAÍDA DEL LOGOTIPO (EcoPercha) <!> seguir esperimentando 
   // Verde Hoja (#6CB33F) + Azul Petróleo / Teal (#1E5B6A)
   // ===========================================================================
-  "theme": {
-    // 1. MARCA & ACCIONES PRINCIPALES
-    "primary": "#1E5B6A",          // Azul petróleo corporativo (Percha)
-    "primary_hover": "#164551",    // Estado hover profundo
-    "secondary": "#6CB33F",        // Verde ecológico de acento (Hoja y 'Eco')
-    "tertiary": "#25D366",         // Canal WhatsApp oficial
-    
-    // 2. FONDOS & ESTRUCTURA
-    "dark": "#0E2930",             // Fondo oscuro institucional
-    "surface": "#FFFFFF",          // Fondo blanco de tarjetas de prendas e inputs
-    "soft": "#F0F7ED",             // Tinte suave verde ecológico para contraste
-    "overlay": "#000000",          // Backdrop para modales y drawer de pedidos
-    
-    // 3. JERARQUÍA TIPOGRÁFICA
-    "text_base": "#132328",        // Tipografía principal de alto contraste
-    "text_muted": "#5C737A",       // Subtítulos, descripciones y talles
-    
-    // 4. BORDES & ESTADOS
-    "border_subtle": "#D5E3E6",    // Líneas divisorias y bordes de tarjeta
-    "error": "#E53E3E"             // Vaciar carrito y alertas
+  
+  
+  
+  
+  
+    "theme": {
+    "primary": "#13492d",
+    "primary_hover": "#330000",
+    "secondary": "#e6bcb7",
+    "tertiary": "#25D366",
+    "dark": "#ffd6d6",
+    "surface": "#ffffff",
+    "soft": "#000000",
+    "overlay": "#000000",
+    "text_base": "#000000",
+    "text_muted": "#000000",
+    "border_subtle": "#D5E3E6",
+    "error": "#E53E3E"
   },
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  // "theme": {
+  //   // 1. MARCA & ACCIONES PRINCIPALES
+  //   "primary": "#1E5B6A",          // Azul petróleo corporativo (Percha)
+  //   "primary_hover": "#164551",    // Estado hover profundo
+  //   "secondary": "#6CB33F",        // Verde ecológico de acento (Hoja y 'Eco')
+  //   "tertiary": "#25D366",         // Canal WhatsApp oficial
+    
+  //   // 2. FONDOS & ESTRUCTURA
+  //   "dark": "#0E2930",             // Fondo oscuro institucional
+  //   "surface": "#FFFFFF",          // Fondo blanco de tarjetas de prendas e inputs
+  //   "soft": "#F0F7ED",             // Tinte suave verde ecológico para contraste
+  //   "overlay": "#000000",          // Backdrop para modales y drawer de pedidos
+    
+  //   // 3. JERARQUÍA TIPOGRÁFICA
+  //   "text_base": "#132328",        // Tipografía principal de alto contraste
+  //   "text_muted": "#5C737A",       // Subtítulos, descripciones y talles
+    
+  //   // 4. BORDES & ESTADOS
+  //   "border_subtle": "#D5E3E6",    // Líneas divisorias y bordes de tarjeta
+  //   "error": "#E53E3E"             // Vaciar carrito y alertas
+  // },
+
+
+
+
+
+
+
 
   // ===========================================================================
   // IDENTIDAD GRÁFICA & RECURSOS
@@ -64,9 +99,13 @@
     "has_cart": true,              // 🛒 Carrito de compras y checkout por WhatsApp
     "has_products": true,          // 📦 Catálogo de ropa con buscador integrado
     "has_hero": true,              // ✨ Portada principal de bienvenida
-    "has_floating_bottom_bar": true, // 📱 Barra flotante inferior para acceso rápido al carrito
+
+
+    
     
     // Módulos apagados para mantener la interfaz minimalista
+    
+    "has_floating_bottom_bar": false, // 📱 Barra flotante inferior para acceso rápido al carrito
     "has_services": false,         // Desactivado (no aplica a tienda de ropa)
     "has_health_plans": false,     // Desactivado
     "has_appointments": false,     // Desactivado

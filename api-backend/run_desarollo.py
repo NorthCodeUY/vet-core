@@ -21,6 +21,8 @@ TENANTS: dict[str, str] = {
     "veterinaria": ".env.veterinaria",
     "valeria": ".env.veterinaria",
     "flordeloto": ".env.flordeloto",
+    "ecopercha": ".env.ecopercha",
+    "apjoyas": ".env.apjoyas",
 }
 
 

@@ -1,3 +1,5 @@
+<!-- /clients/README.mb -->
+
 # 📘 Manual Maestro: Aprovisionamiento y Despliegue Multi-Tenant (VetCore SaaS)
 
 Este documento es la **guía operativa única y centralizada** para dar de alta, configurar y desplegar un nuevo comercio (*tenant*) en todo el ecosistema **VetCore**:
@@ -320,6 +322,126 @@ Configura los valores clave:
 
 
 
+<!-- /clients/README.mb -->
+
+
+## ☁️ Obtención de Credenciales de Cloudflare R2 (`R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`)
+
+El servicio [storage_service.py](./app/services/storage_service.py) se conecta a Cloudflare R2 usando el protocolo **S3 compatible** (`boto3`), por lo que necesita un par de claves S3 (**Access Key ID** y **Secret Access Key**), **no** el token Bearer de la API REST de Cloudflare.
+
+### Paso 1: Obtener `R2_ACCOUNT_ID` y `R2_ENDPOINT_URL`
+1. Ingresa al panel de R2 en Cloudflare: [R2 Overview](https://dash.cloudflare.com/c8cfb64e678b9d08f0fbb247f3d609a9/r2/overview).
+2. En la barra lateral derecha (**Account Details**):
+   * Copia **Account ID** ➔ `R2_ACCOUNT_ID`
+   * La URL S3 base (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`) ➔ `R2_ENDPOINT_URL`
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### Paso 2: Generar `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`
+1. En la misma pantalla derecha (**Account Details**), haz clic en **Manage R2 API Tokens** (o en el menú **API ➔ Manage R2 API Tokens**).
+2. Pulsa **Create API token** (si te da a elegir, puedes usar **Create Account API Token** para que no dependa de un usuario individual).
+3. Completa el formulario:
+   * **Token name:** `vetcore-backend-<cliente>` (ej. `vetcore-backend-veterinaria`).
+   * **Permissions:** **`Object Read & Write`** *(obligatorio para permitir subidas `PUT` desde el Portal Admin; con solo Read fallará con `403 AccessDenied`)*.
+   * **Specify bucket(s):** **Apply to specific buckets only** ➔ selecciona `vetcore-media` (o el bucket dedicado del cliente).
+   * **TTL:** `Forever` (o período según política de rotación).
+4. Confirma en **Create API Token**.
+5. En la pantalla de confirmación final (**Use the following credentials for S3 clients**), copia inmediatamente los dos valores S3:
+   * **Access Key ID** ➔ `R2_ACCESS_KEY_ID`
+   * **Secret Access Key** ➔ `R2_SECRET_ACCESS_KEY`
+
+> ⚠️ **Importante:** `R2_SECRET_ACCESS_KEY` se muestra **una única vez** al crear el token. Si cierras la ventana sin guardarlo, no puede recuperarse y deberás crear o rotar el token. Ignora el campo *Token value* superior (es solo para Cloudflare REST API, no para S3/`boto3`).
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+### Paso 3: Obtener `R2_BUCKET_NAME` y `R2_PUBLIC_URL`
+1. Entra al bucket: [vetcore-media](https://dash.cloudflare.com/c8cfb64e678b9d08f0fbb247f3d609a9/r2/default/buckets/vetcore-media) ➔ pestaña **Settings**.
+2. **`R2_BUCKET_NAME`:** nombre exacto del bucket (ej. `vetcore-media`).
+3. **`R2_PUBLIC_URL`:** en la sección **Public Access ➔ Custom Domains**, vincula `media.<tudominio.com>` (Cloudflare crea el CNAME automáticamente) y copia la URL con `https://` y **sin barra final**:
+   ```dotenv
+   R2_PUBLIC_URL=https://media.<tudominio.com>
+   ```
+
+### Resumen de mapeo en `.env.<cliente>` (ver [.env.example](./.env.example))
+
+| Variable `.env` | Origen en Cloudflare Dashboard | Ejemplo |
+| :--- | :--- | :--- |
+| `R2_ACCOUNT_ID` | R2 Overview ➔ Account Details ➔ *Account ID* | `c8cfb64e678b9d...` |
+| `R2_ENDPOINT_URL` | `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` | `https://c8cfb6...r2.cloudflarestorage.com` |
+| `R2_ACCESS_KEY_ID` | Manage R2 API Tokens ➔ *Access Key ID* (S3) | `f7ecaf256685f1...` |
+| `R2_SECRET_ACCESS_KEY` | Manage R2 API Tokens ➔ *Secret Access Key* (S3, única vista) | `164d902dbf65c7...` |
+| `R2_BUCKET_NAME` | Nombre exacto del bucket R2 | `vetcore-media` |
+| `R2_PUBLIC_URL` | Bucket ➔ Settings ➔ Custom Domain (con `https://`) | `https://media.veterinaria-beltramelli.com` |
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #### 🔐 `SECRET_KEY` en Arquitectura Multi-Silo (Múltiples Contenedores Backend)
 
 Aunque todos los contenedores (`vetcore_api_veterinaria`, `vetcore_api_ecopercha`, `vetcore_api_apjoyas`) ejecuten el mismo código fuente de FastAPI, **cada archivo `.env.<cliente>` debe tener su propia `SECRET_KEY` única**:
@@ -327,16 +449,7 @@ Aunque todos los contenedores (`vetcore_api_veterinaria`, `vetcore_api_ecopercha
 
 
 
-
-
-
-
-
-
-
-- **❌ Incorrecto (Misma clave para todos):**  
-  Si todos los backends comparten la misma `SECRET_KEY`, un token JWT firmado para el comercio A tendría firma criptográfica válida frente al backend del comercio B, y cualquier filtración comprometería a todos los clientes a la vez.
-- **✅ Correcto (1 clave única por cliente):**  
+- ** Correcto (1 clave única por cliente):**  
   Ejecuta `openssl rand -hex 32` en tu terminal **una vez por cada cliente nuevo** al crear su `.env.<cliente>`:
   ```bash
   # Para ecopercha
@@ -345,11 +458,12 @@ Aunque todos los contenedores (`vetcore_api_veterinaria`, `vetcore_api_ecopercha
   # Para apjoyas
   openssl rand -hex 32   # -> pegar en api-backend/.env.apjoyas
   ```
+
 - **Regla rápida:**
   - **Entre clientes distintos:** Siempre claves **diferentes** (`1 .env.<cliente> = 1 SECRET_KEY única`).
   - **Entre módulos del mismo cliente** (ej. Tienda + Portal Admin conectando al mismo backend): Usan el mismo contenedor API, por lo que no necesitan configurar nada extra en el frontend.
   - **Cuándo NO cambiarla:** Una vez puesta en `.env.<cliente>` y levantado el contenedor, déjala fija; si la cambias y reinicias ese contenedor, solo los usuarios de ese cliente deberán volver a iniciar sesión.
-```
+
 
 
 
@@ -374,7 +488,7 @@ Aunque todos los contenedores (`vetcore_api_veterinaria`, `vetcore_api_ecopercha
 
 ### 6.2. Crear Base de Datos Física en PostgreSQL
 ```bash
-docker exec -it vet_db_bel psql -U postgres_user -d postgres -c "CREATE DATABASE <cliente>_db;"
+docker exec -it vet_db_bel psql -U <postgres_user> -d postgres -c "CREATE DATABASE <cliente>_db;"
 ```
 
 ### 6.3. Desplegar Contenedor API en `api-backend/docker-compose.yml`

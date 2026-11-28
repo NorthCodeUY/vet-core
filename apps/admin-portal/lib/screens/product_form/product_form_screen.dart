@@ -25,9 +25,19 @@ class ProductFormScreen extends StatelessWidget {
   final TextEditingController costPriceController;
   final TextEditingController stockController;
   final TextEditingController minStockController;
+
+
   final int? selectedCategoryId;
   final List<Category> categories;
   final ValueChanged<int?> onCategoryChanged;
+  final VoidCallback? onManageCategories; //<!> falta implementar 
+
+
+
+
+
+
+
   final List<Subcategory> availableSubcategories;
   final List<int> selectedSubcategoryIds;
   final ValueChanged<int> onSubcategoryToggled;
@@ -66,9 +76,15 @@ class ProductFormScreen extends StatelessWidget {
     required this.costPriceController,
     required this.stockController,
     required this.minStockController,
+
+
     required this.selectedCategoryId,
     required this.categories,
     required this.onCategoryChanged,
+    this.onManageCategories, // <!>  nuevo  
+
+
+
     required this.availableSubcategories,
     required this.selectedSubcategoryIds,
     required this.onSubcategoryToggled,
@@ -138,6 +154,9 @@ class ProductFormScreen extends StatelessWidget {
                 selectedCategoryId: selectedCategoryId,
                 categories: categories,
                 onCategoryChanged: onCategoryChanged,
+
+                onManageCategories: onManageCategories, // <!> flata 
+
                 availableSubcategories: availableSubcategories,
                 selectedSubcategoryIds: selectedSubcategoryIds,
                 onSubcategoryToggled: onSubcategoryToggled,

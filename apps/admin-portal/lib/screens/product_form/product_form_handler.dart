@@ -11,8 +11,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:admin_portal/models/product/product.dart';
 import 'package:admin_portal/repositories/product_repository.dart';
 import 'package:admin_portal/repositories/subcategory_repository.dart';
+
 import 'package:admin_portal/screens/product_form/widgets/camera_capture_dialog.dart';
+import 'package:admin_portal/screens/product_form/widgets/categories_manager_dialog.dart';
+
+
+
 import 'package:admin_portal/screens/product_form/widgets/subcategory_form_dialog.dart';
+
+
+
 import 'package:admin_portal/screens/product_form/widgets/variant_form_dialog.dart';
 import 'product_form_screen.dart';
 
@@ -146,6 +154,12 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       _hydrateProductState(product);
     }
 
+
+
+
+
+
+
     // Calcula el margen inicial sin disparar setState() durante initState().
     _marginPercentage = _computeMarginPercentage();
     _salePriceController.addListener(_calculateMargin);
@@ -153,6 +167,8 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
     // Carga asíncrona de subcategorías e historial de variantes desde FastAPI.
     _loadSubcategories();
+    // <!> Hidrata categorías desde GET /api/categorias manteniendo el orden configurado
+    _loadCategories();
     _loadVariantHistory();
   }
 
@@ -258,6 +274,61 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       if (mounted) setState(() => _isLoadingSubcategories = false);
     }
   }
+
+// <!> Carga categorías reales desde FastAPI y asegura consistencia con el producto editado.
+  Future<void> _loadCategories() async {
+    try {
+      final list = await _productRepository.getCategories();
+      if (!mounted || list.isEmpty) return;
+
+      setState(() {
+        _categories = list;
+        if (_selectedCategoryId == null ||
+            !_categories.any((c) => c.id == _selectedCategoryId)) {
+          _selectedCategoryId = _categories.first.id;
+        }
+      });
+    } catch (_) {
+      // Mantiene el catálogo de respaldo inicializado en _initCategoryCatalog si falla la red.
+    }
+  }
+
+  // Abre el gestor CRUD + orden de categorías y sincroniza el dropdown al cerrar.
+  Future<void> _openManageCategoriesDialog() async {
+    
+    
+    // <!> Error: Undefined name 'CategoriesManagerDialog'.
+    // Try correcting the name to one that is defined, or defining the name.
+    
+    final result = await CategoriesManagerDialog.show(
+      context,
+      initialCategories: _categories,
+      onCreateCategory: (name, order) =>
+          _productRepository.createCategory(name: name, order: order),
+      onUpdateCategory: (id, name, order) =>
+          _productRepository.updateCategory(id, name: name, order: order),
+      onReorderCategories: (ordered) =>
+          _productRepository.reorderCategories(ordered),
+      onDeleteCategory: (id) => _productRepository.deleteCategory(id),
+    );
+
+    if (result == null || !mounted) return;
+
+    setState(() {
+      _categories = result.categories;
+      if (result.createdId != null &&
+          _categories.any((c) => c.id == result.createdId)) {
+        _selectedCategoryId = result.createdId;
+      } else if (_selectedCategoryId == null ||
+          !_categories.any((c) => c.id == _selectedCategoryId)) {
+        _selectedCategoryId =
+            _categories.isNotEmpty ? _categories.first.id : null;
+      }
+    });
+  }
+
+
+
 
   /// Alterna la asignación de una subcategoría por su identificador único.
   void _toggleSubcategory(int subId) {
@@ -648,6 +719,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   @override
   Widget build(BuildContext context) {
     return ProductFormScreen(
+      
       formKey: _formKey,
       isSubmitting: _isSubmitting,
       isEditing: widget.productToEdit != null,
@@ -659,8 +731,16 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       stockController: _stockController,
       minStockController: _minStockController,
       selectedCategoryId: _selectedCategoryId,
+      
+      
+    
+      
       categories: _categories,
       onCategoryChanged: (id) => setState(() => _selectedCategoryId = id),
+      onManageCategories: _openManageCategoriesDialog, // <!> falta 
+
+
+
       availableSubcategories: _availableSubcategories,
       selectedSubcategoryIds: _selectedSubcategoryIds,
       onSubcategoryToggled: _toggleSubcategory,

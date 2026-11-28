@@ -192,7 +192,16 @@ def get_productos_agrupados(
     limit_por_categoria: int = 8,
 ) -> list[dict[str, Any]]:
     """Retorna categorías con sus productos visibles para la vitrina principal."""
-    stmt_cat = select(CategoriaModel).order_by(CategoriaModel.cat_id)
+    
+    stmt_cat = select(CategoriaModel).order_by(
+        CategoriaModel.cat_orden.asc(),
+        CategoriaModel.cat_nombre.asc(),
+    )
+    
+    # stmt_cat = select(CategoriaModel).order_by(CategoriaModel.cat_id)
+
+
+
     categorias = db.scalars(stmt_cat).all()
 
     resultado: list[dict[str, Any]] = []

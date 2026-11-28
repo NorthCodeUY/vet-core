@@ -141,7 +141,7 @@ class ProductRepository {
 
 
 
-// <!> Consulta el QR en FastAPI (`/api/productos/{id}/qr`) con respaldo local si aún no existe en backend.
+//  Consulta el QR en FastAPI (`/api/productos/{id}/qr`) con respaldo local si aún no existe en backend.
   /// Obtiene metadatos y payload QR de [product] desde FastAPI.
   ///
   /// Si el endpoint aún no está desplegado o falla la red, genera un respaldo
@@ -180,7 +180,7 @@ class ProductRepository {
 
 
 
-// <!> Listado paginado compatible hacia atrás con skip, limit, search y cat_id.
+//  Listado paginado compatible hacia atrás con skip, limit, search y cat_id.
   /// Obtiene productos del catálogo administrativo (`GET /api/productos/admin/listado`).
   Future<List<Product>> getProducts({
     int skip = 0,
@@ -244,7 +244,7 @@ class ProductRepository {
 
 
 
-  // <!> Buscador irrestricto contra backend (`GET /api/productos/admin/filtrados`).
+  //  Buscador irrestricto contra backend (`GET /api/productos/admin/filtrados`).
   /// Ejecuta búsqueda administrativa irrestricto por [search] y/o [categoryId].
   ///
   /// Devuelve coincidencias aunque el producto tenga `prod_activo = false`,
@@ -277,17 +277,29 @@ class ProductRepository {
     }
   }
 
-  // <!> Catálogo de categorías para poblar el filtro en SearchAndFilters.
+
+
+
+
+
+  //  Catálogo de categorías ordenado por `cat_orden` y nombre para vitrina y formularios.
   /// Obtiene las categorías disponibles (`GET /api/categorias`).
   Future<List<Category>> getCategories() async {
     try {
       final response = await _apiClient.get(ApiEndpoints.categorias);
       final rawList = response.data as List<dynamic>? ?? const [];
 
-      return rawList
+      final list = rawList
           .whereType<Map<String, dynamic>>()
           .map(Category.fromJson)
           .toList();
+
+      list.sort((a, b) {
+        final byOrder = a.order.compareTo(b.order);
+        if (byOrder != 0) return byOrder;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+      return list;
     } on DioException catch (e) {
       throw Exception(
         _extractErrorMessage(e, 'Error al obtener las categorías.'),
@@ -298,8 +310,118 @@ class ProductRepository {
 
 
 
+  // //  Catálogo de categorías para poblar el filtro en SearchAndFilters.
+  // /// Obtiene las categorías disponibles (`GET /api/categorias`).
+  // Future<List<Category>> getCategories() async {
+  //   try {
+  //     final response = await _apiClient.get(ApiEndpoints.categorias);
+  //     final rawList = response.data as List<dynamic>? ?? const [];
+
+  //     return rawList
+  //         .whereType<Map<String, dynamic>>()
+  //         .map(Category.fromJson)
+  //         .toList();
+  //   } on DioException catch (e) {
+  //     throw Exception(
+  //       _extractErrorMessage(e, 'Error al obtener las categorías.'),
+  //     );
+  //   }
+  // }
 
 
+  // Crea una categoría principal (`POST /api/categorias`).
+  Future<Category> createCategory({
+    required String name,
+    required int order,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        ApiEndpoints.categorias,
+        data: {
+          'cat_nombre': name.trim(),
+          'cat_orden': order,
+        },
+      );
+      return Category.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(e, 'No se pudo crear la categoría.'),
+      );
+    }
+  }
+
+  //  Modifica nombre y orden de una categoría existente (`PUT /api/categorias/{id}`).
+  Future<Category> updateCategory(
+    int id, {
+    required String name,
+    required int order,
+  }) async {
+    try {
+      final response = await _apiClient.put(
+        ApiEndpoints.categoriaById(id),
+        data: {
+          'cat_nombre': name.trim(),
+          'cat_orden': order,
+        },
+      );
+      return Category.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(e, 'No se pudo actualizar la categoría.'),
+      );
+    }
+  }
+
+  //  Persiste el orden de categorías; usa endpoint batch o fallback por PUT individual.
+  Future<List<Category>> reorderCategories(
+    List<Category> orderedCategories,
+  ) async {
+    final normalized = orderedCategories
+        .asMap()
+        .entries
+        .map((e) => e.value.copyWith(order: e.key + 1))
+        .toList(growable: false);
+
+    try {
+      await _apiClient.patch(
+        ApiEndpoints.categoriasReordenar,
+        data: {
+          'ordenes': normalized
+              .map((c) => {'cat_id': c.id, 'cat_orden': c.order})
+              .toList(growable: false),
+        },
+      );
+      return normalized;
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      // Si el backend aún no implementa PATCH /reordenar, actualiza una por una vía PUT.
+      if (code == 404 || code == 405) {
+        await Future.wait(
+          normalized.map(
+            (c) => updateCategory(c.id, name: c.name, order: c.order),
+          ),
+        );
+        return normalized;
+      }
+      throw Exception(
+        _extractErrorMessage(e, 'No se pudo guardar el orden de categorías.'),
+      );
+    }
+  }
+
+  //  Elimina una categoría (`DELETE /api/categorias/{id}`); propaga HTTP 409 si tiene productos.
+  Future<void> deleteCategory(int id) async {
+    try {
+      await _apiClient.delete(ApiEndpoints.categoriaById(id));
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          'No se puede eliminar la categoría porque tiene productos asignados.',
+        ),
+      );
+    }
+  }
 
 
 

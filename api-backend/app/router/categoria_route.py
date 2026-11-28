@@ -3,7 +3,7 @@
 =============================================================================
 CONTROLADOR HTTP: CATEGORÍAS DEL CATÁLOGO
 =============================================================================
-Endpoints CRUD para la administración de categorías primarias.
+Endpoints CRUD y reordenamiento masivo para categorías primarias.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -14,12 +14,14 @@ from app.repositories.categoria_repo import (
     create_categoria,
     delete_categoria,
     get_all_categorias,
-    get_categoria_by_id,
+    get_categoria_con_conteo,
+    reordenar_categorias,
     update_categoria,
 )
 from app.schemas.categoria_schema import (
     CategoriaAccionResponseSchema,
     CategoriaCreateSchema,
+    CategoriaReordenarSchema,
     CategoriaResponseSchema,
     CategoriaUpdateSchema,
 )
@@ -31,11 +33,26 @@ router = APIRouter(prefix="/categorias", tags=["Categorías"])
     "",
     response_model=list[CategoriaResponseSchema],
     status_code=status.HTTP_200_OK,
-    summary="Listar todas las categorías",
+    summary="Listar categorías ordenadas con conteo de productos",
 )
 def listar_categorias(db: Session = Depends(get_db)):
-    """Retorna la lista de todas las categorías disponibles."""
+    """Retorna todas las categorías ordenadas por cat_orden ASC, cat_nombre ASC."""
     return get_all_categorias(db)
+
+
+@router.patch(
+    "/reordenar",
+    response_model=list[CategoriaResponseSchema],
+    status_code=status.HTTP_200_OK,
+    summary="Reordenar categorías masivamente",
+)
+def reordenar_listado_categorias(
+    payload: CategoriaReordenarSchema,
+    db: Session = Depends(get_db),
+):
+    """Actualiza el orden de visualización de múltiples categorías en una transacción."""
+    ordenes = [item.model_dump() for item in payload.ordenes]
+    return reordenar_categorias(db=db, ordenes=ordenes)
 
 
 @router.get(
@@ -45,7 +62,7 @@ def listar_categorias(db: Session = Depends(get_db)):
     summary="Obtener categoría por ID",
 )
 def obtener_categoria(cat_id: int, db: Session = Depends(get_db)):
-    categoria = get_categoria_by_id(db, cat_id=cat_id)
+    categoria = get_categoria_con_conteo(db, cat_id=cat_id)
     if not categoria:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -65,7 +82,13 @@ def crear_nueva_categoria(
     db: Session = Depends(get_db),
 ):
     """Crea una categoría principal en el catálogo."""
-    return create_categoria(db=db, datos=payload.model_dump())
+    try:
+        return create_categoria(db=db, datos=payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
 
 
 @router.put(
@@ -80,11 +103,18 @@ def modificar_categoria(
     db: Session = Depends(get_db),
 ):
     datos = payload.model_dump(exclude_unset=True)
-    categoria_actualizada = update_categoria(
-        db=db,
-        cat_id=cat_id,
-        datos=datos,
-    )
+    try:
+        categoria_actualizada = update_categoria(
+            db=db,
+            cat_id=cat_id,
+            datos=datos,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
     if not categoria_actualizada:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

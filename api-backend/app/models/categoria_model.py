@@ -1,18 +1,27 @@
 # api-backend/app/models/categoria_model.py
+"""
+=============================================================================
+MODELO ORM: CATEGORÍA PRINCIPAL DEL CATÁLOGO (SQLALCHEMY 2.0)
+=============================================================================
+"""
 
-from sqlalchemy import Column, Integer, String # Importación de tipos de datos de SQLAlchemy
-from app.database import Base # Importación de la clase base de SQLAlchemy
-from sqlalchemy.orm import relationship # Importación de la clase relationship de SQLAlchemy
+from sqlalchemy import Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
 
-class CategoriaModel(Base): # Clase que representa la tabla "categoria" en la base de datos
-    """
-    Modelo de la tabla "categoria" en la base de datos.
-    
-    Args:
-        cat_id (int): ID de la categoría que realiza el pedido
-        cat_nombre (str): Nombre de la categoría que realiza el pedido
-    """
-    
-    __tablename__ = "categoria" # Nombre de la tabla en la base de datos
-    cat_id = Column(Integer, primary_key=True, index=True) # ID de la categoría que realiza el pedido
-    cat_nombre = Column(String, unique=True, nullable=False) # Nombre de la categoría que realiza el pedido
+from app.database import Base
+
+
+class CategoriaModel(Base):
+    """Entidad declarativa de la tabla 'categoria'."""
+
+    __tablename__ = "categoria"
+
+    cat_id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    cat_nombre: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    cat_descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cat_orden: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )

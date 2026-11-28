@@ -1,4 +1,6 @@
-// widgets/product_form/basic_info_section.dart
+// apps/admin-portal/lib/screens/product_form/widgets/basic_info_section.dart
+// Propósito: Sección visual pura de datos troncales del producto (nombre,
+// categoría principal con gestor CRUD/orden, subcategorías, EAN y descripción).
 
 import 'package:flutter/material.dart';
 import 'package:admin_portal/models/product/product.dart';
@@ -7,10 +9,10 @@ import 'subcategories_selector.dart';
 
 /// Sección de datos troncales del formulario de alta y edición de producto.
 ///
-/// Agrupa identidad comercial, categorización primaria (`cat_id`), asociación
-/// dinámica de subcategorías provenientes del backend, código EAN y
-/// descripción técnica. Opera como widget puramente presentacional delegando
-/// mutaciones y estado de negocio al handler padre.
+/// Agrupa identidad comercial, categorización primaria (`cat_id`) con acceso al
+/// gestor CRUD y ordenamiento en tienda, asociación dinámica de subcategorías,
+/// código EAN y descripción técnica. Opera como widget puramente presentacional
+/// delegando mutaciones y estado de negocio al handler padre.
 class BasicInfoSection extends StatelessWidget {
   /// Controlador del nombre comercial del producto.
   final TextEditingController nameController;
@@ -30,20 +32,22 @@ class BasicInfoSection extends StatelessWidget {
   /// Callback disparado al seleccionar o cambiar la categoría primaria.
   final ValueChanged<int?> onCategoryChanged;
 
-  ///  Catálogo completo de subcategorías activas retornadas por el backend.
+  /// Acción opcional para abrir el modal de gestión CRUD y orden de categorías.
+  final VoidCallback? onManageCategories;
+
+  /// Catálogo completo de subcategorías activas retornadas por el backend.
   final List<Subcategory> availableSubcategories;
 
-  ///  Lista de IDs de subcategorías actualmente asignadas al producto.
+  /// Lista de IDs de subcategorías actualmente asignadas al producto.
   final List<int> selectedSubcategoryIds;
 
-  ///  Callback invocado al asignar o remover una subcategoría por su ID.
+  /// Callback invocado al asignar o remover una subcategoría por su ID.
   final ValueChanged<int> onSubcategoryToggled;
 
-  ///  Acción opcional para abrir el modal/flujo de creación o gestión de subcategorías.
+  /// Acción opcional para abrir el modal de creación o gestión de subcategorías.
   final VoidCallback? onManageSubcategories;
 
-  ///  Extractor opcional de URL de imagen por subcategoría (permite
-  /// desacoplar la UI del nombre exacto del campo multimedia en el modelo).
+  /// Extractor opcional de URL de imagen por subcategoría para desacoplar la UI del modelo.
   final String? Function(Subcategory subcategory)? subcategoryImageBuilder;
 
   /// Callback para invocar el lector de código de barras por cámara.
@@ -58,6 +62,7 @@ class BasicInfoSection extends StatelessWidget {
     required this.selectedCategoryId,
     required this.categories,
     required this.onCategoryChanged,
+    this.onManageCategories,
     required this.availableSubcategories,
     required this.selectedSubcategoryIds,
     required this.onSubcategoryToggled,
@@ -106,53 +111,51 @@ class BasicInfoSection extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  
-
-
-
-
-
-
-
-
-
-
-
-
-          // <!> abria que agreegar algo para modifiacar la categoria algo para config 
-          // 2. Selector de categoría principal: mapea directamente contra `cat_id` en FastAPI.
-          DropdownButtonFormField<int>(
-            initialValue: selectedCategoryId,
-            decoration: const InputDecoration(
-              labelText: 'Categoría Principal (cat_id) *',
-              border: OutlineInputBorder(),
-            ),
-            items: categories
-                .map((c) => DropdownMenuItem<int>(
-                      value: c.id,
-                      child: Text(c.name),
-                    ))
-                .toList(),
-            onChanged: onCategoryChanged,
-            validator: (v) => v == null ? 'Selecciona una categoría' : null,
+          // 2. Selector de categoría principal (`cat_id`) + acceso a gestión CRUD y orden en tienda.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<int>(
+                  // ValueKey fuerza la resincronización si se crea, edita o elimina una categoría en el modal.
+                  key: ValueKey(
+                    'cat_dropdown_${selectedCategoryId}_${categories.map((c) => '${c.id}:${c.name}:${c.order}').join(',')}',
+                  ),
+                  initialValue: categories.any((c) => c.id == selectedCategoryId)
+                      ? selectedCategoryId
+                      : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Categoría Principal (cat_id) *',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: categories
+                      .map(
+                        (c) => DropdownMenuItem<int>(
+                          value: c.id,
+                          child: Text(c.name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: onCategoryChanged,
+                  validator: (v) => v == null ? 'Selecciona una categoría' : null,
+                ),
+              ),
+              if (onManageCategories != null) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Gestionar categorías y orden',
+                    icon: const Icon(Icons.tune),
+                    onPressed: onManageCategories,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 14),
 
-          //  3. Componente desacoplado de subcategorías dinámicas (backend + imagen + filtro).
+          // 3. Componente desacoplado de subcategorías dinámicas (backend + imagen + filtro).
           SubcategoriesSelector(
             availableSubcategories: availableSubcategories,
             selectedSubcategoryIds: selectedSubcategoryIds,

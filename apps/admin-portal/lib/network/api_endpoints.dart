@@ -1,6 +1,5 @@
 // apps/admin-portal/lib/network/api_endpoints.dart
 
-// lib/network/api_endpoints.dart
 
 /// Catálogo centralizado de rutas y endpoints de la API REST (FastAPI).
 ///
@@ -25,7 +24,18 @@ abstract final class ApiEndpoints {
 
   static const String productos = '/api/productos';
   static const String productosAdmin = '/api/productos/admin/listado';
+
+
   static const String categorias = '/api/categorias';
+
+  // <!> Endpoints de detalle y reordenamiento masivo de categorías
+  static String categoriaById(int id) => '/api/categorias/$id';
+  static const String categoriasReordenar = '/api/categorias/reordenar';
+
+
+
+
+
 
   // Subcategorías
   static const String subcategorias = '/api/subcategorias';

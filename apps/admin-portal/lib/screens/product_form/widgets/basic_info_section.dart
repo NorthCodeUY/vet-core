@@ -53,6 +53,14 @@ class BasicInfoSection extends StatelessWidget {
   /// Callback para invocar el lector de código de barras por cámara.
   final VoidCallback onScanBarcode;
 
+
+  // Controla visibilidad del botón ✨ IA según TenantConfig (`has_ai_assistant`).
+  final bool showAiAssistant;
+
+  // Callback invocado al presionar 'Sugerir con IA'.
+  final VoidCallback? onAiSuggest;
+
+
   /// Crea la sección de información básica del formulario de producto.
   const BasicInfoSection({
     super.key,
@@ -69,6 +77,8 @@ class BasicInfoSection extends StatelessWidget {
     this.onManageSubcategories,
     this.subcategoryImageBuilder,
     required this.onScanBarcode,
+    this.showAiAssistant = false, 
+    this.onAiSuggest,
   });
 
   @override
@@ -109,6 +119,23 @@ class BasicInfoSection extends StatelessWidget {
             validator: (v) =>
                 v == null || v.trim().isEmpty ? 'El nombre es obligatorio' : null,
           ),
+          // Autocompletado con ia 
+          if (showAiAssistant && onAiSuggest != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: onAiSuggest,
+                icon: const Icon(Icons.auto_awesome, size: 17),
+                label: const Text('Corregir y sugerir con IA'),
+              ),
+            ),
+          ],          
+          
+          
+          
+          
+          
           const SizedBox(height: 14),
 
           // 2. Selector de categoría principal (`cat_id`) + acceso a gestión CRUD y orden en tienda.
@@ -198,6 +225,18 @@ class BasicInfoSection extends StatelessWidget {
               border: OutlineInputBorder(),
             ),
           ),
+          // autocompletado con ia 
+          if (showAiAssistant && onAiSuggest != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: onAiSuggest,
+                icon: const Icon(Icons.auto_awesome, size: 17),
+                label: const Text('Corregir y sugerir con IA'),
+              ),
+            ),
+          ],
         ],
       ),
     );

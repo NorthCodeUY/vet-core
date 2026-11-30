@@ -188,50 +188,57 @@ export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupPr
         </button>
       </div>
 
-      {/* Grid de productos adaptado para 2 columnas en Mobile */}
+
+
+      {/* <!> Grid de productos adaptado con 3 columnas reales y visibilidad sincronizada para Tablet */}
       <div className={`
         /* --- Posición --- */
         grid                         /* Activa el sistema de grilla */
-        grid-cols-2                  /* CRÍTICO: 2 columnas en Móvil por defecto cambiar a 1 si asi quiere */
-        sm:grid-cols-2               /* 2 columnas: Tablet pequeña */
-        md:grid-cols-3               /* 3 columnas: Tablet / Laptop corta */
-        lg:grid-cols-4               /* 4 columnas: Laptop */
-        xl:grid-cols-5               /* 5 columnas: Desktop grande */
-        justify-items-center         /* Centra las tarjetas */
+        grid-cols-2                  /* 2 columnas por defecto en móvil */
+        sm:grid-cols-2               /* 2 columnas en móvil amplio */
+        md:grid-cols-3               /* 3 columnas en tablet (768px+) */
+        lg:grid-cols-4               /* 4 columnas en laptop */
+        xl:grid-cols-5               /* 5 columnas en desktop grande */
+        justify-items-center         /* Centrado simétrico de las tarjetas */
 
         /* --- Dimensiones --- */
-        gap-2.5                      /* Gap compacto para mobile (10px) */
-        sm:gap-4                     /* Gap medio para pantallas medianas */
-        md:gap-6                     /* Gap amplio para pantallas grandes */
+        gap-3                        /* Espaciado compacto en móvil (12px) */
+        sm:gap-4                     /* Espaciado intermedio (16px) */
+        md:gap-4                     /* Espaciado controlado en tablet para 3 columnas fluidas */
+        lg:gap-6                     /* Espaciado generoso en desktop */
         w-full                       /* Ocupa todo el ancho disponible */
       `}>
 
         {products.map((p, index) => {
           /* 
-            Lógica de visibilidad actualizada:
-            - En mobile no expandido: muestra 2 productos (índices 0 y 1).
-            - En desktop no expandido: muestra hasta 5 productos.
+            <!> Lógica de visibilidad sincronizada con la grilla:
+            - Mobile (<768px) no expandido: muestra 2 productos (índices 0 y 1).
+            - Tablet (md: 768px a 1023px) no expandido: muestra 3 productos completos para llenar la fila.
+            - Desktop (lg: >=1024px) no expandido: muestra hasta 5 productos.
             - Al expandir (isExpanded = true): muestra todos los productos.
           */
-          const isHiddenOnMobile = index >= (isExpanded ? products.length : 2);
-          const isHiddenOnDesktop = !isExpanded && index >= 5;
+          const isHiddenMobile = !isExpanded && index >= 2;
+          const isHiddenTablet = !isExpanded && index >= 3;
+          const isHiddenDesktop = !isExpanded && index >= 5;
 
           return (
             <div
               key={p.prod_id}
               className={`
-                w-full                      /* Ocupa el 100% de la celda */
-                min-w-0                     /* Previene desbordamiento de texto */
-                flex-col                    /* Fuerza dirección vertical */
+                /* --- Posición --- */
+                w-full                       /* Ocupa el 100% de la celda asignada */
+                min-w-0                      /* Previene desbordamiento horizontal */
+                flex-col                     /* Disposición interna vertical */
 
-                /* --- Visibilidad según Breakpoints --- */
-                ${isHiddenOnMobile ? 'hidden' : 'flex'} 
-                ${isHiddenOnDesktop ? 'lg:hidden' : 'lg:flex'}
+                /* --- Visibilidad según Breakpoints <!> --- */
+                ${isHiddenMobile ? 'hidden' : 'flex'}
+                ${isHiddenTablet ? 'md:hidden' : 'md:flex'}
+                ${isHiddenDesktop ? 'lg:hidden' : 'lg:flex'}
 
                 /* --- Animación --- */
-                animate-in                   /* Entrada suave */
-                fade-in                      /* Desvanecimiento */
-                duration-300                 /* Velocidad de la transición */
+                animate-in                   /* Animación de entrada nativa */
+                fade-in                      /* Desvanecimiento de entrada */
+                duration-300                 /* Duración de transición fluida */
               `}
             >
               <ProductCard producto={p} />
@@ -239,6 +246,33 @@ export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupPr
           );
         })}
       </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     </div>
   );
 };

@@ -26,6 +26,10 @@ abstract final class ApiEndpoints {
   static const String productosAdmin = '/api/productos/admin/listado';
 
 
+//  Endpoint del asistente IA para sugerir/corregir nombre y descripción de producto.
+  static const String aiSuggestProduct = '/api/ia/sugerir-producto';
+
+
   static const String categorias = '/api/categorias';
 
   // <!> Endpoints de detalle y reordenamiento masivo de categorías

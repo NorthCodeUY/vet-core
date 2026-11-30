@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 import app.models
 from app.config import allow_credentials, origins_list, settings
 from app.database import Base, engine
-from app.router import auth_router, categoria_route, producto_router, subcategoria_route
+from app.router import auth_router, categoria_route, producto_router, subcategoria_route, ia_route
 
 
 # 2. Manejo estructurado del ciclo de vida (Startup / Shutdown)
@@ -56,6 +56,9 @@ app.include_router(auth_router.router, prefix="/api")
 app.include_router(producto_router.router, prefix="/api")
 app.include_router(categoria_route.router, prefix="/api")
 app.include_router(subcategoria_route.router, prefix="/api")
+
+
+app.include_router(ia_route.router, prefix="/api")
 
 
 # =============================================================================

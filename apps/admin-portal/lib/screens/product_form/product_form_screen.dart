@@ -64,6 +64,11 @@ class ProductFormScreen extends StatelessWidget {
   final ValueChanged<int> onRemoveVariant;
   final VoidCallback onSubmit;
 
+
+  //  Flags y callback del asistente IA para BasicInfoSection
+  final bool showAiAssistant;
+  final VoidCallback? onAiSuggest;
+
   const ProductFormScreen({
     super.key,
     required this.formKey,
@@ -110,6 +115,9 @@ class ProductFormScreen extends StatelessWidget {
     this.onEditVariant,
     required this.onRemoveVariant,
     required this.onSubmit,
+    
+    this.showAiAssistant = false, 
+    this.onAiSuggest
   });
 
   @override
@@ -163,6 +171,9 @@ class ProductFormScreen extends StatelessWidget {
                 onManageSubcategories: onManageSubcategories,
                 subcategoryImageBuilder: subcategoryImageBuilder,
                 onScanBarcode: () {},
+                
+                showAiAssistant: showAiAssistant,
+                onAiSuggest: onAiSuggest,                
               ),
               const SizedBox(height: 16),
               GalleryPickerSection(

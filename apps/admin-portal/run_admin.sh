@@ -11,9 +11,12 @@ cd "$SCRIPT_DIR" || exit 1
 #   $1 -> TENANT : identificador del comercio (ej: veterinaria, flordeloto)
 #   $2 -> TARGET : dispositivo Flutter ('linux', 'web-server', 'chrome') o '--sync-only'
 #   $3 -> MODE   : '--sync-only' o '--release' / '--lan' (desactiva DWDS para acceso en red)
+#   $4 -> Opcional: URL pública del backend (ej. túnel https://xxx.trycloudflare.com para pruebas en celular)
 TENANT=${1:-veterinaria}
 TARGET=${2:-linux}
 MODE=${3:-}
+CUSTOM_API_URL=${4:-}
+
 
 # ==============================================================================
 # 1. NORMALIZACIÓN DE CLIENTE Y ARCHIVO .ENV DEL BACKEND
@@ -301,9 +304,19 @@ if [ "$TARGET" = "web-server" ]; then
   fi
 
   FLUTTER_ARGS+=(--web-hostname=0.0.0.0 --web-port=5050)
-  # Omite API_URL fijo para que AppEnvironment resuelva dinámicamente Uri.base.host (LAN/WireGuard).
-  FLUTTER_ARGS+=(--dart-define="API_PORT=$PORT")
+  
+  
 
+  # Si se pasa un 4to argumento (URL del túnel backend), inyecta API_URL directo;
+  # si no, pasa API_PORT para resolver dinámicamente Uri.base.host (localhost, LAN o WireGuard).
+  if [ -n "$CUSTOM_API_URL" ]; then
+    FLUTTER_ARGS+=(--dart-define="API_URL=$CUSTOM_API_URL")
+    echo "🌐 Backend remoto inyectado (API_URL): $CUSTOM_API_URL"
+  else
+    FLUTTER_ARGS+=(--dart-define="API_PORT=$PORT")
+  fi  
+  
+  
   # En modo debug, el servicio DWDS enlaza WebSocket contra 127.0.0.1 y falla desde otros equipos.
   # Con '--release' o '--lan' se desactiva DWDS para permitir acceso limpio desde celular/LAN/WireGuard.
   if [ "$MODE" = "--release" ] || [ "$MODE" = "--lan" ]; then

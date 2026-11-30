@@ -49,8 +49,6 @@ services:
       # 2. Imagotipo institucional de alta resolución  
       - ../../clients/veterinariabeltrameli/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
 
-
-
   # ============================================================================
   # SILO ADMIN PORTAL: EcoPercha (FLUTTER WEB EN PRODUCCIÓN)
   # ============================================================================
@@ -88,11 +86,6 @@ services:
       - ../../clients/ecopercha/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
       # 2. Imagotipo institucional de alta resolución  
       - ../../clients/ecopercha/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
-
-
-
-
-
 
 
   # ============================================================================

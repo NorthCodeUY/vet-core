@@ -86,6 +86,7 @@ services:
     ports:
       - "8083:80"
     environment:
+      # <!> tengo que corregir BACKEND_HOST
       # Host loopback seguro: Pedidos procesados en cliente vía WhatsApp
       - BACKEND_HOST=127.0.0.1:80
       - DOMAIN_NAME=veterinaria-beltramelli.com 
@@ -109,8 +110,8 @@ services:
     ports:
       - "8084:80"
     environment:
-      # Host loopback seguro: Pedidos procesados en cliente vía WhatsApp
-      - BACKEND_HOST=127.0.0.1:80
+      # <!> Agregado puerto interno del backend (ajustar 8001 al puerto real de Uvicorn) y lectura desde .env
+      - BACKEND_HOST=backend_ecopercha:8001
       - DOMAIN_NAME=ecopercha.northcode-uy.com
     volumes:
       # Inyección de configuración temática rosa pastel / magenta

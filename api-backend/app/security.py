@@ -1,17 +1,27 @@
 # api-backend/app/security.py
 """
 =============================================================================
-MÓDULO DE SEGURIDAD CRIPTOGRÁFICA (BCRYPT NATIVO + JWT)
+MÓDULO DE SEGURIDAD CRIPTOGRÁFICA (BCRYPT NATIVO + JWT + RBAC)
 =============================================================================
-Funciones utilitarias para hashing de credenciales y generación/validación
-de tokens JSON Web Token (JWT) con algoritmos estándar.
+Funciones utilitarias para hashing de credenciales, generación/validación JWT
+y dependencias FastAPI de autenticación y autorización por rol.
 """
 
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+
 import bcrypt
-from jose import jwt, JWTError
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from sqlalchemy.orm import Session
+
 from app.config import settings
+from app.database import get_db
+from app.models.user_model import UserModel
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
+ADMIN_ROLES = {"FUNCIONARIO", "ADMIN", "SUPERADMIN"}
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -25,7 +35,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def get_password_hash(password: str) -> str:
-    """Genera el hash Bcrypt de forma nativa truncando a 72 bytes según el estándar Blowfish."""
+    """Genera el hash Bcrypt de forma nativa truncando a 72 bytes según Blowfish."""
     password_bytes = password.encode("utf-8")[:72]
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password_bytes, salt).decode("utf-8")
@@ -36,12 +46,10 @@ hash_password = get_password_hash
 
 
 def create_access_token(
-    data: dict[str, Any], 
-    expires_delta: Optional[timedelta] = None
+    data: dict[str, Any],
+    expires_delta: Optional[timedelta] = None,
 ) -> str:
-    """
-    Genera y firma un token JWT con tiempo de expiración y claims de identidad.
-    """
+    """Genera y firma un token JWT con tiempo de expiración y claims de identidad."""
     to_encode = data.copy()
     now = datetime.now(timezone.utc)
 
@@ -55,10 +63,7 @@ def create_access_token(
 
 
 def decode_access_token(token: str) -> Optional[dict[str, Any]]:
-    """
-    Decodifica y valida la firma y vigencia de un token JWT.
-    Retorna el payload como diccionario o None si es inválido/expirado.
-    """
+    """Decodifica y valida firma y vigencia de un JWT. Retorna None si falla."""
     try:
         payload: dict[str, Any] = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
@@ -66,3 +71,46 @@ def decode_access_token(token: str) -> Optional[dict[str, Any]]:
         return payload
     except JWTError:
         return None
+
+
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> UserModel:
+    """Resuelve y valida el usuario autenticado activo desde el Bearer JWT."""
+    credentials_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Token inválido o expirado.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    payload = decode_access_token(token)
+    if not payload or not payload.get("sub"):
+        raise credentials_exc
+
+    try:
+        user_id = int(payload["sub"])
+    except (TypeError, ValueError) as exc:
+        raise credentials_exc from exc
+
+    usuario = db.get(UserModel, user_id)
+    if not usuario:
+        raise credentials_exc
+    if not usuario.usu_activo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Usuario suspendido o dado de baja.",
+        )
+    return usuario
+
+
+def require_funcionario(
+    current_user: UserModel = Depends(get_current_user),
+) -> UserModel:
+    """Restringe el endpoint exclusivamente a personal administrativo (RBAC)."""
+    rol = (current_user.usu_rol or "").strip().upper()
+    if rol not in ADMIN_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: se requiere rol administrativo.",
+        )
+    return current_user

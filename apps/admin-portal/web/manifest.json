@@ -1,11 +1,11 @@
 {
-  "name": "Veterinaria Beltramelli - Panel de Control",
-  "short_name": "Veterinaria Belt",
+  "name": "EcoPercha - Panel de Control",
+  "short_name": "EcoPercha - Pane",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#F8FAFC",
   "theme_color": "#275D9E",
-  "description": "Veterinaria Beltramelli - Panel de Control - Gestión operativa",
+  "description": "EcoPercha - Panel de Control - Gestión operativa",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

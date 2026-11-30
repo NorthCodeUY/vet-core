@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 /// Proveedor de configuración de entorno inyectada en compilación o resuelta en runtime.
 abstract final class AppEnvironment {
   /// Puerto del backend inyectado vía `--dart-define=API_PORT=8001`.
-  static const String _apiPort = String.fromEnvironment('API_PORT', defaultValue: '8001');
+  static const String _apiPort =
+      String.fromEnvironment('API_PORT', defaultValue: '8001');
 
   /// URL base del backend FastAPI para el portal activo.
   ///
@@ -16,14 +17,18 @@ abstract final class AppEnvironment {
   /// 3. En Web Debug (`kIsWeb`), reutiliza automáticamente `Uri.base.host` (soporta
   ///    `localhost`, IP de red local `192.168.x.x` y VPN WireGuard `10.252.x.x`).
   /// 4. Fallback `http://127.0.0.1:<API_PORT>` en nativo sin flags.
-  // <!> Permite abrir el portal desde WireGuard/LAN/celular apuntando al backend en la misma IP del host
+  //  Permite abrir el portal desde WireGuard/LAN/celular apuntando al backend en la misma IP del host
+
   static String get apiUrl {
     const definedUrl = String.fromEnvironment('API_URL', defaultValue: '');
     if (definedUrl.isNotEmpty) {
       return definedUrl;
     }
 
-    if (kIsWeb && kReleaseMode) {
+    // Solo usa rutas relativas ('') detrás de NGINX (Docker) cuando no se pasó API_PORT.
+    // Si run_admin.sh inyectó API_PORT en modo --release (LAN/WireGuard), resuelve host:puerto.
+    const hasExplicitPort = bool.hasEnvironment('API_PORT');
+    if (kIsWeb && kReleaseMode && !hasExplicitPort) {
       return '';
     }
 
@@ -35,7 +40,8 @@ abstract final class AppEnvironment {
 
     return 'http://127.0.0.1:$_apiPort';
   }
-
+  
+  
   /// Normaliza una ruta de imagen relativa (`/static/...`) para consumo en [Image.network].
   ///
   /// Mantiene intactas las URLs absolutas (`http://` / `https://` de R2 o S3) y antepone
@@ -48,8 +54,11 @@ abstract final class AppEnvironment {
       return trimmed;
     }
 
-    final base = apiUrl.endsWith('/') ? apiUrl.substring(0, apiUrl.length - 1) : apiUrl;
+    final base = apiUrl.endsWith('/')
+        ? apiUrl.substring(0, apiUrl.length - 1)
+        : apiUrl;
     final path = trimmed.startsWith('/') ? trimmed : '/$trimmed';
     return '$base$path';
   }
+
 }

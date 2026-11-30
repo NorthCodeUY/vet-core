@@ -20,6 +20,7 @@
   // Módulos que aparecen en la barra lateral del Administrador
   "admin_modules": {
     "has_products_catalog": true,   // Gestión de vitrina / productos
+    "has_ai_assistant": true,       // activa asistete ia 
     "has_medical_records": true,    // Historias clínicas (solo veterinaria)
     "has_appointments_agenda": true,// Agenda de turnos
     "has_orders_monitoring": true,  // Monitoreo de pedidos de la web

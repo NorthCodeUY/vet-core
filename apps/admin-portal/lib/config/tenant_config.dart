@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 class TenantConfig {
   final String id;
   final String businessName;
+  final String businessType;
   final TenantTheme theme;
   final TenantFeatures features;
   final String logoUrl;
@@ -17,6 +18,7 @@ class TenantConfig {
   const TenantConfig({
     required this.id,
     required this.businessName,
+    this.businessType = 'standard',
     required this.theme,
     required this.features,
     required this.logoUrl,
@@ -35,11 +37,20 @@ class TenantConfig {
   }
 
   factory TenantConfig.fromJson(Map<String, dynamic> json) {
-    return TenantConfig(
-      id: json['id'] ?? 'default_tenant',
+    
+    final mergedFeatures = <String, dynamic>{
+      if (json['features'] is Map<String, dynamic>)
+        ...(json['features'] as Map<String, dynamic>),
+      if (json['admin_modules'] is Map<String, dynamic>)
+        ...(json['admin_modules'] as Map<String, dynamic>),
+    };
+
+   return TenantConfig(
+      id: json['id'] ?? json['tenant_id'] ?? 'default_tenant',
       businessName: json['business_name'] ?? 'Portal Administrativo',
+      businessType: json['business_type'] ?? 'standard',
       theme: TenantTheme.fromJson(json['theme'] ?? {}),
-      features: TenantFeatures.fromJson(json['features'] ?? {}),
+      features: TenantFeatures.fromJson(mergedFeatures),
       logoUrl: json['branding']?['logo_url'] ?? 'assets/tenant/logo.png',
     );
   }
@@ -108,20 +119,25 @@ class TenantFeatures {
   final bool hasServices;
   final bool hasAppointments;
   final bool hasHealthPlans;
+  final bool hasAiAssistant;
 
   const TenantFeatures({
     required this.hasProducts,
     required this.hasServices,
     required this.hasAppointments,
     required this.hasHealthPlans,
+    this.hasAiAssistant = false,
   });
 
-  factory TenantFeatures.fromJson(Map<String, dynamic> json) {
+   factory TenantFeatures.fromJson(Map<String, dynamic> json) {
     return TenantFeatures(
-      hasProducts: json['has_products'] ?? false,
+      hasProducts:
+          json['has_products'] ?? json['has_products_catalog'] ?? false,
       hasServices: json['has_services'] ?? false,
-      hasAppointments: json['has_appointments'] ?? false,
+      hasAppointments:
+          json['has_appointments'] ?? json['has_appointments_agenda'] ?? false,
       hasHealthPlans: json['has_health_plans'] ?? false,
+      hasAiAssistant: json['has_ai_assistant'] ?? false,
     );
   }
 }

@@ -1,0 +1,123 @@
+# api-backend/app/services/ia_service.py
+"""
+=============================================================================
+SERVICIO: ASISTENTE IA DE CATÁLOGO (GEMINI REST API)
+=============================================================================
+"""
+
+import json
+import logging
+import urllib.error
+import urllib.request
+
+from fastapi import HTTPException, status
+
+from app.config import settings
+from app.schemas.ia_schema import ProductSuggestRequest, ProductSuggestResponse
+
+logger = logging.getLogger("uvicorn.error")
+
+
+def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestResponse:
+    """Llama a Gemini generateContent y devuelve 3 nombres + descripción comercial."""
+    if not settings.AI_ASSISTANT_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="El asistente de IA está desactivado para este comercio.",
+        )
+
+    api_key = settings.AI_API_KEY.strip().strip('"').strip("'")
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Asistente IA no configurado (falta AI_API_KEY en el servidor).",
+        )
+
+    raw_model = (settings.AI_MODEL or "gemini-3.5-flash-lite").strip().strip('"').strip("'")
+    model = raw_model.removeprefix("models/")
+
+    prompt = (
+        "Eres un asistente de redacción para catálogos e-commerce en español rioplatense/latinoamericano.\n"
+        f"Rubro del comercio: {payload.tipo_negocio or 'tienda online'}.\n"
+        f"Texto o nombre borrador ingresado por el usuario: '{payload.nombre_parcial.strip()}'.\n"
+        f"Categoría principal: '{payload.categoria or 'Sin especificar'}'.\n"
+        f"Subcategorías/etiquetas: {', '.join(payload.subcategorias) if payload.subcategorias else 'Ninguna'}.\n"
+        f"Precio público referencial: {payload.precio if payload.precio is not None else 'No especificado'}.\n"
+        f"Instrucción adicional del operador: '{payload.instruccion_extra or 'Ninguna'}'.\n\n"
+        "Tareas:\n"
+        "1. Corrige ortografía y mayúsculas.\n"
+        "2. Genera exactamente 3 opciones de nombre comercial claro, atractivo y conciso para tienda online.\n"
+        "3. Redacta 1 descripción comercial breve (2 a 4 oraciones), útil para el comprador, sin inventar especificaciones técnicas falsas.\n"
+    )
+
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.6,
+            "responseMimeType": "application/json",
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {
+                    "nombres_sugeridos": {
+                        "type": "ARRAY",
+                        "items": {"type": "STRING"},
+                    },
+                    "descripcion_sugerida": {"type": "STRING"},
+                },
+                "required": ["nombres_sugeridos", "descripcion_sugerida"],
+            },
+        },
+    }
+
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=18) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        logger.error("Gemini HTTPError %s (model=%s): %s", exc.code, model, err_body)
+        if exc.code == 429:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Se alcanzó temporalmente el límite gratuito de la IA. Intenta en unos segundos.",
+            ) from exc
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Error al consultar el proveedor de IA (HTTP {exc.code}).",
+        ) from exc
+    except Exception as exc:
+        logger.error("Error de conexión con Gemini: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="No se pudo conectar con el servicio de IA.",
+        ) from exc
+
+    try:
+        text_json = raw["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text_json)
+        names = [str(n).strip() for n in parsed.get("nombres_sugeridos", []) if str(n).strip()]
+        desc = str(parsed.get("descripcion_sugerida", "")).strip()
+        if not names or not desc:
+            raise ValueError("Respuesta incompleta")
+        return ProductSuggestResponse(
+            nombres_sugeridos=names[:3],
+            descripcion_sugerida=desc,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="La IA devolvió un formato inesperado. Intenta nuevamente.",
+        ) from exc

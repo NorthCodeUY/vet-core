@@ -96,6 +96,16 @@ class Settings(BaseSettings):
     R2_BUCKET_NAME: str = "vetcore-media"
     R2_PUBLIC_URL: str = ""
 
+
+    # -------------------------------------------------------------------------
+    # ASISTENTE IA (GEMINI / PROVEEDOR EXTERNO POR TENANT)
+    # -------------------------------------------------------------------------
+    AI_ASSISTANT_ENABLED: bool = False
+    AI_PROVIDER: str = "gemini"
+    AI_MODEL: str = "gemini-3.5-flash-lite"
+    AI_API_KEY: str = ""
+
+
     # -------------------------------------------------------------------------
     # CONFIGURACIÓN DEL LOADER DE PYDANTIC V2
     # -------------------------------------------------------------------------

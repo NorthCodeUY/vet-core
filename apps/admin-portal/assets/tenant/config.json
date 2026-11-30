@@ -1,8 +1,8 @@
 {
   "_version": "1.0.0",
-  "tenant_id": "valeria_beltramelli",
-  "business_name": "Veterinaria Beltramelli - Panel de Control",
-  "business_type": "veterinary",
+  "tenant_id": "eco_percha",
+  "business_name": "EcoPercha - Panel de Control",
+  "business_type": "ropa",
   "theme": {
     "primary": "#275D9E",
     "secondary": "#daebd4",
@@ -12,15 +12,16 @@
   },
   "admin_modules": {
     "has_products_catalog": true,
-    "has_medical_records": true,
-    "has_appointments_agenda": true,
-    "has_orders_monitoring": true,
-    "has_business_settings": true
+    "has_ai_assistant": true,
+    "has_medical_records": false,
+    "has_appointments_agenda": false,
+    "has_orders_monitoring": false,
+    "has_business_settings": false
   },
   "product_schema": {
-    "supports_variants": false,
+    "supports_variants": true,
     "requires_brand": true,
-    "requires_stock": true,
+    "requires_stock": false,
     "requires_images": true,
     "max_images_per_product": 5
   }

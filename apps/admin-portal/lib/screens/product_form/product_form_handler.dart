@@ -1,6 +1,6 @@
 // apps/admin-portal/lib/screens/product_form/product_form_handler.dart
-// Propósito: Orquestar estado del formulario maestro de producto, subcategorías,
-// variantes (SKUs) con historial, captura/subida de imágenes a R2 y persistencia POST/PUT.
+// Propósito: Orquestar estado del formulario maestro de producto, categorías CRUD/orden,
+// subcategorías, variantes (SKUs) con historial, captura/subida de imágenes a R2 y POST/PUT.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -11,23 +11,25 @@ import 'package:image_picker/image_picker.dart';
 import 'package:admin_portal/models/product/product.dart';
 import 'package:admin_portal/repositories/product_repository.dart';
 import 'package:admin_portal/repositories/subcategory_repository.dart';
-
 import 'package:admin_portal/screens/product_form/widgets/camera_capture_dialog.dart';
 import 'package:admin_portal/screens/product_form/widgets/categories_manager_dialog.dart';
-
-
-
 import 'package:admin_portal/screens/product_form/widgets/subcategory_form_dialog.dart';
-
-
-
 import 'package:admin_portal/screens/product_form/widgets/variant_form_dialog.dart';
+import 'package:admin_portal/screens/product_form/widgets/image_cropper_dialog.dart';
+
+
+
+import 'package:admin_portal/config/tenant_config.dart';
+import 'package:admin_portal/repositories/ai_assistant_repository.dart';
+import 'package:admin_portal/screens/product_form/widgets/product_ai_suggest_sheet.dart';
+
 import 'product_form_screen.dart';
 
 /// Controlador de estado (`Handler`) para el alta y edición integral de un [Product].
 ///
 /// Separa completamente la lógica de negocio de la UI pura ([ProductFormScreen]):
 /// - Precarga campos cuando recibe [productToEdit] (`PUT`) o inicializa valores base (`POST`).
+/// - Hidrata categorías desde `GET /api/categorias` y permite crear/editar/reordenar/eliminar.
 /// - Hidrata subcategorías desde `GET /api/subcategorias` y permite crear nuevas en vivo.
 /// - Hidrata historial de variantes del tenant para evitar duplicidad de nombres en SKUs.
 /// - Calcula el margen comercial de forma reactiva ante cambios de precio/costo.
@@ -103,6 +105,12 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   final _subcategoryRepository = SubcategoryRepository();
   final _imagePicker = ImagePicker();
 
+  final _aiRepository = AiAssistantRepository();
+    bool _hasAiAssistant = false;
+    String _businessType = 'standard';
+
+
+
   late final TextEditingController _nameController;
   late final TextEditingController _barcodeController;
   late final TextEditingController _descriptionController;
@@ -154,21 +162,17 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       _hydrateProductState(product);
     }
 
-
-
-
-
-
-
     // Calcula el margen inicial sin disparar setState() durante initState().
     _marginPercentage = _computeMarginPercentage();
     _salePriceController.addListener(_calculateMargin);
     _costPriceController.addListener(_calculateMargin);
 
-    // Carga asíncrona de subcategorías e historial de variantes desde FastAPI.
-    _loadSubcategories();
-    // <!> Hidrata categorías desde GET /api/categorias manteniendo el orden configurado
+    _loadTenantFlags();
+
+
+    // Carga asíncrona de categorías, subcategorías e historial de variantes desde FastAPI.
     _loadCategories();
+    _loadSubcategories();
     _loadVariantHistory();
   }
 
@@ -186,29 +190,19 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     super.dispose();
   }
 
-  /// Inicializa el catálogo base de categorías asegurando que el `cat_id`
-  /// del producto editado siempre exista en el selector para evitar fallos de Dropdown.
+  /// Inicializa el estado de categorías sin listas hardcodeadas; solo conserva
+  /// temporalmente la categoría del producto en edición mientras responde GET /api/categorias.
   void _initCategoryCatalog(Product? product) {
     _categories = [
-      const Category(id: 1, name: 'Accesorios'),
-      const Category(id: 2, name: 'Alimento'),
-      const Category(id: 3, name: 'Higiene'),
-      const Category(id: 4, name: 'Jardinería'),
-      const Category(id: 5, name: 'Medicamentos'),
-    ];
-
-    if (product != null && !_categories.any((c) => c.id == product.categoryId)) {
-      _categories.add(
+      if (product != null)
         product.category ??
             Category(
               id: product.categoryId,
               name: 'Categoría #${product.categoryId}',
             ),
-      );
-    }
+    ];
 
-    _selectedCategoryId =
-        product?.categoryId ?? (_categories.isNotEmpty ? _categories.first.id : null);
+    _selectedCategoryId = product?.categoryId;
   }
 
   /// Inicializa los controladores de texto con los valores del producto o valores por defecto.
@@ -252,57 +246,129 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     _selectedSubcategoryIds.addAll(product.subcategories.map((s) => s.id));
   }
 
-  // ===========================================================================
-  // 4. SUBCATEGORÍAS (CARGA, SELECCIÓN Y ALTA RÁPIDA)
-  // ===========================================================================
 
-  /// Consulta `GET /api/subcategorias` e hidrata el catálogo disponible.
-  Future<void> _loadSubcategories() async {
-    if (_isLoadingSubcategories) return;
-    setState(() => _isLoadingSubcategories = true);
 
-    try {
-      final list = await _subcategoryRepository.getAll();
-      if (!mounted) return;
-      setState(() => _availableSubcategories = list);
-    } catch (e) {
-      if (!mounted) return;
-      _showErrorSnackBar(
-        'Error al cargar subcategorías: ${e.toString().replaceAll('Exception: ', '')}',
-      );
-    } finally {
-      if (mounted) setState(() => _isLoadingSubcategories = false);
-    }
+
+
+
+
+
+
+  //  Lee feature flags del tenant activo (Zero Hardcoding) para habilitar o ocultar IA.
+  Future<void> _loadTenantFlags() async {
+    final config = await TenantConfig.loadFromAssets();
+    if (!mounted) return;
+    setState(() {
+      _hasAiAssistant = config.features.hasAiAssistant;
+      _businessType = config.businessType;
+    });
   }
 
-// <!> Carga categorías reales desde FastAPI y asegura consistencia con el producto editado.
+
+
+
+
+
+
+  // Abre el modal ✨ IA usando datos parciales actuales (sin enviar costo confidencial).
+  Future<void> _openAiSuggestSheet() async {
+    final selectedCategoryName = _categories
+        .where((c) => c.id == _selectedCategoryId)
+        .map((c) => c.name)
+        .firstOrNull;
+
+    final selectedSubNames = _availableSubcategories
+        .where((s) => _selectedSubcategoryIds.contains(s.id))
+        .map((s) => s.name)
+        .toList(growable: false);
+
+    final applied = await ProductAiSuggestSheet.show(
+      context,
+      initialDraftName: _nameController.text,
+      onRequestSuggestion: (extraInstruction) {
+        return _aiRepository.suggestProduct(
+          partialName: _nameController.text,
+          categoryName: selectedCategoryName,
+          subcategories: selectedSubNames,
+          salePrice: double.tryParse(_salePriceController.text),
+          businessType: _businessType,
+          extraInstruction: extraInstruction,
+        );
+      },
+    );
+
+    if (applied == null || !mounted) return;
+
+    setState(() {
+      if (applied.name != null && applied.name!.isNotEmpty) {
+        _nameController.text = applied.name!;
+      }
+      if (applied.description != null && applied.description!.isNotEmpty) {
+        _descriptionController.text = applied.description!;
+      }
+    });
+  }
+
+
+
+  // ===========================================================================
+  // 4. CATEGORÍAS Y SUBCATEGORÍAS (CARGA, GESTIÓN CRUD Y SELECCIÓN)
+  // ===========================================================================
+
+  /// Consulta las categorías reales desde PostgreSQL (`GET /api/categorias`)
+  /// y muestra feedback visible si la petición falla.
   Future<void> _loadCategories() async {
     try {
       final list = await _productRepository.getCategories();
-      if (!mounted || list.isEmpty) return;
+      if (!mounted) return;
 
       setState(() {
         _categories = list;
         if (_selectedCategoryId == null ||
             !_categories.any((c) => c.id == _selectedCategoryId)) {
-          _selectedCategoryId = _categories.first.id;
+          _selectedCategoryId =
+              _categories.isNotEmpty ? _categories.first.id : null;
         }
       });
-    } catch (_) {
-      // Mantiene el catálogo de respaldo inicializado en _initCategoryCatalog si falla la red.
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar(
+        'Error al cargar categorías: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
-  // Abre el gestor CRUD + orden de categorías y sincroniza el dropdown al cerrar.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /// Abre el gestor CRUD + orden de categorías refrescando siempre desde base de datos.
   Future<void> _openManageCategoriesDialog() async {
-    
-    
-    // <!> Error: Undefined name 'CategoriesManagerDialog'.
-    // Try correcting the name to one that is defined, or defining the name.
-    
     final result = await CategoriesManagerDialog.show(
       context,
       initialCategories: _categories,
+      //
+      /*
+       <!> onRefreshCategories esto sige mal 
+
+      Error: The named parameter 'onRefreshCategories' isn't defined.
+Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onRefreshCategories'.
+
+      
+       */
+      onRefreshCategories: _productRepository.getCategories,
       onCreateCategory: (name, order) =>
           _productRepository.createCategory(name: name, order: order),
       onUpdateCategory: (id, name, order) =>
@@ -329,6 +395,41 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /// Consulta `GET /api/subcategorias` e hidrata el catálogo disponible.
+  Future<void> _loadSubcategories() async {
+    if (_isLoadingSubcategories) return;
+    setState(() => _isLoadingSubcategories = true);
+
+    try {
+      final list = await _subcategoryRepository.getAll();
+      if (!mounted) return;
+      setState(() => _availableSubcategories = list);
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar(
+        'Error al cargar subcategorías: ${e.toString().replaceAll('Exception: ', '')}',
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingSubcategories = false);
+    }
+  }
 
   /// Alterna la asignación de una subcategoría por su identificador único.
   void _toggleSubcategory(int subId) {
@@ -500,18 +601,26 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     }
   }
 
-  /// Valida tamaño (`<= 5 MB`) y formato real (`JPG`, `PNG` o `WEBP`) de una captura/archivo
-  /// y genera un Data URI local para previsualización inmediata antes de subir a R2.
+  // Valida tamaño/formato e intercepta con ImageCropperDialog para permitir cortar y girar
   Future<void> _processPickedFile(XFile picked) async {
-    final bytes = await picked.readAsBytes();
+    final originalBytes = await picked.readAsBytes();
     const maxBytes = 5 * 1024 * 1024;
-    if (bytes.lengthInBytes > maxBytes) {
+    if (originalBytes.lengthInBytes > maxBytes) {
       _showErrorSnackBar('La imagen supera el límite máximo de 5 MB.');
       return;
     }
 
+    if (!mounted) return;
+
+    // Abre la herramienta de recorte y rotación (si el usuario cancela, conserva los bytes originales)
+    final adjustedBytes = await ImageCropperDialog.show(
+      context,
+      imageBytes: originalBytes,
+      filename: picked.name,
+    ) ?? originalBytes;
+
     final detected = _detectImageFormat(
-      bytes: bytes,
+      bytes: adjustedBytes,
       fallbackMime: picked.mimeType,
       fallbackName: picked.name,
     );
@@ -522,7 +631,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       return;
     }
 
-    final dataUri = 'data:${detected.mime};base64,${base64Encode(bytes)}';
+    final dataUri = 'data:${detected.mime};base64,${base64Encode(adjustedBytes)}';
     final safeName = picked.name.trim().isNotEmpty
         ? picked.name.trim()
         : 'producto_${DateTime.now().millisecondsSinceEpoch}.${detected.ext}';
@@ -532,7 +641,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       _galleryEntries.add(
         _PendingImageEntry.local(
           dataUri: dataUri,
-          bytes: bytes,
+          bytes: adjustedBytes,
           filename: safeName,
           mimeType: detected.mime,
         ),
@@ -609,7 +718,6 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     setState(() => _isSubmitting = true);
 
     try {
-      // Sube solo imágenes locales preservando el orden exacto de portada y secundarias.
       final uploadFutures = _galleryEntries.asMap().entries.map((entry) async {
         final i = entry.key;
         final img = entry.value;
@@ -719,7 +827,6 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   @override
   Widget build(BuildContext context) {
     return ProductFormScreen(
-      
       formKey: _formKey,
       isSubmitting: _isSubmitting,
       isEditing: widget.productToEdit != null,
@@ -731,16 +838,9 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       stockController: _stockController,
       minStockController: _minStockController,
       selectedCategoryId: _selectedCategoryId,
-      
-      
-    
-      
       categories: _categories,
       onCategoryChanged: (id) => setState(() => _selectedCategoryId = id),
-      onManageCategories: _openManageCategoriesDialog, // <!> falta 
-
-
-
+      onManageCategories: _openManageCategoriesDialog,
       availableSubcategories: _availableSubcategories,
       selectedSubcategoryIds: _selectedSubcategoryIds,
       onSubcategoryToggled: _toggleSubcategory,
@@ -767,6 +867,8 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       onEditVariant: _openEditVariantDialog,
       onRemoveVariant: (i) => setState(() => _variants.removeAt(i)),
       onSubmit: _submitProduct,
+      showAiAssistant: _hasAiAssistant,
+      onAiSuggest: _openAiSuggestSheet,
     );
   }
 }

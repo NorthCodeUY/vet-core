@@ -105,8 +105,10 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
         
         /* --- Dimensiones --- */
         w-full                       /* Ocupa el 100% del ancho */
-        px-6                         /* Padding lateral móvil */
-        md:px-16                     /* Padding lateral escritorio */
+        px-4                         /* Padding lateral móvil compacto */
+        sm:px-6                      /* Padding lateral para pantallas pequeñas */
+        md:px-8                      /* <!> Padding controlado en 768px (deja 704px útiles para 3 cols) */
+        lg:px-16                     /* Padding amplio en pantallas de escritorio */
         py-20                        /* Espaciado vertical */
         mt-10                        /* Margen superior */
 
@@ -114,6 +116,10 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
         ${bgColor}                   /* Fondo dinámico recibido por props */
 
       `}
+
+
+
+
     >
       <div
         className={`
@@ -263,23 +269,73 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
                 Resultados para "{searchTerm}"
               </h3>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
               <div
                 className={`
                   /* --- Posición --- */
-                  grid               /* Grilla responsiva */
-                  grid-cols-1        /* 1 columna móvil */
-                  sm:grid-cols-2     /* 2 columnas tablet */
-                  lg:grid-cols-3     /* 3 columnas laptop */
-                  xl:grid-cols-4     /* 4 columnas desktop */
-                  justify-items-center /* Centrado horizontal */
+                  grid                       /* Grilla responsiva */
+                  grid-cols-1                /* 1 columna móvil */
+                  sm:grid-cols-2             /* 2 columnas tablet compacta */
+                  md:grid-cols-3             /* <!> 3 columnas en 768px */
+                  lg:grid-cols-3             /* 3 columnas laptop */
+                  xl:grid-cols-4             /* 4 columnas desktop */
+                  justify-items-center       /* Centrado horizontal */
 
                   /* --- Dimensiones --- */
-                  gap-6              /* Separación entre tarjetas */
+                  gap-4                      /* <!> Gap optimizado */
+                  md:gap-5                   /* Separación fluida en tablet */
+                  lg:gap-6                   /* Separación completa en desktop */
                 `}
               >
                 {filteredResults?.map((p) => (
                   <ProductCard key={p.prod_id} producto={p} />
                 ))}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
                 {filteredResults?.length === 0 && (
                   <p

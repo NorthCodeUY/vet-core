@@ -220,7 +220,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
           : '',
     );
     _stockController =
-        TextEditingController(text: product?.stock.toString() ?? '0');
+        TextEditingController(text: product?.stock.toString() ?? '1');
     _minStockController =
         TextEditingController(text: product?.minStock?.toString() ?? '5');
   }

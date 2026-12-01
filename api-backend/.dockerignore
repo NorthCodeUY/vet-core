@@ -1,0 +1,47 @@
+# api-backend/.dockerignore
+# ==============================================================================
+# VETCORE BACKEND - DOCKER IGNORE (PRODUCCIÓN)
+# ==============================================================================
+
+# --- ARCHIVOS TEMPORALES / BASURA / COPIAS ---
+*descarte*
+**/*descarte*
+**/*copy*
+temp/
+tmp/
+*.bak
+*.old
+*.log
+
+# --- ENTORNOS VIRTUALES ---
+venv/
+.venv/
+env/
+
+# --- CACHE PYTHON ---
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- SECRETOS Y ENTORNOS LOCALES (CRÍTICO: nunca dentro de la imagen) ---
+.env
+.env.*
+*.env
+
+# --- CONTROL DE VERSIONES / DOCKER ---
+.git/
+.gitignore
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+.dockerignore
+
+# --- DOCUMENTACIÓN Y ESTÁTICOS RAÍZ LEGACY ---
+README.md
+docs/
+*.pdf
+/static/

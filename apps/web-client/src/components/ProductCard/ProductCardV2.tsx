@@ -10,6 +10,16 @@
  * @module components/ProductCard/ProductCardV2
  */
 
+
+
+/*
+  
+
+
+*/
+
+
+
 import React, { useState, useMemo } from 'react';
 // --- Iconografía Lucide ---
 import { ShoppingCart, X, ChevronDown, ChevronUp, AlertCircle, Clock } from 'lucide-react';

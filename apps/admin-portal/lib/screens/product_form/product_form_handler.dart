@@ -270,7 +270,38 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   // Abre el modal ✨ IA usando datos parciales actuales (sin enviar costo confidencial).
+ 
+ 
+ 
+ 
+ 
+ // <!> Envía tanto el nombre borrador como la descripción/detalle ya tipeados
   Future<void> _openAiSuggestSheet() async {
     final selectedCategoryName = _categories
         .where((c) => c.id == _selectedCategoryId)
@@ -288,6 +319,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       onRequestSuggestion: (extraInstruction) {
         return _aiRepository.suggestProduct(
           partialName: _nameController.text,
+          draftDescription: _descriptionController.text, // <!> Enviar detalle actual
           categoryName: selectedCategoryName,
           subcategories: selectedSubNames,
           salePrice: double.tryParse(_salePriceController.text),
@@ -308,6 +340,43 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       }
     });
   }
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

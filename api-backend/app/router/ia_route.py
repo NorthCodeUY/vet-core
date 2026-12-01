@@ -16,7 +16,6 @@ from app.services.ia_service import sugerir_producto_gemini
 
 router = APIRouter(prefix="/ia", tags=["Asistente IA"])
 
-
 @router.post(
     "/sugerir-producto",
     response_model=ProductSuggestResponse,
@@ -27,10 +26,14 @@ async def sugerir_producto(
     payload: ProductSuggestRequest,
     _: UserModel = Depends(require_funcionario),
 ):
-    if not payload.nombre_parcial.strip() and not payload.categoria:
+    if (
+        not payload.nombre_parcial.strip()
+        and not (payload.descripcion_borrador or "").strip()
+        and not (payload.categoria or "").strip()
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Ingresa al menos un texto borrador o una categoría para sugerir.",
+            detail="Ingresa al menos un nombre borrador, detalle borrador o categoría para sugerir.",
         )
 
     return await run_in_threadpool(sugerir_producto_gemini, payload)

@@ -81,12 +81,13 @@ services:
       # ========================================================================
       # Permite actualizar paleta de colores, módulos y logotipos sin recompilar
       # la imagen de Docker de Flutter.
-
       # 1. Configuración administrativa tipada (Módulos activos, banderas, temas)
       - ../../clients/ecopercha/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
       # 2. Imagotipo institucional de alta resolución  
       - ../../clients/ecopercha/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
-
+      # <!> Montajes PWA: Sobrescriben el icono y manifest para que Android instale el logo real de EcoPercha
+      - ../../clients/ecopercha/manifest.json:/usr/share/nginx/html/manifest.json:ro
+      - ../../clients/ecopercha/pwa_icons:/usr/share/nginx/html/icons:ro
 
   # ============================================================================
   # SILO ADMIN PORTAL: AP_Joyas (FLUTTER WEB EN PRODUCCIÓN)

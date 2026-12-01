@@ -35,9 +35,44 @@ class AiAssistantRepository {
   AiAssistantRepository({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   /// Solicita a FastAPI 3 nombres comerciales corregidos y 1 descripción sugerida.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// <!> Agregado 'draftDescription' para enviar detalles preliminares tipeados por el usuario
   Future<ProductAiSuggestion> suggestProduct({
     required String partialName,
+    String? draftDescription,
     String? categoryName,
     List<String> subcategories = const [],
     double? salePrice,
@@ -49,6 +84,8 @@ class AiAssistantRepository {
         ApiEndpoints.aiSuggestProduct,
         data: <String, dynamic>{
           'nombre_parcial': partialName.trim(),
+          if (draftDescription != null && draftDescription.trim().isNotEmpty)
+            'descripcion_borrador': draftDescription.trim(),
           if (categoryName != null && categoryName.trim().isNotEmpty)
             'categoria': categoryName.trim(),
           'subcategorias': subcategories,
@@ -80,4 +117,25 @@ class AiAssistantRepository {
       });
     }
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

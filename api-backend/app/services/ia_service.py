@@ -36,18 +36,24 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
     raw_model = (settings.AI_MODEL or "gemini-3.5-flash-lite").strip().strip('"').strip("'")
     model = raw_model.removeprefix("models/")
 
+
+
+    nombre_borrador = payload.nombre_parcial.strip() or "Sin nombre previo"
+    detalle_borrador = (payload.descripcion_borrador or "").strip() or "Sin detalle previo"
+
     prompt = (
         "Eres un asistente de redacción para catálogos e-commerce en español rioplatense/latinoamericano.\n"
         f"Rubro del comercio: {payload.tipo_negocio or 'tienda online'}.\n"
-        f"Texto o nombre borrador ingresado por el usuario: '{payload.nombre_parcial.strip()}'.\n"
+        f"Texto o nombre borrador ingresado por el usuario: '{nombre_borrador}'.\n"
+        f"Detalle o especificaciones borrador ingresadas por el usuario: '{detalle_borrador}'.\n"
         f"Categoría principal: '{payload.categoria or 'Sin especificar'}'.\n"
         f"Subcategorías/etiquetas: {', '.join(payload.subcategorias) if payload.subcategorias else 'Ninguna'}.\n"
         f"Precio público referencial: {payload.precio if payload.precio is not None else 'No especificado'}.\n"
         f"Instrucción adicional del operador: '{payload.instruccion_extra or 'Ninguna'}'.\n\n"
         "Tareas:\n"
-        "1. Corrige ortografía y mayúsculas.\n"
-        "2. Genera exactamente 3 opciones de nombre comercial claro, atractivo y conciso para tienda online.\n"
-        "3. Redacta 1 descripción comercial breve (2 a 4 oraciones), útil para el comprador, sin inventar especificaciones técnicas falsas.\n"
+        "1. Usa tanto el nombre borrador como el detalle borrador (talles, telas, materiales, marcas, medidas o indicaciones) para corregir ortografía y mayúsculas.\n"
+        "2. Genera exactamente 3 opciones de nombre comercial claro, atractivo y conciso para tienda online, conservando los atributos clave aportados por el usuario.\n"
+        "3. Redacta 1 descripción comercial breve (2 a 4 oraciones) que refine y enriquezca el detalle borrador para el comprador, manteniendo fielmente las características técnicas indicadas sin inventar datos falsos.\n"
     )
 
     body = {

@@ -423,7 +423,6 @@ export interface ContactConfig {
   whatsapp_country_code: string;
   email: string;
   address: string;
-  
   google_maps_url?: string;
   google_maps_direct_url?: string;
   schedule?: ScheduleConfig;

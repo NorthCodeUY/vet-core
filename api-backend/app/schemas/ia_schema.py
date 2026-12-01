@@ -12,6 +12,11 @@ from pydantic import BaseModel, Field
 
 class ProductSuggestRequest(BaseModel):
     nombre_parcial: str = Field(default="", max_length=200)
+    descripcion_borrador: Optional[str] = Field(
+        default=None,
+        max_length=500,
+        description="Detalles o especificaciones borrador ingresadas por el usuario",
+    )
     categoria: Optional[str] = Field(default=None, max_length=100)
     subcategorias: list[str] = Field(default_factory=list)
     precio: Optional[float] = Field(default=None, ge=0)

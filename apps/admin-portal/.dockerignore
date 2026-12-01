@@ -1,0 +1,68 @@
+# apps/admin-portal/.dockerignore
+# ==============================================================================
+# VETCORE ADMIN PORTAL (FLUTTER WEB) - DOCKER IGNORE (PRODUCCIÓN)
+# ==============================================================================
+# Propósito: Optimizar el contexto de construcción Docker (COPY . .),
+# reduciendo el tiempo de build y evitando fugas de secretos o basura local.
+
+# --- ARTEFACTOS DE COMPILACIÓN FLUTTER / DART (CRÍTICO: pesa cientos de MB) ---
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# --- ASSETS INYECTADOS EN RUNTIME (Zero-Rebuild Multi-Tenant) ---
+# Evita compilar imágenes con assets residuales de un tenant específico dentro del bundle base.
+assets/tenant/config.json
+assets/tenant/logo.png
+assets/tenant/*.png
+assets/tenant/*.jpg
+assets/tenant/*.webp
+
+# --- ARCHIVOS TEMPORALES, LOGS Y COPIAS DE DESARROLLO ---
+*.log
+flutter_*.log
+*.tmp
+*.bak
+*copy*
+*copia*
+*descarte*
+**/*descarte*
+run_admin*.sh
+*.sh
+
+# --- SECRETOS, CREDENCIALES Y ENTORNOS LOCALES ---
+.env
+.env.*
+*.env
+
+# --- CONTROL DE VERSIONES Y HERRAMIENTAS DOCKER ---
+.git/
+.gitignore
+.github/
+Dockerfile*
+dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# --- PLATAFORMAS NATIVAS NO USADAS EN ESTE BUILD WEB ---
+# Si tu imagen Docker solo compila para Flutter Web, estas carpetas solo añaden peso al contexto.
+android/
+ios/
+linux/
+macos/
+windows/
+test/
+
+# --- CONFIGURACIÓN DE EDITORES Y METADATOS DEL SISTEMA ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# --- DOCUMENTACIÓN Y REPORTES ---
+README.md
+*.md
+docs/

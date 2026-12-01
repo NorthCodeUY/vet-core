@@ -1,5 +1,4 @@
-/* --- apps/web-client/src/components/ProductCard/ProductCardV2.tsx --- */
-
+// apps/web-client/src/components/ProductCard/ProductCardV2.tsx
 /**
  * @fileoverview Tarjeta de Producto V2 con Acordeón, Variantes y Control de Disponibilidad
  * 
@@ -10,17 +9,8 @@
  * @module components/ProductCard/ProductCardV2
  */
 
-
-
-/*
-  
-
-
-*/
-
-
-
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 // --- Iconografía Lucide ---
 import { ShoppingCart, X, ChevronDown, ChevronUp, AlertCircle, Clock } from 'lucide-react';
 // --- Helpers y Contexto ---
@@ -42,8 +32,9 @@ interface Props {
  */
 export function ProductCardV2({ producto }: Props) {
   /* ===========================================================================
-     1. CONSUMO DEL CONTEXTO Y CONFIGURACIÓN DINÁMICA
+     1. CONSUMO DEL CONTEXTO Y ENRUTAMIENTO
      =========================================================================== */
+  const navigate = useNavigate();
   const { config } = useConfig();
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
@@ -56,7 +47,6 @@ export function ProductCardV2({ producto }: Props) {
      =========================================================================== */
   const hasVariantes = Boolean(producto.variantes && producto.variantes.length > 0);
 
-  // <!> Si el producto exige elegir variante obligatoriamente, arranca en null
   const [selectedVariant, setSelectedVariant] = useState<ProductoVariante | null>(() => {
     if (!hasVariantes) return null;
     if (producto.prod_solo_variantes) return null;
@@ -75,12 +65,10 @@ export function ProductCardV2({ producto }: Props) {
      3. EVALUACIÓN DE DISPONIBILIDAD Y PEDIDOS POR ENCARGO
      =========================================================================== */
   const { isAvailable, isEncargo } = useMemo(() => {
-    // 1. Si el producto padre fue pausado por el comercio, nada se puede comprar
     if (producto.prod_disponible === false) {
       return { isAvailable: false, isEncargo: false };
     }
 
-    // 2. Evaluación a nivel de Variante seleccionada
     if (selectedVariant) {
       if (!selectedVariant.var_disponible) {
         return { isAvailable: false, isEncargo: false };
@@ -99,7 +87,6 @@ export function ProductCardV2({ producto }: Props) {
       return { isAvailable: true, isEncargo: false };
     }
 
-    // 3. Evaluación para Producto Simple (sin variantes)
     const hasStock = producto.prod_stock !== null && producto.prod_stock !== undefined ? producto.prod_stock > 0 : true;
 
     if (!hasStock && producto.prod_per_sin_stock) {
@@ -112,7 +99,6 @@ export function ProductCardV2({ producto }: Props) {
     return { isAvailable: true, isEncargo: false };
   }, [producto.prod_disponible, producto.prod_stock, producto.prod_per_sin_stock, selectedVariant]);
 
-  // Bloqueo condicional si exige elegir talle
   const requiresVariantSelection = producto.prod_solo_variantes && hasVariantes && !selectedVariant;
 
   /* ===========================================================================
@@ -133,9 +119,8 @@ export function ProductCardV2({ producto }: Props) {
   const estaSeleccionado = cantidad > 0;
 
   /* ===========================================================================
-     5. CÁLCULO DE PRECIO ABSOLUTO (Sin sumas adicionales)
+     5. CÁLCULO DE PRECIO ABSOLUTO
      =========================================================================== */
-  // <!> Toma directamente el precio_venta final de la variante o del producto padre
   const precioFinal = useMemo((): number => {
     if (selectedVariant) {
       return selectedVariant.var_precio_venta;
@@ -165,8 +150,13 @@ export function ProductCardV2({ producto }: Props) {
   /* ===========================================================================
      7. HANDLERS DE INTERACCIÓN
      =========================================================================== */
-  const handleAddToCart = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  // <!> Al hacer clic en la tarjeta navega a la pantalla completa del producto pasando el objeto en el state
+  const handleOpenDetail = () => {
+    navigate(`/producto/${producto.prod_id}`, { state: { producto } });
+  };
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!isAvailable || requiresVariantSelection) return;
 
     if (typeof addItem === 'function') {
@@ -189,35 +179,36 @@ export function ProductCardV2({ producto }: Props) {
   return (
     <div
       id={`prod-${producto.prod_id}`}
-      onClick={() => handleAddToCart()}
+      /* <!> Clic principal abre la vista detallada */
+      onClick={handleOpenDetail}
       className={`
         /* --- Posición --- */
-        relative
-        flex
-        flex-col
-        justify-between
+        relative                     /* Contenedor relativo */
+        flex                         /* Layout flexible */
+        flex-col                     /* Columna vertical */
+        justify-between              /* Distribución de bloques */
 
         /* --- Dimensiones --- */
-        w-full
-        h-full
-        min-w-0
+        w-full                       /* Ancho total */
+        h-full                       /* Altura total */
+        min-w-0                      /* Previene desborde */
 
         /* --- Colores --- */
-        bg-vete-surface
+        bg-vete-surface              /* Fondo semántico */
         ${estaSeleccionado 
           ? 'border-2 border-vete-primary shadow-md' 
           : 'border border-vete-border-subtle hover:border-vete-primary/40 shadow-sm'
         }
 
         /* --- Estilo --- */
-        rounded-2xl
-        overflow-hidden
+        rounded-2xl                  /* Bordes redondeados */
+        overflow-hidden              /* Oculta desbordes */
         ${!isAvailable ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}
 
         /* --- Animación --- */
-        transition-all
-        duration-200
-        hover:shadow-md
+        transition-all               /* Transición fluida */
+        duration-200                 /* 200ms */
+        hover:shadow-md              /* Elevación en hover */
       `}
     >
       {/* BADGE: Subtotal y Cantidad Acumulada */}
@@ -225,34 +216,34 @@ export function ProductCardV2({ producto }: Props) {
         <div
           className={`
             /* --- Posición --- */
-            absolute
-            top-2.5
-            left-2.5
-            z-20
-            flex
-            items-center
+            absolute                 /* Absoluto superior */
+            top-2.5                  /* Top 10px */
+            left-2.5                 /* Left 10px */
+            z-20                     /* Nivel superior */
+            flex                     /* Flexible */
+            items-center             /* Centrado vertical */
 
             /* --- Dimensiones --- */
-            gap-1.5
-            px-2.5
-            py-1
+            gap-1.5                  /* Espacio icono-texto */
+            px-2.5                   /* Padding horizontal */
+            py-1                     /* Padding vertical */
 
             /* --- Colores --- */
-            bg-vete-primary
-            text-white
-            shadow-md
+            bg-vete-primary          /* Fondo de marca */
+            text-white               /* Texto blanco */
+            shadow-md                /* Elevación */
 
             /* --- Texto --- */
-            text-xs
-            font-bold
+            text-xs                  /* Tamaño compacto */
+            font-bold                /* Grosor 700 */
 
             /* --- Estilo --- */
-            rounded-lg
+            rounded-lg               /* Borde suave */
 
             /* --- Animación --- */
-            animate-in
-            fade-in
-            zoom-in-95
+            animate-in               /* Entrada animada */
+            fade-in                  /* Desvanecimiento */
+            zoom-in-95               /* Zoom suave */
           `}
         >
           <ShoppingCart size={13} />
@@ -271,29 +262,29 @@ export function ProductCardV2({ producto }: Props) {
           aria-label="Quitar del pedido"
           className={`
             /* --- Posición --- */
-            absolute
-            top-2.5
-            right-2.5
-            z-20
-            flex
-            items-center
-            justify-center
+            absolute                 /* Absoluto superior */
+            top-2.5                  /* Top 10px */
+            right-2.5                /* Right 10px */
+            z-20                     /* Nivel superior */
+            flex                     /* Flexible */
+            items-center             /* Centrado */
+            justify-center           /* Centrado */
 
             /* --- Dimensiones --- */
-            p-1.5
+            p-1.5                    /* Padding uniforme */
 
             /* --- Colores --- */
-            bg-vete-error
-            text-white
-            shadow-md
+            bg-vete-error            /* Color semántico error */
+            text-white               /* Texto blanco */
+            shadow-md                /* Sombra suave */
 
             /* --- Estilo --- */
-            rounded-full
+            rounded-full             /* Circular */
 
             /* --- Animación --- */
-            transition-all
-            active:scale-90
-            hover:opacity-90
+            transition-all           /* Suavizado */
+            active:scale-90          /* Reducción al presionar */
+            hover:opacity-90         /* Opacidad */
           `}
         >
           <X size={13} />
@@ -306,19 +297,19 @@ export function ProductCardV2({ producto }: Props) {
       <div
         className={`
           /* --- Posición --- */
-          relative
-          flex
-          flex-col
-          items-center
-          justify-center
-          flex-1
+          relative                   /* Posicionamiento */
+          flex                       /* Flexible */
+          flex-col                   /* Columna */
+          items-center               /* Centrado horizontal */
+          justify-center             /* Centrado vertical */
+          flex-1                     /* Toma espacio superior */
 
           /* --- Dimensiones --- */
-          p-4
-          min-h-[140px]
+          p-4                        /* Padding interno */
+          min-h-[140px]              /* Altura mínima */
 
           /* --- Colores --- */
-          bg-vete-surface
+          bg-vete-surface            /* Fondo claro */
         `}
       >
         <img
@@ -326,18 +317,18 @@ export function ProductCardV2({ producto }: Props) {
           alt={producto.prod_nombre}
           className={`
             /* --- Dimensiones --- */
-            w-full
-            h-32
-            sm:h-40
+            w-full                   /* Ancho completo */
+            h-32                     /* Alto en móvil */
+            sm:h-40                  /* Alto en tablet/desktop */
 
             /* --- Estilo --- */
-            object-contain
+            object-contain           /* Ajuste proporcional */
             ${!isAvailable ? 'grayscale-[60%]' : ''}
 
             /* --- Animación --- */
-            transition-all
-            duration-300
-            hover:scale-105
+            transition-all           /* Transición */
+            duration-300             /* Duración 300ms */
+            hover:scale-105          /* Escala ligera */
           `}
         />
 
@@ -346,35 +337,34 @@ export function ProductCardV2({ producto }: Props) {
           <div
             className={`
               /* --- Posición --- */
-              absolute
-              top-1/2
-              left-1/2
-              -translate-x-1/2
-              -translate-y-1/2
-              z-20
-              flex
-              items-center
-              gap-1.5
+              absolute               /* Centro de la imagen */
+              top-1/2                /* Eje Y */
+              left-1/2               /* Eje X */
+              -translate-x-1/2       /* Centrado exacto X */
+              -translate-y-1/2       /* Centrado exacto Y */
+              z-20                   /* Frente */
+              flex                   /* Flexible */
+              items-center           /* Centrado vertical */
+              gap-1.5                /* Separación */
 
               /* --- Dimensiones --- */
-              px-3
-              py-1.5
+              px-3                   /* Padding horizontal */
+              py-1.5                 /* Padding vertical */
 
               /* --- Colores --- */
-              bg-vete-dark/90
-              text-white
-              border
+              bg-vete-dark/90        /* Fondo oscuro translúcido */
+              text-white             /* Texto en contraste */
+              border                 /* Borde tenue */
               border-vete-border-subtle/30
-              shadow-xl
 
               /* --- Texto --- */
-              text-xs
-              font-black
-              uppercase
-              tracking-wider
+              text-xs                /* Letra pequeña */
+              font-black             /* Grosor 900 */
+              uppercase              /* Mayúsculas */
+              tracking-wider         /* Letras espaciadas */
 
               /* --- Estilo --- */
-              rounded-xl
+              rounded-xl             /* Bordes suaves */
             `}
           >
             <AlertCircle size={14} className="text-vete-error" />
@@ -387,14 +377,14 @@ export function ProductCardV2({ producto }: Props) {
           <div
             className={`
               /* --- Posición --- */
-              absolute
-              bottom-2
-              left-2.5
-              flex
-              items-center
+              absolute               /* Inferior de imagen */
+              bottom-2               /* Anclado abajo */
+              left-2.5               /* Izquierda */
+              flex                   /* Flexible */
+              items-center           /* Centrado vertical */
 
               /* --- Dimensiones --- */
-              gap-1
+              gap-1                  /* Separación badges */
             `}
           >
             {producto.subcategorias.map((sub) => (
@@ -403,21 +393,21 @@ export function ProductCardV2({ producto }: Props) {
                 title={sub.subc_nombre}
                 className={`
                   /* --- Posición --- */
-                  flex
-                  items-center
-                  justify-center
+                  flex               /* Flexible */
+                  items-center       /* Centrado */
+                  justify-center     /* Centrado */
 
                   /* --- Dimensiones --- */
-                  p-1.5
+                  p-1.5              /* Padding compacto */
 
                   /* --- Colores --- */
-                  bg-vete-primary/10
-                  text-vete-primary
-                  border
+                  bg-vete-primary/10  /* Tinte con opacidad */
+                  text-vete-primary  /* Color primario */
+                  border             /* Borde */
                   border-vete-primary/20
 
                   /* --- Estilo --- */
-                  rounded-lg
+                  rounded-lg         /* Redondeado suave */
                 `}
               >
                 {sub.subc_imagen_url ? (
@@ -436,42 +426,70 @@ export function ProductCardV2({ producto }: Props) {
       </div>
 
       {/* =====================================================================
-         2. CONTENEDOR INFERIOR: Título, Variantes, Precios y Compra
+         2. CONTENEDOR INFERIOR: Título, Detalle Reordenado, Variantes y Precio
          ===================================================================== */}
       <div
         className={`
           /* --- Posición --- */
-          flex
-          flex-col
-          justify-between
-          flex-1
+          flex                       /* Layout flexible */
+          flex-col                   /* Disposición en columna */
+          justify-between            /* Separación uniforme */
+          flex-1                     /* Ocupa el espacio restante */
 
           /* --- Dimensiones --- */
-          p-3.5
-          gap-2.5
+          p-3.5                      /* Padding perimetral */
+          gap-2                      /* Separación armónica */
 
           /* --- Colores --- */
-          bg-vete-dark/5
-          border-t
+          bg-vete-dark/5              /* Fondo sutil */
+          border-t                   /* Borde superior */
           border-vete-border-subtle/50
         `}
       >
-        <div>
+        {/* BLOQUE DE TÍTULO Y DETALLE <!> Reordenado: Detalle justo abajo del nombre en expandido */}
+        <div className={`
+          /* --- Posición --- */
+          flex                       /* Flexible */
+          flex-col                   /* Columna */
+          gap-1                      /* Espacio entre título y descripción */
+        `}>
           <h4
             className={`
               /* --- Colores --- */
-              text-vete-text-base
+              text-vete-text-base    /* Color del texto */
 
               /* --- Texto --- */
-              font-bold
-              text-sm
-              sm:text-base
-              leading-snug
-              line-clamp-2
+              font-bold              /* Grosor 700 */
+              text-sm                /* Tamaño compacto móvil */
+              sm:text-base           /* Escalado en tablet */
+              leading-snug           /* Altura de línea */
+              line-clamp-2           /* Máximo 2 líneas */
             `}
           >
             {producto.prod_nombre}
           </h4>
+
+          {/* <!> DESCRIPCIÓN REORDENADA: Visible únicamente cuando isExpanded es true */}
+          {isExpanded && producto.prod_descripcion && (
+            <p
+              className={`
+                /* --- Colores --- */
+                text-vete-text-muted  /* Color atenuado */
+
+                /* --- Texto --- */
+                text-xs              /* Letra pequeña */
+                leading-relaxed      /* Espacio de línea para lectura */
+                break-words          /* Salto de línea automático */
+
+                /* --- Animación --- */
+                animate-in           /* Entrada animada */
+                fade-in              /* Desvanecimiento */
+                duration-200         /* Tiempo 200ms */
+              `}
+            >
+              {producto.prod_descripcion}
+            </p>
+          )}
         </div>
 
         {/* SELECTOR DE VARIANTES COMPACTO */}
@@ -480,29 +498,27 @@ export function ProductCardV2({ producto }: Props) {
             onClick={(e) => e.stopPropagation()}
             className={`
               /* --- Posición --- */
-              flex
-              flex-col
+              flex                   /* Flexible */
+              flex-col               /* Columna */
 
               /* --- Dimensiones --- */
-              gap-1.5
-              pt-0.5
+              gap-1.5                /* Espaciado */
+              pt-0.5                 /* Padding superior */
             `}
           >
             <div
               className={`
                 /* --- Posición --- */
-                flex
-                flex-wrap
-                items-center
+                flex                   /* Flexible */
+                flex-wrap              /* Salto de línea */
+                items-center           /* Centrado vertical */
 
                 /* --- Dimensiones --- */
-                gap-1.5
+                gap-1.5                /* Espacio entre botones */
               `}
             >
               {producto.variantes.map((v) => {
                 const isSelected = selectedVariant?.var_id === v.var_id;
-                
-                // Deshabilitado solo si está apagada por el dueño o agotada sin permiso de encargo
                 const isOptionDisabled = 
                   !v.var_disponible || 
                   (v.var_stock <= 0 && !v.var_permitir_sin_stock && !producto.prod_per_sin_stock);
@@ -515,13 +531,13 @@ export function ProductCardV2({ producto }: Props) {
                     onClick={() => setSelectedVariant(v)}
                     className={`
                       /* --- Posición --- */
-                      flex
-                      items-center
+                      flex                 /* Flexible */
+                      items-center         /* Centrado */
 
                       /* --- Dimensiones --- */
-                      px-2
-                      py-0.5
-                      gap-1
+                      px-2                 /* Padding horizontal */
+                      py-0.5               /* Padding vertical */
+                      gap-1                /* Espaciado */
 
                       /* --- Colores --- */
                       ${isSelected
@@ -533,17 +549,17 @@ export function ProductCardV2({ producto }: Props) {
                       border
 
                       /* --- Texto --- */
-                      text-[10px]
-                      font-bold
+                      text-[10px]          /* Micro-fuente */
+                      font-bold            /* Negrita */
 
                       /* --- Estilo --- */
-                      rounded-md
-                      outline-none
+                      rounded-md           /* Bordes suaves */
+                      outline-none         /* Sin contorno */
 
                       /* --- Animación --- */
-                      transition-all
-                      duration-150
-                      active:scale-95
+                      transition-all       /* Suavizado */
+                      duration-150         /* 150ms */
+                      active:scale-95      /* Feedback táctil */
                     `}
                     title={`${v.var_tipo}: ${v.var_nombre} - $${v.var_precio_venta}`}
                   >
@@ -558,37 +574,37 @@ export function ProductCardV2({ producto }: Props) {
               <div
                 className={`
                   /* --- Posición --- */
-                  flex
-                  items-center
+                  flex                 /* Flexible */
+                  items-center         /* Centrado */
 
                   /* --- Dimensiones --- */
-                  gap-1.5
+                  gap-1.5              /* Espaciado */
                 `}
               >
                 <span
                   style={{ backgroundColor: selectedVariant.color.col_hex }}
                   className={`
                     /* --- Dimensiones --- */
-                    w-3
-                    h-3
+                    w-3                  /* 12px de ancho */
+                    h-3                  /* 12px de alto */
 
                     /* --- Colores --- */
-                    border
-                    border-white
-                    shadow-sm
+                    border               /* Borde */
+                    border-white         /* Borde blanco */
+                    shadow-sm            /* Sombra */
 
                     /* --- Estilo --- */
-                    rounded-full
+                    rounded-full         /* Redondo */
                   `}
                 />
                 <span
                   className={`
                     /* --- Colores --- */
-                    text-vete-text-muted
+                    text-vete-text-muted /* Color tenue */
 
                     /* --- Texto --- */
-                    text-[10px]
-                    font-medium
+                    text-[10px]          /* Micro-fuente */
+                    font-medium          /* Grosor medio */
                   `}
                 >
                   {selectedVariant.color.col_nombre}
@@ -602,30 +618,30 @@ export function ProductCardV2({ producto }: Props) {
         <div
           className={`
             /* --- Posición --- */
-            flex
-            flex-col
-            gap-2
-            mt-auto
-            w-full
+            flex                       /* Flexible */
+            flex-col                   /* Columna */
+            gap-2                      /* Espacio entre precio y CTA */
+            mt-auto                    /* Empuja al pie */
+            w-full                     /* Ancho completo */
           `}
         >
           <div
             className={`
               /* --- Posición --- */
-              flex
-              items-baseline
-              justify-between
+              flex                     /* Flexible */
+              items-baseline           /* Alineación tipográfica */
+              justify-between          /* Extremos */
             `}
           >
             <div className="flex items-baseline gap-1">
               <span
                 className={`
                   /* --- Colores --- */
-                  text-vete-primary
+                  text-vete-primary    /* Color de marca */
 
                   /* --- Texto --- */
-                  text-xs
-                  font-bold
+                  text-xs              /* Pequeño */
+                  font-bold            /* Negrita */
                 `}
               >
                 $
@@ -633,12 +649,12 @@ export function ProductCardV2({ producto }: Props) {
               <span
                 className={`
                   /* --- Colores --- */
-                  text-vete-primary
+                  text-vete-primary    /* Color de marca */
 
                   /* --- Texto --- */
-                  text-lg
-                  sm:text-xl
-                  font-black
+                  text-lg              /* Tamaño estándar */
+                  sm:text-xl           /* Escalado tablet */
+                  font-black           /* Peso 900 */
                 `}
               >
                 {precioFinal.toLocaleString('es-UY')}
@@ -650,13 +666,13 @@ export function ProductCardV2({ producto }: Props) {
               <span
                 className={`
                   /* --- Colores --- */
-                  text-vete-error
+                  text-vete-error      /* Color error */
 
                   /* --- Texto --- */
-                  text-[10px]
-                  font-bold
-                  uppercase
-                  tracking-wider
+                  text-[10px]          /* Micro-fuente */
+                  font-bold            /* Negrita */
+                  uppercase            /* Mayúsculas */
+                  tracking-wider       /* Letras espaciadas */
                 `}
               >
                 {unavailableBadgeText}
@@ -665,13 +681,13 @@ export function ProductCardV2({ producto }: Props) {
               <span
                 className={`
                   /* --- Colores --- */
-                  text-vete-tertiary
+                  text-vete-tertiary   /* Color de canal */
 
                   /* --- Texto --- */
-                  text-[10px]
-                  font-bold
-                  uppercase
-                  tracking-wider
+                  text-[10px]          /* Micro-fuente */
+                  font-bold            /* Negrita */
+                  uppercase            /* Mayúsculas */
+                  tracking-wider       /* Espaciado */
                 `}
               >
                 Por Encargo
@@ -683,18 +699,18 @@ export function ProductCardV2({ producto }: Props) {
           <button
             type="button"
             disabled={!isAvailable || requiresVariantSelection}
-            onClick={(e) => handleAddToCart(e)}
+            onClick={handleAddToCart}
             className={`
               /* --- Posición --- */
-              flex
-              items-center
-              justify-center
-              gap-2
+              flex                     /* Flexible */
+              items-center             /* Centrado */
+              justify-center           /* Centrado */
+              gap-2                    /* Espaciado icono-texto */
 
               /* --- Dimensiones --- */
-              w-full
-              py-2
-              px-3
+              w-full                   /* Ancho 100% */
+              py-2                     /* Padding vertical */
+              px-3                     /* Padding horizontal */
 
               /* --- Colores --- */
               ${!isAvailable || requiresVariantSelection
@@ -703,18 +719,18 @@ export function ProductCardV2({ producto }: Props) {
               }
 
               /* --- Texto --- */
-              text-xs
-              font-bold
-              uppercase
-              tracking-wider
+              text-xs                  /* Tamaño compacto */
+              font-bold                /* Negrita */
+              uppercase                /* Mayúsculas */
+              tracking-wider           /* Espaciado */
 
               /* --- Estilo --- */
-              rounded-xl
-              outline-none
+              rounded-xl               /* Bordes redondeados */
+              outline-none             /* Sin contorno */
 
               /* --- Animación --- */
-              transition-all
-              duration-150
+              transition-all           /* Transición fluida */
+              duration-150             /* 150ms */
             `}
           >
             <span>
@@ -739,65 +755,50 @@ export function ProductCardV2({ producto }: Props) {
           title={isExpanded ? "Ver menos detalles" : "Ver más detalles"}
           className={`
             /* --- Posición --- */
-            flex
-            items-center
-            justify-center
+            flex                       /* Flexible */
+            items-center               /* Centrado */
+            justify-center             /* Centrado */
 
             /* --- Dimensiones --- */
-            w-full
-            pt-1
+            w-full                     /* Ancho completo */
+            pt-1                       /* Padding superior */
 
             /* --- Colores --- */
-            text-vete-text-muted
-            hover:text-vete-primary
+            text-vete-text-muted       /* Color atenuado */
+            hover:text-vete-primary    /* Resalta en hover */
 
             /* --- Estilo --- */
-            outline-none
+            outline-none               /* Sin outline */
 
             /* --- Animación --- */
-            transition-colors
+            transition-colors          /* Transición */
           `}
         >
           {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
 
-        {/* CONTENIDO EXPANDIDO DEL ACORDEÓN */}
+        {/* BOTÓN WHATSAPP (Solo en modo expandido) <!> Oculto cuando está contraída */}
         {isExpanded && (
           <div
             className={`
               /* --- Posición --- */
-              flex
-              flex-col
-              gap-2.5
+              flex                     /* Flexible */
+              flex-col                 /* Columna */
+              gap-2                    /* Espaciado */
 
               /* --- Dimensiones --- */
-              pt-2
+              pt-2                     /* Padding superior */
 
               /* --- Colores --- */
-              border-t
+              border-t                 /* Borde superior tenue */
               border-vete-border-subtle/40
 
               /* --- Animación --- */
-              animate-in
-              fade-in
-              duration-200
+              animate-in               /* Entrada animada */
+              fade-in                  /* Desvanecimiento */
+              duration-200             /* 200ms */
             `}
           >
-            <p
-              className={`
-                /* --- Colores --- */
-                text-vete-text-muted
-
-                /* --- Texto --- */
-                text-xs
-                leading-relaxed
-                break-words
-              `}
-            >
-              {producto.prod_descripcion || "Sin descripción disponible."}
-            </p>
-
-            {/* Botón WhatsApp Directo */}
             <a
               href={whatsappLink}
               target="_blank"
@@ -805,31 +806,31 @@ export function ProductCardV2({ producto }: Props) {
               onClick={(e) => e.stopPropagation()}
               className={`
                 /* --- Posición --- */
-                flex
-                items-center
-                justify-center
-                gap-2
+                flex                   /* Flexible */
+                items-center           /* Centrado */
+                justify-center         /* Centrado */
+                gap-2                  /* Espacio icono-texto */
 
                 /* --- Dimensiones --- */
-                w-full
-                py-2
-                px-3
+                w-full                 /* Ancho total */
+                py-2                   /* Padding vertical */
+                px-3                   /* Padding horizontal */
 
                 /* --- Colores --- */
-                bg-vete-tertiary
-                text-white
-                shadow-sm
+                bg-vete-tertiary       /* Color oficial de WhatsApp */
+                text-white             /* Texto blanco */
+                shadow-sm              /* Sombra suave */
 
                 /* --- Texto --- */
-                text-xs
-                font-bold
+                text-xs                /* Letra pequeña */
+                font-bold              /* Negrita */
 
                 /* --- Estilo --- */
-                rounded-xl
+                rounded-xl             /* Bordes redondeados */
 
                 /* --- Animación --- */
-                transition-all
-                hover:opacity-90
+                transition-all         /* Transición fluida */
+                hover:opacity-90       /* Efecto hover */
               `}
             >
               <span>Consultar por WhatsApp</span>

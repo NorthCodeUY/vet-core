@@ -1,6 +1,13 @@
+
+
 /**
  * @fileoverview Orquestador: Página de detalle de producto móvil-first y desktop.
  * @module pages/productodetalle/ProductoDetallePage
+ * 
+ * <!> esto no me quedo bien el problema principal es qe cuado va a este menu cuado vulve a tras
+ *  se mueve no me deja donde estaba no se si es como lo llamo desde 
+ * // apps/web-client/src/components/ProductCard/ProductCardV2.tsx
+teno que pensar como aser eso ademas se ve espantoso 
  */
 
 import React, { useState } from 'react';

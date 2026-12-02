@@ -1,5 +1,3 @@
-/* --- apps/web-client/src/components/ProductCard/ProductCard.tsx --- */
-
 /* =============================================================================
    RENDERIZADOR DINÁMICO DE TARJETA DE PRODUCTO (ProductCard)
    ============================================================================= */
@@ -15,17 +13,21 @@ import type { ApiProduct } from '../../types/product_types';
  * 
  * @interface ProductCardProps
  * @property {ApiProduct} producto - Datos del producto a renderizar.
+ * @property {(producto: ApiProduct) => void} [onOpenDetail] - Handler opcional para abrir el modal extendido.
  */
-interface ProductCardProps {
+// <!> 1. Agregamos onOpenDetail como opcional al contrato unificado
+export interface ProductCardProps {
   producto: ApiProduct;
+  onOpenDetail?: (producto: ApiProduct) => void;
 }
 
 /**
  * Mapa de variantes disponibles para tarjetas de catálogo.
+ * Soporta cualquier variante que cumpla con el contrato ProductCardProps.
  */
 const CARD_VARIANTS: Record<string, React.FC<ProductCardProps>> = {
-  v1: ProductCardV1,
-  v2: ProductCardV2,
+  v1: ProductCardV1 as React.FC<ProductCardProps>,
+  v2: ProductCardV2 as React.FC<ProductCardProps>,
 };
 
 /**
@@ -35,10 +37,11 @@ const CARD_VARIANTS: Record<string, React.FC<ProductCardProps>> = {
  * bajo la clave `ui_variants.product_card` ('v1' o 'v2') sin usar condicionales acoplados.
  *
  * @component
- * @param {ProductCardProps} props - Propiedades del producto.
+ * @param {ProductCardProps} props - Propiedades del producto y callbacks.
  * @returns {JSX.Element} Variante activa seleccionada por el cliente.
  */
-export const ProductCard: React.FC<ProductCardProps> = ({ producto }) => {
+// <!> 2. Recibimos onOpenDetail y lo propagamos a la variante activa
+export const ProductCard: React.FC<ProductCardProps> = ({ producto, onOpenDetail }) => {
   const { config } = useConfig();
 
   /* 1. Lee la variante activa del cliente (ej: 'v1' o 'v2') con fallback a 'v1' */
@@ -47,7 +50,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ producto }) => {
   /* 2. Obtiene el componente correspondiente del registro */
   const SelectedCard = CARD_VARIANTS[activeVariant] ?? ProductCardV1;
 
-  return <SelectedCard producto={producto} />;
+  // <!> 3. Pasamos las props completas hacia abajo
+  return <SelectedCard producto={producto} onOpenDetail={onOpenDetail} />;
 };
 
 export default ProductCard;

@@ -21,6 +21,7 @@ import { useConfig } from '../../context/tenant_context';
 
 interface Props {
   producto: ApiProduct;
+  onOpenDetail?: (producto: ApiProduct) => void; // <!> Declarada como callback opcional
 }
 
 /**
@@ -30,7 +31,7 @@ interface Props {
  * @param {Props} props - Propiedades del componente.
  * @returns {JSX.Element}
  */
-export function ProductCardV2({ producto }: Props) {
+export function ProductCardV2({ producto, onOpenDetail }: Props) {
   /* ===========================================================================
      1. CONSUMO DEL CONTEXTO Y ENRUTAMIENTO
      =========================================================================== */
@@ -147,13 +148,60 @@ export function ProductCardV2({ producto }: Props) {
     `¡Hola! Estoy interesado en el producto: *${producto.prod_nombre}*${variantText}${encargoNote}, *$${precioFinal.toLocaleString('es-UY')}*.\n\nVer Producto:\n${productUrl}`
   )}`;
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   /* ===========================================================================
      7. HANDLERS DE INTERACCIÓN
      =========================================================================== */
-  // <!> Al hacer clic en la tarjeta navega a la pantalla completa del producto pasando el objeto en el state
+  //  Al hacer clic en la tarjeta navega a la pantalla completa del producto pasando el objeto en el state
   const handleOpenDetail = () => {
-    navigate(`/producto/${producto.prod_id}`, { state: { producto } });
+    if (typeof onOpenDetail === 'function') {
+      onOpenDetail(producto);
+    } else {
+      navigate(`/producto/${producto.prod_id}`, { state: { producto } });
+    }
+0
+  
   };
+    
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -179,7 +227,7 @@ export function ProductCardV2({ producto }: Props) {
   return (
     <div
       id={`prod-${producto.prod_id}`}
-      /* <!> Clic principal abre la vista detallada */
+      /*  Clic principal abre la vista detallada */
       onClick={handleOpenDetail}
       className={`
         /* --- Posición --- */
@@ -417,6 +465,8 @@ export function ProductCardV2({ producto }: Props) {
                     className="w-3.5 h-3.5 object-contain" 
                   />
                 ) : (
+                  // <!> creo que tengo que mejorar esto la base de datos acualt me 
+                  // trae el icon de imagenes  revias como bakend 
                   <DynamicIcon name={sub.subc_icono} size={13} className="text-vete-primary" />
                 )}
               </div>

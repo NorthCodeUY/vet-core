@@ -1,3 +1,6 @@
+/* --- apps/web-client/src/types/category_types.ts --- */
+
+
 /**
  * @fileoverview Contratos de datos para Categorías y Subcategorías del Catálogo.
  * @module types/category_types

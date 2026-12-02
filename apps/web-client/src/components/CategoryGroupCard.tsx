@@ -190,7 +190,7 @@ export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupPr
 
 
 
-      {/* <!> Grid de productos adaptado con 3 columnas reales y visibilidad sincronizada para Tablet */}
+      {/*  Grid de productos adaptado con 3 columnas reales y visibilidad sincronizada para Tablet */}
       <div className={`
         /* --- Posición --- */
         grid                         /* Activa el sistema de grilla */
@@ -210,8 +210,11 @@ export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupPr
       `}>
 
         {products.map((p, index) => {
-          /* 
-            <!> Lógica de visibilidad sincronizada con la grilla:
+          /*
+          
+           <!> en 4 se ve bien pero no en 5 no paraese el 5 eso tengo que repararlo para pantalla mas grandes 
+           
+           Lógica de visibilidad sincronizada con la grilla:
             - Mobile (<768px) no expandido: muestra 2 productos (índices 0 y 1).
             - Tablet (md: 768px a 1023px) no expandido: muestra 3 productos completos para llenar la fila.
             - Desktop (lg: >=1024px) no expandido: muestra hasta 5 productos.

@@ -1,3 +1,6 @@
+/* --- apps/web-client/src/types/common_types.ts --- */
+// <!> esto no se parque que se usa ni para que lo tengo 
+
 /**
  * @fileoverview Tipos y Entidades Universales Reutilizables en todo el SaaS.
  * @module types/common_types

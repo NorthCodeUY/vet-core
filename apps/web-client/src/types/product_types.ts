@@ -1,3 +1,6 @@
+/* --- apps/web-client/src/types/product_types.ts --- */
+
+
 /**
  * @fileoverview Contratos de datos para el Catálogo Público de la Web (product_types.ts)
  * 

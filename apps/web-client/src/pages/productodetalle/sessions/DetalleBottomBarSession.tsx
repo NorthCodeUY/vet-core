@@ -1,5 +1,10 @@
+// apps/web-client/src/pages/productodetalle/sessions/DetalleBottomBarSession.tsx
+
+
+// <!> esto me gustaria que fuese flotente qno pegado abajo si no un pouiqro arriba que siemrpe apresca a la vista de el clitge para comprar o volver para atras 
+// tengo que mejorarlo 
 /**
- * @fileoverview Sub-sección: Barra flotante inferior con acciones de compra y WhatsApp.
+ * @fileoverview Sub-sección: Barra de conversión con acciones de compra y WhatsApp.
  * @module pages/productodetalle/sessions/DetalleBottomBarSession
  */
 
@@ -7,12 +12,13 @@ import React from 'react';
 import { ShoppingBag, MessageCircle } from 'lucide-react';
 
 /**
- * Propiedades de `DetalleBottomBarSession`.
+ * Propiedades del componente `DetalleBottomBarSession`.
+ * 
  * @interface DetalleBottomBarSessionProps
- * @property {number} precio - Precio monetario a mostrar en el CTA.
- * @property {() => void} onAddToCart - Handler disparado para agregar al carrito.
- * @property {() => void} onWhatsApp - Handler directo para consultar vía WhatsApp.
- * @property {boolean} [disabled=false] - Deshabilita la compra si el producto no tiene stock.
+ * @property {number} precio - Monto económico a exhibir en el botón principal.
+ * @property {() => void} onAddToCart - Despachador de adición al carrito de compras.
+ * @property {() => void} onWhatsApp - Despachador de apertura de WhatsApp con mensaje contextual.
+ * @property {boolean} [disabled=false] - Deshabilita la compra si el producto no tiene stock disponible.
  */
 interface DetalleBottomBarSessionProps {
   precio: number;
@@ -22,7 +28,7 @@ interface DetalleBottomBarSessionProps {
 }
 
 /**
- * Barra inferior fija de conversión (`DetalleBottomBarSession`).
+ * Barra de conversión comercial (`DetalleBottomBarSession`).
  * 
  * @component
  * @param {DetalleBottomBarSessionProps} props - Propiedades comerciales.
@@ -35,31 +41,16 @@ export const DetalleBottomBarSession: React.FC<DetalleBottomBarSessionProps> = (
   disabled = false,
 }) => {
   return (
-    <footer className={`
+    <div className={`
       /* --- Posición --- */
-      fixed                        /* Fija al pie de pantalla */
-      bottom-0                     /* Anclada abajo */
-      left-0                       /* Anclada a la izquierda */
-      right-0                      /* Ocupa el 100% de ancho */
-      z-40                         /* Por encima del scroll */
       flex                         /* Layout flexible */
       items-center                 /* Centrado vertical */
-      gap-3                        /* Separación entre WhatsApp y Comprar */
+      gap-3                        /* Separación horizontal entre botones */
 
       /* --- Dimensiones --- */
-      w-full                       /* Ancho completo */
-      h-20                         /* Altura táctil de 5rem */
-      px-4                         /* Padding horizontal */
-      pb-safe                      /* Soporte seguro para notch en iOS */
-
-      /* --- Colores --- */
-      bg-vete-surface/90           /* Fondo semántico con desenfoque */
-      backdrop-blur-xl             /* Blur suave */
-      border-t                     /* Borde superior divisorio */
-      border-vete-subtle           /* Borde sutil */
-      shadow-[0_-4px_16px_rgba(0,0,0,0.06)] /* Sombra superior */
+      w-full                       /* Ocupa el 100% disponible */
     `}>
-      {/* Botón WhatsApp */}
+      {/* Botón de Consulta vía WhatsApp */}
       <button
         type="button"
         onClick={onWhatsApp}
@@ -69,66 +60,70 @@ export const DetalleBottomBarSession: React.FC<DetalleBottomBarSessionProps> = (
           flex                     /* Layout flexible */
           items-center             /* Centrado vertical */
           justify-center           /* Centrado horizontal */
-          shrink-0                 /* No comprimir */
+          shrink-0                 /* Evita compresión horizontal */
 
           /* --- Dimensiones --- */
-          w-12                     /* Ancho fijo */
-          h-12                     /* Alto fijo */
-          rounded-2xl              /* Borde suave */
+          w-12                     /* Ancho fijo de 3rem */
+          h-12                     /* Alto fijo de 3rem */
+          rounded-2xl              /* Bordes redondeados modernos */
 
           /* --- Colores --- */
-          bg-vete-tertiary         /* Color exclusivo de WhatsApp configurado */
-          text-white               /* Icono blanco */
+          bg-vete-tertiary         /* Color oficial de WhatsApp configurado en el tema */
+          text-white               /* Icono en blanco */
           shadow-sm                /* Sombra suave */
 
           /* --- Animación --- */
-          transition-all           /* Transición */
-          hover:opacity-90         /* Hover */
-          active:scale-95          /* Feedback táctil */
+          transition-all           /* Transición fluida */
+          hover:opacity-90         /* Atenuación sutil al posar el cursor */
+          active:scale-95          /* Feedback táctil al presionar */
         `}
       >
         <MessageCircle size={22} />
       </button>
 
-      {/* Botón Comprar / Agregar al Carrito */}
+      {/* Botón Principal: Agregar al Carrito */}
       <button
         type="button"
         disabled={disabled}
         onClick={onAddToCart}
         className={`
           /* --- Posición --- */
-          flex-1                   /* Ocupa todo el espacio restante */
+          flex-1                   /* Ocupa todo el espacio horizontal restante */
           flex                     /* Layout flexible */
           items-center             /* Centrado vertical */
           justify-center           /* Centrado horizontal */
-          gap-2                    /* Separación icono-texto */
+          gap-2                    /* Espacio entre icono y etiqueta */
 
           /* --- Dimensiones --- */
-          h-12                     /* Altura táctil ergonómica */
-          px-4                     /* Padding lateral */
+          h-12                     /* Altura táctil ergonómica (3rem) */
+          px-4                     /* Padding horizontal */
           rounded-2xl              /* Bordes redondeados */
 
           /* --- Colores --- */
           bg-vete-primary          /* Color institucional primario */
-          text-white               /* Texto blanco en contraste */
-          shadow-md                /* Sombra para elevación */
-          ${disabled ? 'opacity-50 cursor-not-allowed bg-vete-soft text-vete-muted' : 'hover:bg-vete-primary-hover'}
+          text-white               /* Texto blanco en alto contraste */
+          shadow-md                /* Elevación de botón principal */
+          ${disabled 
+            ? 'opacity-50 cursor-not-allowed bg-vete-soft text-vete-text-muted' 
+            : 'hover:bg-vete-primary-hover active:scale-[0.98]'
+          }
 
           /* --- Texto --- */
-          text-sm                  /* Tamaño de lectura */
-          md:text-base             /* Escalado en pantallas grandes */
+          text-sm                  /* Tamaño de lectura estándar */
           font-bold                /* Grosor 700 */
 
           /* --- Animación --- */
           transition-all           /* Transición en todas las propiedades */
-          active:scale-[0.98]      /* Feedback táctil al presionar */
         `}
       >
         <ShoppingBag size={18} />
         <span>
-          {disabled ? 'Sin Stock Disponible' : `Agregar al Carrito · $${precio.toLocaleString('es-UY')}`}
+          {disabled 
+            ? 'Sin Stock Disponible' 
+            : `Agregar al Carrito · $${precio.toLocaleString('es-UY')}`
+          }
         </span>
       </button>
-    </footer>
+    </div>
   );
 };

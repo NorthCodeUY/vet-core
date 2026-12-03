@@ -1,97 +1,18 @@
 // apps/web-client/src/pages/productodetalle/sessions/DetalleGallerySession.tsx
 
-
-
-
-/*
-
-<!> este se ve espantoso y ademas no se ve la imagen por algun motivo hay que ver porque dejame bien comentado y factorizado
-
-te paso un ejemplo en html de como deberia quedar si me gustaria que antes de darme codiog busquemos animacioens para llegar a algo paresido y que quede bonito 
-
-
-
-    <!-- =======================================================================
-         SECCIÓN: GALERÍA DE IMÁGENES  
-          waro wa lo que quieor para las imagens 
-         me gustaria ponerle alguna animacion que me recomiendes pero esta es la forma que me gusta 
-         ======================================================================= -->
-    <section aria-label="Galería interactiva" class="flex flex-col gap-3">
-      
-      <!-- Visualizador Principal -->
-      <div class="relative w-full aspect-[4/5] rounded-2xl overflow-hidden bg-vete-soft border border-vete-border-subtle/40 shadow-sm">
-        <img
-          id="main-product-img"
-          src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80"
-          alt="Buzo Negro Manga Larga"
-          class="w-full h-full object-cover transition-opacity duration-200"
-        />
-
-        <!-- Contador de Fotografías -->
-        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-vete-dark/75 backdrop-blur-sm text-white text-xs font-bold flex items-center gap-1 shadow-sm">
-          <span class="material-symbols-outlined text-[14px]">photo_camera</span>
-          <span id="photo-counter">1 / 4</span>
-        </div>
-
-        <!-- Botones de Navegación Lateral -->
-        <button
-          type="button"
-          aria-label="Foto anterior"
-          onclick="prevPhoto()"
-          class="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm text-vete-dark shadow-md flex items-center justify-center active:scale-90 transition-transform"
-        >
-          <span class="material-symbols-outlined text-[20px]">chevron_left</span>
-        </button>
-
-        <button
-          type="button"
-          aria-label="Siguiente foto"
-          onclick="nextPhoto()"
-          class="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm text-vete-dark shadow-md flex items-center justify-center active:scale-90 transition-transform"
-        >
-          <span class="material-symbols-outlined text-[20px]">chevron_right</span>
-        </button>
-      </div>
-
-      <!-- Pista Scrolleable de Miniaturas -->
-      <div id="thumbs-track" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        <button type="button" onclick="setPhoto(0)" class="thumb-btn relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border-2 border-vete-primary shadow-sm transition-all">
-          <img src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=300&q=80" alt="Vista Frontal" class="w-full h-full object-cover" />
-        </button>
-        <button type="button" onclick="setPhoto(1)" class="thumb-btn relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border-2 border-transparent opacity-60 hover:opacity-100 transition-all">
-          <img src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=300&q=80" alt="Vista Trasera" class="w-full h-full object-cover" />
-        </button>
-        <button type="button" onclick="setPhoto(2)" class="thumb-btn relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border-2 border-transparent opacity-60 hover:opacity-100 transition-all">
-          <img src="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=300&q=80" alt="Detalle Textura" class="w-full h-full object-cover" />
-        </button>
-        <button type="button" onclick="setPhoto(3)" class="thumb-btn relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border-2 border-transparent opacity-60 hover:opacity-100 transition-all">
-          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=300&q=80" alt="En Modelo" class="w-full h-full object-cover" />
-        </button>
-      </div>
-    </section>
-
-
-*/
-
-
-
-
-
-
-
 /**
- * @fileoverview Sub-sección: Galería interactiva de imágenes con soporte de transiciones y gestos swipe.
- * 
- * Gestiona el carrusel de fotografías en alta resolución para la ficha de producto.
- * Implementa normalización resiliente de URLs, transiciones fluidas de fundido cruzado,
- * soporte táctil para móviles y selector scrolleable de miniaturas.
+ * @fileoverview Sub-sección: Galería interactiva de imágenes con soporte de transiciones,
+ * gestos swipe y Lightbox modal a pantalla completa (Zoom Inmersivo).
  * 
  * @module pages/productodetalle/sessions/DetalleGallerySession
  */
 
-import React, { useState, useRef, useTransition } from 'react';
+import React, { useState, useRef, useTransition, useEffect } from 'react';
+//  Importamos createPortal para el modal a pantalla completa
+import { createPortal } from 'react-dom';
 // --- Iconografía Lucide ---
-import { ChevronLeft, ChevronRight, Camera, ImageOff } from 'lucide-react';
+//  Agregamos Maximize2 y X para el visor de zoom
+import { ChevronLeft, ChevronRight, Camera, ImageOff, Maximize2, X } from 'lucide-react';
 
 /**
  * Contrato de imagen individual consumible por la galería.
@@ -123,7 +44,7 @@ interface DetalleGallerySessionProps {
 const DEFAULT_FALLBACK_IMAGE = '/tenant/producto_no_disponible.png';
 
 /**
- * Galería interactiva con miniaturas y micro-animaciones (`DetalleGallerySession`).
+ * Galería interactiva con miniaturas, micro-animaciones y zoom lightbox (`DetalleGallerySession`).
  * 
  * @component
  * @param {DetalleGallerySessionProps} props - Propiedades de configuración.
@@ -136,7 +57,6 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
   /* ===========================================================================
      1. NORMALIZACIÓN Y RESILIENCIA DE FOTOGRAFÍAS
      =========================================================================== */
-  // Filtra URLs vacías y asegura al menos un placeholder visible
   const validImages: GalleryImageItem[] = React.useMemo(() => {
     const filtered = (images || []).filter((img) => img && typeof img.img_url === 'string' && img.img_url.trim() !== '');
     if (filtered.length > 0) return filtered;
@@ -149,6 +69,8 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [imageError, setImageError] = useState<Record<number, boolean>>({});
+  //  Estado para el visor de zoom a pantalla completa
+  const [isZoomOpen, setIsZoomOpen] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
   // Referencias para gestos swipe táctiles en smartphones
@@ -156,36 +78,39 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
   const touchEndX = useRef<number>(0);
 
   /* ===========================================================================
-     3. HANDLERS DE NAVEGACIÓN ENTRE FOTOGRAFÍAS
+     3. CONTROL DE TECLA ESCAPE PARA EL LIGHTBOX
      =========================================================================== */
-  /**
-   * Cambia el índice activo disparando un pulso de animación de fundido cruzado.
-   * @param {number} newIndex - Nuevo índice seleccionado.
-   */
+  useEffect(() => {
+    if (!isZoomOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsZoomOpen(false);
+      if (e.key === 'ArrowRight') handleNext();
+      if (e.key === 'ArrowLeft') handlePrev();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isZoomOpen, currentIndex, validImages.length]);
+
+  /* ===========================================================================
+     4. HANDLERS DE NAVEGACIÓN ENTRE FOTOGRAFÍAS
+     =========================================================================== */
   const handleSelectPhoto = (newIndex: number) => {
     if (newIndex === currentIndex || isAnimating) return;
     setIsAnimating(true);
     startTransition(() => {
       setCurrentIndex(newIndex);
     });
-    // Duración sincronizada con la transición CSS (180ms)
     setTimeout(() => {
       setIsAnimating(false);
     }, 180);
   };
 
-  /**
-   * Navega hacia la fotografía anterior con ciclo circular infinito.
-   */
   const handlePrev = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const prev = (currentIndex - 1 + validImages.length) % validImages.length;
     handleSelectPhoto(prev);
   };
 
-  /**
-   * Navega hacia la siguiente fotografía con ciclo circular infinito.
-   */
   const handleNext = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const next = (currentIndex + 1) % validImages.length;
@@ -193,7 +118,7 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
   };
 
   /* ===========================================================================
-     4. CONTROLADORES DE GESTOS SWIPE (TÁCTIL MÓVIL)
+     5. CONTROLADORES DE GESTOS SWIPE (TÁCTIL MÓVIL)
      =========================================================================== */
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.targetTouches[0].clientX;
@@ -206,12 +131,12 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
   const handleTouchEnd = () => {
     if (!touchStartX.current || !touchEndX.current) return;
     const diffX = touchStartX.current - touchEndX.current;
-    const threshold = 40; // Sensibilidad de 40px para activar el cambio
+    const threshold = 40;
 
     if (diffX > threshold) {
-      handleNext(); // Arrastre hacia la izquierda -> Siguiente foto
+      handleNext();
     } else if (diffX < -threshold) {
-      handlePrev(); // Arrastre hacia la derecha -> Foto anterior
+      handlePrev();
     }
 
     touchStartX.current = 0;
@@ -238,27 +163,31 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        //  Al hacer clic en el contenedor principal se abre el Lightbox
+        onClick={() => !imageError[currentIndex] && setIsZoomOpen(true)}
         className={`
           /* --- Posición --- */
-          relative                   /* Contexto relativo para botones absolutos */
+          relative                   /* Contexto relativo */
           flex                       /* Layout flexible */
           items-center               /* Centrado vertical */
           justify-center             /* Centrado horizontal */
-          overflow-hidden            /* Oculta esquinas para borde curvo */
+          overflow-hidden            /* Oculta esquinas */
 
           /* --- Dimensiones --- */
           w-full                     /* 100% del contenedor */
-          aspect-[4/5]               /* Proporción editorial esbelta de alta costura */
-          rounded-2xl                /* Curvatura de bordes semántica */
+          aspect-[4/5]               /* Proporción editorial */
+          rounded-2xl                /* Curvatura de bordes */
 
           /* --- Colores --- */
-          bg-vete-soft               /* Fondo de carga sutil institucional */
-          border                     /* Habilita trazo perimetral */
-          border-vete-border-subtle/50 /* Línea divisoria tenue */
+          bg-vete-soft               /* Fondo institucional suave */
+          border                     /* Trazo perimetral */
+          border-vete-border-subtle/50
           shadow-sm                  /* Sombra suave */
 
           /* --- Animación --- */
-          select-none                /* Evita selección de imagen al arrastrar */
+          cursor-zoom-in             /* Cursor indicador de zoom */
+          select-none                /* Evita selección al arrastrar */
+          group                      /* Agrupador para efectos de hover */
         `}
       >
         {/* Imagen Activa con Fallback de Error */}
@@ -269,21 +198,21 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
             flex-col                 /* Columna */
             items-center             /* Centrado */
             justify-center           /* Centrado */
-            gap-2                    /* Separación icono-texto */
+            gap-2                    /* Separación */
 
             /* --- Dimensiones --- */
             w-full                   /* Ancho total */
             h-full                   /* Alto total */
-            p-6                      /* Padding interno */
+            p-6                      /* Padding */
 
             /* --- Colores --- */
-            bg-vete-soft             /* Fondo semántico */
+            bg-vete-soft             /* Fondo */
             text-vete-text-muted     /* Color tenue */
           `}>
             <ImageOff size={40} className="opacity-40" />
             <span className={`
               /* --- Texto --- */
-              text-xs                /* Tamaño compacto */
+              text-xs                /* Tamaño */
               font-semibold          /* Grosor 600 */
               text-center            /* Centrado */
             `}>
@@ -302,15 +231,45 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
               h-full                 /* Ocupa todo el alto */
 
               /* --- Estilo --- */
-              object-cover           /* Recorte armónico sin deformación */
+              object-cover           /* Recorte sin deformación */
 
               /* --- Animación --- */
               transition-all         /* Transición completa */
-              duration-200           /* 200 milisegundos */
-              ease-out               /* Curva de desaceleración natural */
+              duration-200           /* 200ms */
+              ease-out               /* Desaceleración natural */
               ${isAnimating ? 'opacity-40 scale-95 blur-[2px]' : 'opacity-100 scale-100 blur-0'}
             `}
           />
+        )}
+
+        {/* Botón flotante indicador de Zoom (Top-Right) */}
+        {!imageError[currentIndex] && (
+          <div className={`
+            /* --- Posición --- */
+            absolute                 /* Flotante */
+            top-3                    /* 12px desde arriba */
+            right-3                  /* 12px desde la derecha */
+            z-10                     /* Sobre la foto */
+            flex                     /* Flexible */
+            items-center             /* Centrado */
+            justify-center           /* Centrado */
+
+            /* --- Dimensiones --- */
+            w-8                      /* Ancho */
+            h-8                      /* Alto */
+            rounded-full             /* Circular */
+
+            /* --- Colores --- */
+            bg-vete-dark/70          /* Fondo oscuro translúcido */
+            backdrop-blur-sm         /* Blur suave */
+            text-white               /* Icono blanco */
+
+            /* --- Animación --- */
+            transition-transform     /* Suavizado */
+            group-hover:scale-110    /* Expansión en hover */
+          `}>
+            <Maximize2 size={15} />
+          </div>
         )}
 
         {/* Contador Flotante de Fotos (Top-Left) */}
@@ -323,7 +282,7 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
             z-10                     /* Sobre la imagen */
             flex                     /* Flexible */
             items-center             /* Centrado */
-            gap-1.5                  /* Separación icono-número */
+            gap-1.5                  /* Separación */
 
             /* --- Dimensiones --- */
             px-3                     /* Padding horizontal */
@@ -331,15 +290,15 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
             rounded-full             /* Pastilla redondeada */
 
             /* --- Colores --- */
-            bg-vete-dark/80          /* Fondo oscuro translúcido */
-            backdrop-blur-md         /* Desenfoque de vidrio esmerilado */
-            text-white               /* Texto en contraste absoluto */
-            shadow-md                /* Sombra para legibilidad */
+            bg-vete-dark/80          /* Fondo oscuro */
+            backdrop-blur-md         /* Blur */
+            text-white               /* Texto blanco */
+            shadow-md                /* Sombra */
 
             /* --- Texto --- */
             text-xs                  /* Micro-fuente */
             font-bold                /* Negrita */
-            tracking-wider           /* Separación entre caracteres */
+            tracking-wider           /* Espaciado */
           `}>
             <Camera size={13} />
             <span>{currentIndex + 1} / {validImages.length}</span>
@@ -355,31 +314,31 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
             className={`
               /* --- Posición --- */
               absolute               /* Anclado a la izquierda */
-              left-3                 /* 12px de margen */
+              left-3                 /* Margen */
               top-1/2                /* Centrado vertical */
-              -translate-y-1/2       /* Ajuste de eje Y */
+              -translate-y-1/2       /* Eje Y */
               z-10                   /* Superior */
               flex                   /* Flexible */
-              items-center           /* Centrado vertical */
-              justify-center         /* Centrado horizontal */
+              items-center           /* Centrado */
+              justify-center         /* Centrado */
 
               /* --- Dimensiones --- */
-              w-9                    /* Ancho ergonómico */
-              h-9                    /* Alto ergonómico */
+              w-9                    /* Tamaño */
+              h-9                    /* Tamaño */
               rounded-full           /* Circular */
 
               /* --- Colores --- */
-              bg-vete-surface/90     /* Superficie clara/oscura según tema */
-              backdrop-blur-md       /* Desenfoque de fondo */
-              text-vete-text-base    /* Color del icono del tema activo */
-              shadow-md              /* Elevación tridimensional */
-              border                 /* Borde sutil */
+              bg-vete-surface/90     /* Superficie */
+              backdrop-blur-md       /* Blur */
+              text-vete-text-base    /* Color icono */
+              shadow-md              /* Sombra */
+              border                 /* Borde tenue */
               border-vete-border-subtle/40
 
               /* --- Animación --- */
               transition-transform   /* Suavizado */
-              active:scale-90        /* Feedback elástico */
-              hover:scale-105        /* Expansión ligera al posar */
+              active:scale-90        /* Feedback */
+              hover:scale-105        /* Expansión */
             `}
           >
             <ChevronLeft size={20} />
@@ -395,31 +354,31 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
             className={`
               /* --- Posición --- */
               absolute               /* Anclado a la derecha */
-              right-3                /* 12px de margen */
+              right-3                /* Margen */
               top-1/2                /* Centrado vertical */
-              -translate-y-1/2       /* Ajuste de eje Y */
+              -translate-y-1/2       /* Eje Y */
               z-10                   /* Superior */
               flex                   /* Flexible */
-              items-center           /* Centrado vertical */
-              justify-center         /* Centrado horizontal */
+              items-center           /* Centrado */
+              justify-center         /* Centrado */
 
               /* --- Dimensiones --- */
-              w-9                    /* Ancho ergonómico */
-              h-9                    /* Alto ergonómico */
+              w-9                    /* Tamaño */
+              h-9                    /* Tamaño */
               rounded-full           /* Circular */
 
               /* --- Colores --- */
-              bg-vete-surface/90     /* Superficie según tema */
-              backdrop-blur-md       /* Desenfoque de fondo */
-              text-vete-text-base    /* Color del icono */
-              shadow-md              /* Elevación tridimensional */
-              border                 /* Borde sutil */
+              bg-vete-surface/90     /* Superficie */
+              backdrop-blur-md       /* Blur */
+              text-vete-text-base    /* Color icono */
+              shadow-md              /* Sombra */
+              border                 /* Borde tenue */
               border-vete-border-subtle/40
 
               /* --- Animación --- */
               transition-transform   /* Suavizado */
-              active:scale-90        /* Feedback elástico */
-              hover:scale-105        /* Expansión ligera al posar */
+              active:scale-90        /* Feedback */
+              hover:scale-105        /* Expansión */
             `}
           >
             <ChevronRight size={20} />
@@ -428,20 +387,20 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
       </div>
 
       {/* =====================================================================
-         PISTA SCROLLEABLE DE MINIATURAS (THUMBNAILS SCROLLER)
+         PISTA SCROLLEABLE DE MINIATURAS
          ===================================================================== */}
       {hasMultipleImages && (
         <div className={`
           /* --- Posición --- */
           flex                       /* Disposición en fila */
           items-center               /* Alineación vertical */
-          gap-2.5                    /* Espacio horizontal entre tarjetas */
-          overflow-x-auto            /* Habilita desplazamiento horizontal continuo */
+          gap-2.5                    /* Espacio horizontal */
+          overflow-x-auto            /* Scroll horizontal */
 
           /* --- Dimensiones --- */
-          w-full                     /* Ocupa todo el ancho */
-          py-1.5                     /* Margen vertical para no cortar el anillo activo */
-          px-0.5                     /* Espacio lateral de resguardo */
+          w-full                     /* Ancho completo */
+          py-1.5                     /* Margen vertical */
+          px-0.5                     /* Margen lateral */
         `}>
           {validImages.map((img, idx) => {
             const isSelected = idx === currentIndex;
@@ -455,26 +414,26 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
                 className={`
                   /* --- Posición --- */
                   relative                 /* Contenedor relativo */
-                  shrink-0                 /* Evita compresión en listas largas */
+                  shrink-0                 /* No comprimir */
                   overflow-hidden          /* Contención de bordes */
 
                   /* --- Dimensiones --- */
-                  w-16                     /* Ancho idéntico al prototipo (4rem) */
-                  h-20                     /* Alto vertical (5rem) */
-                  rounded-xl               /* Curvatura de esquinas */
+                  w-16                     /* Ancho 4rem */
+                  h-20                     /* Alto 5rem */
+                  rounded-xl               /* Curvatura */
 
                   /* --- Colores --- */
-                  bg-vete-soft             /* Fondo base neutro */
-                  border-2                 /* Grosor del borde */
+                  bg-vete-soft             /* Fondo neutro */
+                  border-2                 /* Grosor de borde */
                   ${isSelected
                     ? 'border-vete-primary shadow-sm ring-2 ring-vete-primary/30 ring-offset-2 scale-105'
                     : 'border-transparent opacity-60 hover:opacity-100 hover:scale-100'
                   }
 
                   /* --- Animación --- */
-                  transition-all           /* Transición fluida de todas las propiedades */
-                  duration-200             /* 200 milisegundos */
-                  active:scale-95          /* Feedback táctil al tocar */
+                  transition-all           /* Transición fluida */
+                  duration-200             /* 200ms */
+                  active:scale-95          /* Feedback */
                 `}
               >
                 <img
@@ -482,17 +441,238 @@ export const DetalleGallerySession: React.FC<DetalleGallerySessionProps> = ({
                   alt={`Miniatura ${idx + 1}`}
                   className={`
                     /* --- Dimensiones --- */
-                    w-full                 /* Ancho completo */
-                    h-full                 /* Alto completo */
+                    w-full                 /* Ancho total */
+                    h-full                 /* Alto total */
 
                     /* --- Estilo --- */
-                    object-cover           /* Recorte exacto */
+                    object-cover           /* Recorte armónico */
                   `}
                 />
               </button>
             );
           })}
         </div>
+      )}
+
+      {/* =====================================================================
+         LIGHTBOX MODAL: ZOOM A PANTALLA COMPLETA (createPortal)
+         ===================================================================== */}
+      {/*  Montado en document.body con z-[300] para superar cualquier elemento */}
+      {isZoomOpen && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setIsZoomOpen(false)}
+          className={`
+            /* --- Posición --- */
+            fixed                    /* Fijo sobre toda la ventana */
+            inset-0                  /* Top, Right, Bottom, Left en 0 */
+            z-[300]                  /* Nivel superior absoluto */
+            flex                     /* Flexible */
+            flex-col                 /* Disposición en columna */
+            items-center             /* Centrado horizontal */
+            justify-center           /* Centrado vertical */
+            p-4                      /* Padding perimetral */
+
+            /* --- Colores --- */
+            bg-black/95              /* Fondo casi negro para destacar la imagen */
+            backdrop-blur-lg         /* Blur intenso del fondo */
+
+            /* --- Animación --- */
+            animate-in               /* Entrada animada */
+            fade-in                  /* Desvanecimiento */
+            duration-200             /* 200ms */
+            select-none              /* Evita selecciones indeseadas */
+          `}
+        >
+          {/* Barra Superior del Lightbox: Título, Contador y Botón Cerrar (X) */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`
+              /* --- Posición --- */
+              absolute               /* Anclado arriba */
+              top-4                  /* 16px del techo */
+              left-4                 /* 16px de la izquierda */
+              right-4                /* 16px de la derecha */
+              z-20                   /* Frente */
+              flex                   /* Flexible */
+              items-center           /* Centrado vertical */
+              justify-between        /* Distribución a los extremos */
+
+              /* --- Dimensiones --- */
+              max-w-5xl              /* Ancho contenido */
+              mx-auto                /* Centrado */
+            `}
+          >
+            {/* Contador de fotos */}
+            <span className={`
+              /* --- Dimensiones --- */
+              px-3.5                 /* Padding horizontal */
+              py-1.5                 /* Padding vertical */
+              rounded-full           /* Circular */
+
+              /* --- Colores --- */
+              bg-white/10            /* Blanco translúcido */
+              text-white             /* Texto blanco */
+              border                 /* Borde sutil */
+              border-white/20
+
+              /* --- Texto --- */
+              text-xs                /* Micro-fuente */
+              font-bold              /* Negrita */
+              tracking-wider         /* Espaciado */
+            `}>
+              {currentIndex + 1} / {validImages.length}
+            </span>
+
+            {/* Botón de Cierre Destacado (X) */}
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(false)}
+              aria-label="Cerrar imagen ampliada"
+              className={`
+                /* --- Posición --- */
+                flex                 /* Flexible */
+                items-center         /* Centrado */
+                justify-center       /* Centrado */
+
+                /* --- Dimensiones --- */
+                w-11                 /* 44px táctil */
+                h-11                 /* 44px táctil */
+                rounded-full         /* Circular */
+
+                /* --- Colores --- */
+                bg-white/10          /* Fondo translúcido */
+                hover:bg-red-500     /* Rojo al pasar el cursor */
+                text-white           /* Icono blanco */
+                border               /* Borde tenue */
+                border-white/20
+
+                /* --- Animación --- */
+                transition-all       /* Suavizado */
+                active:scale-95      /* Feedback */
+              `}
+            >
+              <X size={24} />
+            </button>
+          </div>
+
+          {/* Contenedor Central de la Imagen Ampliada */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            className={`
+              /* --- Posición --- */
+              relative               /* Contexto */
+              flex                   /* Flexible */
+              items-center           /* Centrado vertical */
+              justify-center         /* Centrado horizontal */
+
+              /* --- Dimensiones --- */
+              w-full                 /* 100% disponible */
+              h-full                 /* 100% disponible */
+              max-w-4xl              /* Límite desktop */
+              max-h-[82vh]           /* 82% del alto de ventana */
+            `}
+          >
+            <img
+              src={currentPhoto.img_url}
+              alt={`${productName} - Vista ampliada ${currentIndex + 1}`}
+              className={`
+                /* --- Dimensiones --- */
+                w-full               /* Ancho adaptativo */
+                h-full               /* Alto adaptativo */
+
+                /* --- Estilo --- */
+                object-contain       /* Muestra la prenda completa sin recortar nada */
+
+                /* --- Animación --- */
+                animate-in           /* Entrada suave */
+                zoom-in-95           /* Micro-zoom de apertura */
+                duration-200         /* 200ms */
+              `}
+            />
+
+            {/* Flecha Izquierda Lightbox */}
+            {hasMultipleImages && (
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="Foto anterior"
+                className={`
+                  /* --- Posición --- */
+                  absolute           /* Anclado a la izquierda */
+                  left-2             /* 8px */
+                  top-1/2            /* Centrado */
+                  -translate-y-1/2   /* Ajuste Y */
+                  z-20               /* Frente */
+                  flex               /* Flexible */
+                  items-center       /* Centrado */
+                  justify-center     /* Centrado */
+
+                  /* --- Dimensiones --- */
+                  w-12               /* Ancho ergonómico */
+                  h-12               /* Alto ergonómico */
+                  rounded-full       /* Circular */
+
+                  /* --- Colores --- */
+                  bg-black/60        /* Oscuro */
+                  hover:bg-black/90  /* Más oscuro en hover */
+                  text-white         /* Icono blanco */
+                  border             /* Borde */
+                  border-white/20
+
+                  /* --- Animación --- */
+                  transition-transform /* Suavizado */
+                  active:scale-90    /* Feedback */
+                `}
+              >
+                <ChevronLeft size={28} />
+              </button>
+            )}
+
+            {/* Flecha Derecha Lightbox */}
+            {hasMultipleImages && (
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="Siguiente foto"
+                className={`
+                  /* --- Posición --- */
+                  absolute           /* Anclado a la derecha */
+                  right-2            /* 8px */
+                  top-1/2            /* Centrado */
+                  -translate-y-1/2   /* Ajuste Y */
+                  z-20               /* Frente */
+                  flex               /* Flexible */
+                  items-center       /* Centrado */
+                  justify-center     /* Centrado */
+
+                  /* --- Dimensiones --- */
+                  w-12               /* Ancho ergonómico */
+                  h-12               /* Alto ergonómico */
+                  rounded-full       /* Circular */
+
+                  /* --- Colores --- */
+                  bg-black/60        /* Oscuro */
+                  hover:bg-black/90  /* Más oscuro en hover */
+                  text-white         /* Icono blanco */
+                  border             /* Borde */
+                  border-white/20
+
+                  /* --- Animación --- */
+                  transition-transform /* Suavizado */
+                  active:scale-90    /* Feedback */
+                `}
+              >
+                <ChevronRight size={28} />
+              </button>
+            )}
+          </div>
+        </div>,
+        document.body
       )}
     </section>
   );

@@ -1,3 +1,7 @@
+// apps/web-client/src/pages/productodetalle/sessions/DetalleHeaderSession.tsx
+
+
+
 /**
  * @fileoverview Sub-sección: Barra superior de navegación para detalle de producto.
  * @module pages/productodetalle/sessions/DetalleHeaderSession

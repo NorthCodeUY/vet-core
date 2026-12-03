@@ -1,6 +1,11 @@
 // apps/admin-portal/lib/screens/catalog_screen.dart
-// Propósito: Vista declarativa pura del módulo de Catálogo y Vitrina con
-// renderizado lazy, búsqueda irrestricta conectada al backend y acciones rápidas por tarjeta.
+// =============================================================================
+// CAPA DE PRESENTACIÓN: PANTALLA PRINCIPAL DE CATÁLOGO Y VITRINA
+// =============================================================================
+// Esta vista sigue el patrón Screen + Handler de Clean Architecture:
+// - PUREZA UI: Cero llamadas a Dio/HTTP, cero cálculo de estados o URLs quemadas.
+// - REACTIVIDAD: Recibe datos inmutables y delega acciones al 'CatalogHandler'.
+// - SCROLL EFICIENTE: Usa un único ListView.builder para reciclar memoria (lazy).
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,129 +14,112 @@ import 'package:admin_portal/widgets/metrics_header.dart';
 import 'package:admin_portal/widgets/product_card_item.dart';
 import 'package:admin_portal/widgets/search_and_filters.dart';
 
-/// Pantalla puramente declarativa de Catálogo y Vitrina.
-///
-/// Sigue el patrón `Screen + Handler`: no administra estado mutable ni ejecuta
-/// peticiones HTTP directamente. Renderiza el inventario y métricas provistas
-/// por `CatalogHandler`, delegando cada intención del usuario mediante callbacks.
+/// Vista principal que renderiza métricas de inventario, buscador y tarjetas de productos.
 class CatalogScreen extends StatelessWidget {
   // ===========================================================================
-  // 1. ESTADO DE VISTA Y COLECCIÓN DE PRODUCTOS
+  // 1. ESTADO GLOBAL DE DATOS (Provisto por CatalogHandler)
   // ===========================================================================
 
-  /// Indica si se está ejecutando la carga inicial del módulo.
+  /// `true` mientras descarga los productos por primera vez al abrir la pantalla.
   final bool isLoading;
 
-  /// Indica si hay una búsqueda en segundo plano contra `/api/productos/admin/filtrados`.
+  /// `true` mientras el usuario escribe en el buscador y el backend filtra en vivo.
   final bool isSearching;
 
-  /// Mensaje de error normalizado cuando falla la comunicación con FastAPI.
+  /// Mensaje si se cae internet o el backend responde error (ej: 500, 404).
   final String? errorMessage;
 
-  /// Listado filtrado de productos a renderizar en la vista actual.
+  /// Colección de productos que pasaron los filtros activos y deben dibujarse.
   final List<Product> products;
 
   // ===========================================================================
-  // 2. MÉTRICAS Y FILTROS DE BÚSQUEDA
+  // 2. DATOS DE LOS COMPONENTES SUPERIORES (Métricas y Filtros)
   // ===========================================================================
 
-  /// Cantidad total de productos devueltos por la consulta actual.
+  /// Número total de productos registrados en el catálogo.
   final int totalCount;
 
-  /// Cantidad de productos visibles actualmente en la vitrina pública.
+  /// Cantidad de productos con `prod_visible == true` (publicados en vitrina).
   final int showcaseCount;
 
-  /// Cantidad de productos en condición de stock crítico.
+  /// Cantidad de productos con stock por debajo del mínimo configurado.
   final int criticalCount;
 
-  /// Cantidad de productos ocultos temporalmente de la tienda pública.
+  /// Cantidad de productos pausados u ocultos de la tienda pública.
   final int hiddenCount;
 
-  /// Texto de búsqueda activo actualmente en el servidor.
+  /// Texto actual escrito en la barra de búsqueda.
   final String searchQuery;
 
-  /// Identificador del filtro de segmentación activo (`all`, `showcase`, `inactive`, etc.).
+  /// Filtro de estado seleccionado ('all', 'showcase', 'critical', 'hidden').
   final String activeFilter;
 
-  /// Catálogo dinámico de categorías disponibles para filtrar (`cat_id`).
+  /// Lista de categorías leídas de FastAPI (`GET /api/categorias`) para el selector.
   final List<Category> categories;
 
-  /// Categoría seleccionada actualmente (`null` = Todas).
+  /// ID de la categoría activa en el filtro (`null` significa "todas").
   final int? selectedCategoryId;
 
-  /// Callback al cambiar el chip de segmentación por estado.
+  /// Notifica al handler que el usuario cambió el chip de estado.
   final ValueChanged<String> onFilterChanged;
 
-  /// Callback al modificar el texto de búsqueda.
+  /// Notifica al handler que el usuario tipeó en la barra de búsqueda.
   final ValueChanged<String> onSearchChanged;
 
-  /// Callback al seleccionar o limpiar una categoría.
+  /// Notifica al handler que se eligió otra categoría en el menú desplegable.
   final ValueChanged<int?> onCategoryChanged;
 
-  /// Callback para restablecer texto, categoría y filtro activo.
+  /// Notifica al handler que se pulsó la "X" para reiniciar todos los filtros.
   final VoidCallback onClearFilters;
 
   // ===========================================================================
-  // 3. ACCIONES SOBRE PRODUCTOS
+  // 3. ACCIONES Y DISPARADORES SOBRE CADA PRODUCTO
   // ===========================================================================
 
-  /// Callback ejecutado al hacer *pull-to-refresh* o pulsar Reintentar.
+  /// Disparado al deslizar hacia abajo (Pull-To-Refresh) para recargar el listado.
   final Future<void> Function() onRefresh;
 
-  /// Alterna la visibilidad pública en vitrina (`prod_visible`).
+  /// Disparado al conmutar el switch "Visible" (`prod_visible`).
   final void Function(Product product, bool isVisible) onToggleShowcase;
 
-  /// Alterna la disponibilidad comercial inmediata (`prod_disponible`).
+  /// Disparado al conmutar el switch "Disponible" (`prod_disponible`).
   final void Function(Product product) onToggleAvailability;
 
-  /// Alterna la venta sin stock / por encargo (`prod_per_sin_stock`).
+  /// Disparado al conmutar "Permitir sin stock / Encargar" (`prod_per_sin_stock`).
   final void Function(Product product, bool allowBackorder) onToggleBackorder;
 
-  /// Dispara la captura o selección rápida de foto principal desde la tarjeta.
+  /// Disparado al presionar la camarita sobre la foto para tomar o cambiar la imagen.
   final void Function(Product product, ImageSource source) onQuickPickImage;
 
-  /// Abre la vista previa interactiva imitando `ProductCardV2.tsx` de la tienda pública.
+  /// Disparado al pulsar "Vista previa" para emular la tarjeta de la tienda web.
   final void Function(Product product) onPreviewProduct;
 
-  /// Abre el modal generador de código QR para vitrina o código interno.
+  /// Disparado al pulsar "Generar QR" para ver o imprimir el código QR del producto.
   final void Function(Product product) onGenerateQr;
 
-  /// Abre el formulario maestro en modo edición completa.
+  /// Disparado al pulsar "Editar" para abrir el formulario completo maestro.
   final void Function(Product product) onEditProduct;
 
-  /// Solicita confirmación y ejecuta la baja lógica del producto.
+  /// Disparado al pulsar el botón rojo "Eliminar" (baja lógica).
   final void Function(Product product) onDeleteProduct;
 
-  /// Abre el formulario maestro en modo alta para registrar un nuevo producto.
+  /// Disparado al pulsar el botón flotante "+ Nuevo Producto".
   final VoidCallback onCreateProduct;
 
   // ===========================================================================
   // 4. CONSTRUCTOR
   // ===========================================================================
 
- 
-
-  //  Constructor organizado por bloques lógicos para facilitar su lectura y mantenimiento.
-  /// Construye la vista declarativa [CatalogScreen].
-  ///
-  /// Agrupa los parámetros en 4 bloques:
-  /// 1. **Estado de carga/datos:** [isLoading], [isSearching], [errorMessage], [products].
-  /// 2. **Métricas del encabezado:** [totalCount], [showcaseCount], [criticalCount], [hiddenCount].
-  /// 3. **Búsqueda y filtros:** [searchQuery], [activeFilter], [categories], [selectedCategoryId] y sus callbacks.
-  /// 4. **Acciones de catálogo y tarjeta:** toggles (`vitrina`, `disponible`, `encargo`), foto rápida, vista previa, QR y CRUD.
   const CatalogScreen({
     super.key,
-    // 1. Estado de carga y datos
     required this.isLoading,
     this.isSearching = false,
     this.errorMessage,
     required this.products,
-    // 2. Métricas superiores
     required this.totalCount,
     required this.showcaseCount,
     required this.criticalCount,
     required this.hiddenCount,
-    // 3. Búsqueda y filtros
     required this.searchQuery,
     required this.activeFilter,
     required this.categories,
@@ -140,7 +128,6 @@ class CatalogScreen extends StatelessWidget {
     required this.onSearchChanged,
     required this.onCategoryChanged,
     required this.onClearFilters,
-    // 4. Acciones del catálogo y de cada tarjeta
     required this.onRefresh,
     required this.onToggleShowcase,
     required this.onToggleAvailability,
@@ -153,24 +140,25 @@ class CatalogScreen extends StatelessWidget {
     required this.onCreateProduct,
   });
 
-
-
   // ===========================================================================
-  // 5. CONSTRUCCIÓN DE INTERFAZ
+  // 5. RENDERIZADO DEL SCAFFOLD Y SWITCH DE ESTADOS
   // ===========================================================================
 
   @override
   Widget build(BuildContext context) {
+    // Zero Hardcoding: El color de fondo proviene del tema del tenant activo.
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
+      // BOTÓN FLOTANTE INFERIOR: Acceso directo a alta de producto
       floatingActionButton: FloatingActionButton.extended(
         onPressed: onCreateProduct,
         icon: const Icon(Icons.add),
         label: const Text('Nuevo Producto'),
         tooltip: 'Registrar un nuevo producto en el catálogo',
       ),
+      // PULL TO REFRESH: Envuelve todo el cuerpo para permitir recarga táctil
       body: RefreshIndicator(
         onRefresh: onRefresh,
         child: _buildBody(),
@@ -178,7 +166,10 @@ class CatalogScreen extends StatelessWidget {
     );
   }
 
-  /// Resuelve el estado visual correspondiente (`loading`, `error` o `data`).
+  /// Conmuta la interfaz según los 3 estados posibles:
+  /// 1. Cargando datos iniciales  -> _CatalogLoadingState
+  /// 2. Error de red / backend   -> _CatalogErrorState
+  /// 3. Datos listos             -> _CatalogContentList
   Widget _buildBody() {
     if (isLoading) {
       return const _CatalogLoadingState();
@@ -219,10 +210,13 @@ class CatalogScreen extends StatelessWidget {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 1: LISTADO LAZY DE MÉTRICAS, BÚSQUEDA Y TARJETAS
+// SUBCOMPONENTE PRIVADO: LISTADO SCROLLABLE EFICIENTE (LAZY)
 // =============================================================================
 
-/// Renderiza bajo demanda métricas, barra de búsqueda y tarjetas [ProductCardItem].
+/// Ensambla en un único scroll vertical:
+/// - Fila de métricas (MetricsHeader)
+/// - Buscador y chips (SearchAndFilters)
+/// - Tarjetas de productos (ProductCardItem) o pantalla vacía si no hay resultados
 class _CatalogContentList extends StatelessWidget {
   final bool isSearching;
   final int totalCount;
@@ -274,19 +268,25 @@ class _CatalogContentList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Índice 0 = Cabecera; índice 1+ = tarjetas de producto o estado vacío.
+    // Si no hay productos, totalItems = 2 (index 0 = cabecera, index 1 = estado vacío).
+    // Si hay N productos, totalItems = N + 1 (index 0 = cabecera, index 1..N = tarjetas).
     final totalItems = products.isEmpty ? 2 : products.length + 1;
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      // Reserva margen inferior para que el FAB no cubra la última tarjeta.
+      // 88px de padding inferior para que el botón flotante "+ Nuevo Producto" no tape la última tarjeta
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 88),
       itemCount: totalItems,
       itemBuilder: (context, index) {
+        // ---------------------------------------------------------------------
+        // ÍNDICE 0: SECCIÓN SUPERIOR DE CABECERA (Métricas + Buscador)
+        // ---------------------------------------------------------------------
         if (index == 0) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // COMPONENTE A: Métricas numéricas superiores (Total, Vitrina, Críticos, Ocultos)
+              // <!> Si deseas quitar las cajitas superiores de números, comenta este widget:
               MetricsHeader(
                 totalCount: totalCount,
                 showcaseCount: showcaseCount,
@@ -294,6 +294,9 @@ class _CatalogContentList extends StatelessWidget {
                 hiddenCount: hiddenCount,
               ),
               const SizedBox(height: 16),
+
+              // COMPONENTE B: Barra de búsqueda, filtro por categorías y chips de estado
+              // <!> Si deseas quitar el buscador o los chips, comenta este widget:
               SearchAndFilters(
                 searchQuery: searchQuery,
                 selectedFilter: activeFilter,
@@ -304,6 +307,8 @@ class _CatalogContentList extends StatelessWidget {
                 onCategoryChanged: onCategoryChanged,
                 onClearFilters: onClearFilters,
               ),
+
+              // COMPONENTE C: Barrita de carga cuando escribe en el buscador
               if (isSearching)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -314,11 +319,19 @@ class _CatalogContentList extends StatelessWidget {
           );
         }
 
+        // ---------------------------------------------------------------------
+        // ÍNDICE > 0: LISTADO DE PRODUCTOS O ESTADO VACÍO
+        // ---------------------------------------------------------------------
+        // Caso A: No hay coincidencias para la búsqueda actual
         if (products.isEmpty) {
           return const _CatalogEmptyState();
         }
 
+        // Caso B: Renderizar la tarjeta del producto correspondiente a este índice
+        // Se resta 1 porque el índice 0 fue ocupado por la cabecera.
         final product = products[index - 1];
+
+        // COMPONENTE D: Tarjeta individual del producto (Foto, Nombre, Precio, Switches y Botones)
         return ProductCardItem(
           key: ValueKey(product.id),
           product: product,
@@ -337,10 +350,10 @@ class _CatalogContentList extends StatelessWidget {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 2: ESTADOS VACÍO, CARGA Y ERROR
+// SUBCOMPONENTES AUXILIARES: ESTADOS VACÍO, CARGANDO Y ERROR
 // =============================================================================
 
-/// Vista informativa cuando la búsqueda o los filtros activos no tienen coincidencias.
+/// Estado visual informativo cuando un filtro o búsqueda arroja 0 resultados.
 class _CatalogEmptyState extends StatelessWidget {
   const _CatalogEmptyState();
 
@@ -383,7 +396,7 @@ class _CatalogEmptyState extends StatelessWidget {
   }
 }
 
-/// Indicador centrado mostrado durante la descarga inicial del catálogo.
+/// Estado visual mientras descarga los datos de la API.
 class _CatalogLoadingState extends StatelessWidget {
   const _CatalogLoadingState();
 
@@ -402,7 +415,7 @@ class _CatalogLoadingState extends StatelessWidget {
   }
 }
 
-/// Estado de error resiliente compatible con *pull-to-refresh* y sin overflow.
+/// Estado visual cuando la conexión con FastAPI falla, con botón de reintento.
 class _CatalogErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

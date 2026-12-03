@@ -183,18 +183,44 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
     }
   };
 
-  const handleAddToCart = () => {
+  
+  
+
+
+
+
+  const handleAddToCart = (cantidad: number = 1) => {
     if (!producto) return;
 
-    if (typeof pedidoStore.addItem === 'function') {
-      pedidoStore.addItem(producto, selectedVariante || undefined);
-    } else if (typeof pedidoStore.agregarAlPedido === 'function') {
-      pedidoStore.agregarAlPedido(producto, selectedVariante || undefined);
-    } else if (typeof pedidoStore.agregarProducto === 'function') {
-      pedidoStore.agregarProducto(producto, selectedVariante || undefined);
+    // Ejecuta la adición tantas veces como unidades haya seleccionado el usuario
+    for (let i = 0; i < cantidad; i++) {
+      if (typeof pedidoStore.addItem === 'function') {
+        pedidoStore.addItem(producto, selectedVariante || undefined);
+      } else if (typeof pedidoStore.agregarAlPedido === 'function') {
+        pedidoStore.agregarAlPedido(producto, selectedVariante || undefined);
+      }
     }
   };
 
+
+  // const handleAddToCart = () => {
+  //   if (!producto) return;
+
+  //   if (typeof pedidoStore.addItem === 'function') {
+  //     pedidoStore.addItem(producto, selectedVariante || undefined);
+  //   } else if (typeof pedidoStore.agregarAlPedido === 'function') {
+  //     pedidoStore.agregarAlPedido(producto, selectedVariante || undefined);
+  //   } else if (typeof pedidoStore.agregarProducto === 'function') {
+  //     pedidoStore.agregarProducto(producto, selectedVariante || undefined);
+  //   }
+  // };
+
+
+
+
+
+
+  //  2. handleWhatsApp ahora incluye el enlace canónico directo al producto
   const handleWhatsApp = () => {
     const rawPhone = config?.contact?.admin_phone || '';
     const countryCode = config?.contact?.whatsapp_country_code || '598';
@@ -203,12 +229,41 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
     
     const variantInfo = selectedVariante ? ` (Opción: ${selectedVariante.var_nombre})` : '';
     const currentPrice = selectedVariante?.var_precio_venta || producto.prod_precio_venta;
+    const productUrl = `${window.location.origin}/producto/${producto.prod_id}`;
 
     const text = encodeURIComponent(
-      `${prefix} *${producto.prod_nombre}*${variantInfo} - *$${currentPrice.toLocaleString('es-UY')}*`
+      `${prefix} *${producto.prod_nombre}*${variantInfo} - *$${currentPrice.toLocaleString('es-UY')}*\n\nVer en la tienda:\n${productUrl}`
     );
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
   };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // const handleWhatsApp = () => {
+  //   const rawPhone = config?.contact?.admin_phone || '';
+  //   const countryCode = config?.contact?.whatsapp_country_code || '598';
+  //   const cleanPhone = `${countryCode}${rawPhone.replace(/\D/g, '').replace(/^0/, '')}`;
+  //   const prefix = config?.custom_messages?.whatsapp_order_prefix || 'Hola, quisiera consultar por:';
+    
+  //   const variantInfo = selectedVariante ? ` (Opción: ${selectedVariante.var_nombre})` : '';
+  //   const currentPrice = selectedVariante?.var_precio_venta || producto.prod_precio_venta;
+
+  //   const text = encodeURIComponent(
+  //     `${prefix} *${producto.prod_nombre}*${variantInfo} - *$${currentPrice.toLocaleString('es-UY')}*`
+  //   );
+  //   window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
+  // };
 
   /* ===========================================================================
      6. RENDERIZADO DEL MODAL (OVERLAY PATTERN)
@@ -304,7 +359,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
 
               /* --- Colores --- */
               bg-vete-soft           /* Fondo semántico suave <!> este creo que tengo que cambiarlo yo lo veo negro  */
-              text-whit    /* Color del icono adaptado al contraste <!> es aca que tengo que cambair a un balndo temporalmete voy a poner blanco pero tendria que pensar en mejorar la paleta de colores */
+              text-white             /* Color del icono adaptado al contraste <!> es aca que tengo que cambair a un balndo temporalmete voy a poner blanco pero tendria que pensar en mejorar la paleta de colores */
 
               /* --- Animación --- */
               transition-transform   /* Suavizado */
@@ -343,7 +398,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
 
               /* --- Colores --- */
               bg-vete-soft           /* Fondo semántico suave <!> Esto tengo que cambiarlo para que no quede en negor*/
-              text-whit    /* Color del icono adaptado al contraste  <!> aca lo mismo tengo que vicularlo a la paleta de colores cuado la arregle */
+              text-white    /* Color del icono adaptado al contraste  <!> aca lo mismo tengo que vicularlo a la paleta de colores cuado la arregle */
 
               /* --- Animación --- */
               transition-transform   /* Suavizado */
@@ -401,34 +456,49 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           />
         </div>
 
-        {/* ===================================================================
-           BARRA DE ACCIÓN INFERIOR (Sticky en la base, nítida)
-           =================================================================== */}
+
+
+
+        {/* Barra Flotante Elevada (Despegada de la base) */}
         <div className={`
           /* --- Posición --- */
-          sticky                     /* Fijado en la base del modal */
-          bottom-0                   /* Anclado abajo */
-          z-20                       /* Por encima del scroll */
-          flex                       /* Layout flexible */
-          items-center               /* Centrado vertical */
+          sticky                     /* Fijada sobre el scroll */
+          bottom-2                   /* <!> Despegada del borde inferior */
+          sm:bottom-3                /* Mayor despegue en pantallas grandes */
+          z-20                       /* Por encima del contenido */
+          flex                       /* Flexible */
+          items-center               /* Centrado */
 
           /* --- Dimensiones --- */
-          w-full                     /* 100% del ancho del modal */
-          p-3                        /* Padding perimetral limpio */
-
-          /* --- Colores --- */
-          bg-vete-surface            /* Fondo sólido semántico */
-          border-t                   /* Línea superior divisoria */
-          border-vete-border-subtle/30 /* Separador tenue */
-          shadow-lg                  /* Sombra sutil hacia arriba */
+          w-full                     /* Ocupa todo el ancho */
+          px-2.5                     /* Margen horizontal para efecto flotante */
+          sm:px-4
         `}>
           <DetalleBottomBarSession
             precio={selectedVariante?.var_precio_venta || producto.prod_precio_venta}
             onAddToCart={handleAddToCart}
             onWhatsApp={handleWhatsApp}
             disabled={!producto.prod_disponible}
+            maxStock={selectedVariante?.var_stock ?? producto.prod_stock ?? undefined}
           />
         </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       </div>
     </div>,
     document.body

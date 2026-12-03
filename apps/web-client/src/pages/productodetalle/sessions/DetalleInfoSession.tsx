@@ -1,3 +1,7 @@
+// apps/web-client/src/pages/productodetalle/sessions/DetalleInfoSession.tsx
+
+
+
 /**
  * @fileoverview Sub-sección: Bloque unificado de nombre, precio, stock y descripción.
  * @module pages/productodetalle/sessions/DetalleInfoSession

@@ -117,6 +117,7 @@ export interface FeaturesConfig {
   has_floating_bottom_bar: boolean; /* 👈 Activa o desactiva el botón flotante de abajo */
   has_background_animation: boolean; /* 👈 Activa o desactiva la animación ambiental de fondo */
   has_portfolio: boolean; /* 👈 Activa o desactiva la sección de trabajos/portfolio */
+  has_about?: boolean;
 }
 
 /**

@@ -13,6 +13,7 @@ import React from 'react';
  * @property {string} [descripcion] - Descripción y detalle extendido del producto.
  * @property {boolean} [enStock=true] - Indicador de disponibilidad física.
  */
+//
 interface DetalleInfoSessionProps {
   nombre: string;
   precio: number;
@@ -22,7 +23,7 @@ interface DetalleInfoSessionProps {
 
 /**
  * Información comercial y descripción de producto (`DetalleInfoSession`).
- * 
+ *
  * @component
  * @param {DetalleInfoSessionProps} props - Propiedades de información.
  * @returns {JSX.Element}
@@ -82,6 +83,7 @@ export const DetalleInfoSession: React.FC<DetalleInfoSessionProps> = ({
           {enStock ? 'En stock disponible' : 'Agotado momentáneamente'}
         </span>
       </div>
+      
 
       {/* Nombre y Precio */}
       <div className={`
@@ -91,9 +93,10 @@ export const DetalleInfoSession: React.FC<DetalleInfoSessionProps> = ({
         justify-between            /* Distribución a los extremos */
         gap-4                      /* Espacio entre título y precio */
       `}>
+        
         <h1 className={`
           /* --- Colores --- */
-          text-vete-base           /* Color institucional principal */
+          text-vete-primary           /* Color institucional principal <!> aca tengo que arreglarlo  */
 
           /* --- Texto --- */
           text-2xl                 /* Tamaño destacado en móvil */
@@ -122,6 +125,7 @@ export const DetalleInfoSession: React.FC<DetalleInfoSessionProps> = ({
             font-black             /* Grosor 900 */
             tracking-tight         /* Espaciado compacto */
           `}>
+            {/* <!> La moneda debe traerlo de el archivo de configuracion  */}
             ${precio.toLocaleString('es-UY')}
           </span>
         </div>
@@ -137,7 +141,7 @@ export const DetalleInfoSession: React.FC<DetalleInfoSessionProps> = ({
         `}>
           <p className={`
             /* --- Colores --- */
-            text-vete-muted        /* Color atenuado institucional */
+            text-vete-text-base        /* Color atenuado institucional  <!> Corregir */
 
             /* --- Texto --- */
             text-sm                /* Tamaño de lectura cómodo */

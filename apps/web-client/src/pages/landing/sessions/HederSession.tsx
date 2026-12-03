@@ -4,6 +4,11 @@
    COMPONENTE: CABECERA DINÁMICA CON ICONOGRAFÍA AGNÓSTICA (HeaderSession)
    ============================================================================= */
 
+
+
+
+
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Menu, 
@@ -175,7 +180,7 @@ const MobileNavigationDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, 
         /* --- Posición --- */
         fixed                        /* Fijo sobre toda la ventana */
         inset-0                      /* 100% de alto y ancho */
-        z-[80]                       /* Capa inmediatamente inferior al cajón */
+        /*z-[80]                        Capa inmediatamente inferior al cajón */
 
         /* --- Colores --- */
         bg-vete-overlay/40           /* Fondo oscurecido con opacidad */
@@ -356,7 +361,7 @@ export const HeaderSession: React.FC<HeaderSessionProps> = ({ bgColor = 'bg-tran
         fixed                        /* Fijo en el borde superior */
         top-0                        /* Anclado arriba */
         left-0                       /* Anclado a la izquierda */
-        z-[100]                      /* Capa máxima superior */
+        z-[80]                      /* Capa máxima superior */
         flex                         /* Layout flexible */
         items-center                 /* Centrado vertical */
         justify-between              /* Distribución a los extremos */

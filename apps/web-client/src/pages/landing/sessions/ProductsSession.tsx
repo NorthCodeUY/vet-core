@@ -3,12 +3,16 @@
    COMPONENTE: SECCIÓN DE CATÁLOGO Y BÚSQUEDA DE PRODUCTOS (ProductsSession)
    ============================================================================= */
 
-import React from 'react';
+
+import React, { useState } from 'react';
 import { Search, Loader2 } from 'lucide-react';
 import { CategoryGroupCard } from '../../../components/CategoryGroupCard';
 import { ProductCard } from '../../../components/ProductCard/ProductCard';
 import { useConfig } from '../../../context/tenant_context';
 import { useProducts } from '../../../hooks/useProducts';
+// 1. Importamos el componente del Modal
+
+import { ProductoDetallePage } from '../../productodetalle/ProductoDetallePage';
 
 /**
  * Propiedades del componente `ProductsSession`.
@@ -44,6 +48,9 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
     filteredResults,
   } = useProducts();
 
+  //  2. Estado del producto activo en el modal (null = cerrado) <!> Error: Cannot find name 'useState'.
+  const [modalProduct, setModalProduct] = useState<any | null>(null);
+  
   /* ---------------------------------------------------------------------------
      2. CONTROL DE VISIBILIDAD (Feature Flag Guard)
      --------------------------------------------------------------------------- */
@@ -107,7 +114,7 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
         w-full                       /* Ocupa el 100% del ancho */
         px-4                         /* Padding lateral móvil compacto */
         sm:px-6                      /* Padding lateral para pantallas pequeñas */
-        md:px-8                      /* <!> Padding controlado en 768px (deja 704px útiles para 3 cols) */
+        md:px-8                      /* Padding controlado en 768px (deja 704px útiles para 3 cols) */
         lg:px-16                     /* Padding amplio en pantallas de escritorio */
         py-20                        /* Espaciado vertical */
         mt-10                        /* Margen superior */
@@ -300,19 +307,25 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
                   grid                       /* Grilla responsiva */
                   grid-cols-1                /* 1 columna móvil */
                   sm:grid-cols-2             /* 2 columnas tablet compacta */
-                  md:grid-cols-3             /* <!> 3 columnas en 768px */
+                  md:grid-cols-3             /* 3 columnas en 768px */
                   lg:grid-cols-3             /* 3 columnas laptop */
                   xl:grid-cols-4             /* 4 columnas desktop */
                   justify-items-center       /* Centrado horizontal */
 
                   /* --- Dimensiones --- */
-                  gap-4                      /* <!> Gap optimizado */
+                  gap-4                      /* Gap optimizado */
                   md:gap-5                   /* Separación fluida en tablet */
                   lg:gap-6                   /* Separación completa en desktop */
                 `}
               >
                 {filteredResults?.map((p) => (
-                  <ProductCard key={p.prod_id} producto={p} />
+
+                  <ProductCard
+                    key={p.prod_id}
+                    producto={p}
+                    onOpenDetail={(prod) => setModalProduct(prod)}
+                  />
+                
                 ))}
 
 
@@ -369,18 +382,32 @@ export const ProductsSession: React.FC<ProductsSessionProps> = ({ bgColor = 'bg-
                 gap-20               /* Separación amplia entre categorías */
               `}
             >
+
+
+
               {categories.map((cat) => (
                 <CategoryGroupCard
                   key={cat.cat_id}
                   title={cat.cat_nombre}
                   catId={cat.cat_id}
                   initialData={cat.productos}
+                  onOpenDetail={(prod) => setModalProduct(prod)}
                 />
               ))}
+
+
             </div>
           )}
         </div>
       </div>
+
+     {/* 3. Modal flotante montado sobre la Landing (Cero recargas) */}
+      <ProductoDetallePage
+        producto={modalProduct}
+        onClose={() => setModalProduct(null)}
+      />
+
+
     </section>
   );
 };

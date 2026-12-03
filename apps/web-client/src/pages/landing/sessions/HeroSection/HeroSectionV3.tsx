@@ -372,11 +372,6 @@ export const HeroSessionV3: React.FC<HeroSessionV3Props> = ({ bgColor = 'bg-tran
             max-w-[650px]            /* Gran escala de hasta 650px */
             min-h-[480px]            /* Altura amplia */
 
-            /* --- Colores --- */
-
-            /* --- Texto --- */
-
-            /* --- Animación --- */
           `}
         >
           {animationData ? (

@@ -1,53 +1,47 @@
-// /apps/web-client/src/App.tsx
 /* =============================================================================
    ENRUTADOR PRINCIPAL Y JERARQUÍA DE CONTEXTOS (App.tsx)
    ============================================================================= */
 
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { TenantProvider, useConfig } from './context/tenant_context';
 import { PedidoProvider } from './context/pedido_context';
 
 /* --- Páginas Principales --- */
 import MaintenancePage from './pages/maintenance/MaintenancePage';
 import LandingPage from './pages/landing/LlandingPage';
-// Importación del orquestador de detalle de producto
 import { ProductoDetallePage } from './pages/productodetalle/ProductoDetallePage';
 
 /* --- Herramienta de Desarrollo --- */
 import { TenantStudioDrawer } from './components/studio/TenantStudioDrawer';
 
+/* --- Hooks de Negocio --- */
 import { useProducts } from './hooks/useProducts';
-import { useNavigate } from 'react-router-dom';
 
 /* =============================================================================
-   SUB-COMPONENTE: ADAPTADOR DE RUTA PARA DETALLE DE PRODUCTO
+   SUB-COMPONENTE: ADAPTADOR DE RUTA PARA ENLACES COMPARTIDOS (/producto/:id)
    ============================================================================= */
 /**
- * Componente puente (`ProductoDetalleWrapper`).
+ * Adaptador de ruta para enlaces directos compartidos (`ProductoDetalleWrapper`).
  * 
- * Extrae el objeto de producto transportado en el estado de navegación (`location.state`).
- * Si el usuario recarga la página (F5) o entra directo por link externo, detecta la
- * ausencia del objeto y redirige de forma segura al catálogo sin romper la aplicación.
+ * Cuando un cliente entra directamente a `/producto/:id` (desde WhatsApp, Instagram o QR),
+ * este componente renderiza la Landing Page completa de fondo y monta el modal flotante
+ * encima. Al presionar la 'X', simplemente cierra el modal y sitúa al usuario en el
+ * catálogo sin recargar la web.
  *
  * @component
- * @returns {JSX.Element} Vista de detalle o redirección segura a la raíz.
+ * @returns {JSX.Element} Landing con modal superpuesto o feedback de producto no encontrado.
  */
 const ProductoDetalleWrapper: React.FC = () => {
-
   const location = useLocation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { categories, loading } = useProducts();
 
-  // 1. Si vino por navegación interna, lo toma del state
+  /* 1. Intenta obtener el producto desde el state de React Router */
   let producto = location.state?.producto;
 
-
-
-
-
-  // 2. Si vino por enlace directo o F5, lo busca por ID dentro de las categorías
+  /* 2. Si entró por enlace directo (state vacío), busca el producto en el catálogo por ID */
   if (!producto && id && categories.length > 0) {
     const prodIdNum = Number(id);
     for (const cat of categories) {
@@ -59,7 +53,16 @@ const ProductoDetalleWrapper: React.FC = () => {
     }
   }
 
-  // Spinner mientras resuelve el catálogo si entró por URL directa
+  /**
+   * Cierre inteligente del modal:
+   * Al cerrar, redirige a la Landing Page en la posición del producto ('/#prod-ID')
+   * usando 'replace: true' para que no quede en un bucle en el historial del navegador.
+   */
+  const handleClose = () => {
+    navigate(`/#prod-${id || ''}`, { replace: true });
+  };
+
+  /* 3. Mientras carga el catálogo si se ingresó por URL directa */
   if (loading && !producto) {
     return (
       <div className={`
@@ -73,41 +76,41 @@ const ProductoDetalleWrapper: React.FC = () => {
         min-h-screen                 /* Pantalla completa */
 
         /* --- Colores --- */
-        bg-vete-surface              /* Superficie clara/oscura según tema */
+        bg-vete-surface              /* Fondo semántico del tema activo */
       `}>
         <div className={`
           /* --- Dimensiones --- */
-          w-10                         /* Ancho spinner */
-          h-10                         /* Alto spinner */
+          w-10                         /* Ancho del spinner */
+          h-10                         /* Alto del spinner */
           border-4                     /* Trazo */
           rounded-full                 /* Circular */
 
           /* --- Colores --- */
-          border-vete-primary          /* Color de marca */
+          border-vete-primary          /* Color primario institucional */
           border-t-transparent        /* Vértice transparente */
 
           /* --- Animación --- */
-          animate-spin                 /* Rotación continua */
+          animate-spin                 /* Giro continuo */
         `} />
       </div>
     );
   }
 
-  // <!> Pantalla de fallback si el enlace compartido ya no existe en el catálogo
+  /* 4. Si terminó de cargar y el producto no existe o fue deshabilitado */
   if (!producto && !loading) {
     return (
       <div className={`
         /* --- Posición --- */
         flex                         /* Layout flexible */
-        flex-col                     /* Columna */
+        flex-col                     /* Columna vertical */
         items-center                 /* Centrado horizontal */
         justify-center               /* Centrado vertical */
 
         /* --- Dimensiones --- */
         w-full                       /* Ancho completo */
         min-h-screen                 /* Pantalla completa */
-        px-6                         /* Padding horizontal */
-        gap-4                        /* Separación */
+        px-6                         /* Padding lateral */
+        gap-4                        /* Separación entre elementos */
 
         /* --- Colores --- */
         bg-vete-surface              /* Fondo semántico */
@@ -119,18 +122,17 @@ const ProductoDetalleWrapper: React.FC = () => {
           /* --- Texto --- */
           text-2xl                     /* Tamaño destacado */
           font-bold                    /* Grosor 700 */
-          text-center                  /* Centrado */
         `}>
           Producto no disponible
         </h2>
-        
+
         <p className={`
           /* --- Colores --- */
-          text-vete-text-muted         /* Color atenuado */
+          text-vete-text-muted         /* Color atenuado institucional */
 
           /* --- Texto --- */
-          text-sm                      /* Tamaño de lectura */
-          text-center                  /* Centrado */
+          text-sm                      /* Tamaño estándar */
+          text-center                  /* Texto centrado */
           max-w-md                     /* Ancho de lectura controlado */
         `}>
           Lo sentimos, este producto ya no se encuentra en el catálogo o ha sido pausado.
@@ -138,10 +140,10 @@ const ProductoDetalleWrapper: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/', { replace: true })}
           className={`
             /* --- Posición --- */
-            flex                       /* Flexible */
+            flex                       /* Layout flexible */
             items-center               /* Centrado */
             justify-center             /* Centrado */
 
@@ -156,7 +158,7 @@ const ProductoDetalleWrapper: React.FC = () => {
             shadow-md                  /* Elevación */
 
             /* --- Texto --- */
-            text-sm                    /* Tamaño estándar */
+            text-sm                    /* Tamaño legible */
             font-bold                  /* Negrita */
 
             /* --- Animación --- */
@@ -164,101 +166,23 @@ const ProductoDetalleWrapper: React.FC = () => {
             active:scale-95            /* Feedback al presionar */
           `}
         >
-          Volver al Catálogo
+          Ir al Catálogo
         </button>
       </div>
     );
   }
 
-  // <!> Resuelto el error TS: Pasamos onClose que utiliza navigate(-1) para volver a la página previa
+  /* 5. Arquitectura Overlay: Renderiza la Landing de fondo con el Modal superpuesto */
   return (
-    <ProductoDetallePage
-      producto={producto}
-      onClose={() => navigate(-1)}
-    />
+    <>
+      <LandingPage />
+      <ProductoDetallePage
+        producto={producto}
+        onClose={handleClose}
+      />
+    </>
   );
 };
-
-
-
-
-
-//   // Si no hay producto en memoria (ej: recarga de página), vuelve al catálogo con el ancla del producto
-//   if (!producto) {
-//     return <Navigate to={`/#prod-${id || ''}`} replace />;
-//   }
-//   // Error: Property 'onClose' is missing in type '{ producto: any; }' but required in type 'ProductoDetalleModalProps'.
-// // ProductoDetallePage.tsx(29, 3): 'onClose' is declared here.
-//   return <ProductoDetallePage producto={producto} />;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* =============================================================================
    ENRUTADOR INTERNO (AppRoutes)
@@ -326,7 +250,7 @@ const AppRoutes: React.FC = () => {
           element={isMaintenance ? <MaintenancePage /> : <LandingPage />}
         />
 
-        {/* <!> 2. Ruta de Detalle Extendido de Producto con Galería */}
+        {/* 2. Ruta de Detalle Extendido (Enlaces Compartidos) */}
         <Route
           path="/producto/:id"
           element={<ProductoDetalleWrapper />}

@@ -18,6 +18,7 @@ interface CategoryGroupProps {
   title: string; // Nombre de la categoría
   catId: number; // Agregamos el ID para poder pedir más datos 
   initialData: any[]; // Datos que vienen desde el backend
+  onOpenDetail?: (producto: any) => void; // Propagador opcional hacia la tarjeta
 }
 
 /**
@@ -29,7 +30,7 @@ interface CategoryGroupProps {
  * @param initialData - Datos que vienen desde el backend
  * @returns 
  */
-export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupProps) => {
+export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: CategoryGroupProps) => {
 
   // Funcion para llevar derecho al producto seleccionado
 
@@ -244,7 +245,8 @@ export const CategoryGroupCard = ({ title, catId, initialData }: CategoryGroupPr
                 duration-300                 /* Duración de transición fluida */
               `}
             >
-              <ProductCard producto={p} />
+              {/* Se pasa onOpenDetail para que la card abra el modal sin cambiar de URL */} 
+              <ProductCard producto={p} onOpenDetail={onOpenDetail} />
             </div>
           );
         })}

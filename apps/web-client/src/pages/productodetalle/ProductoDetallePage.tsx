@@ -12,6 +12,10 @@
  * @module pages/productodetalle/ProductoDetallePage
  */
 
+//  Importar createPortal desde react-dom
+import { createPortal } from 'react-dom';
+
+
 //  1. Agregado useMemo en las importaciones de React
 import React, { useState, useEffect, useMemo } from 'react';
 // --- Iconografía Lucide ---
@@ -143,14 +147,36 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   // Si no hay producto seleccionado, no renderiza nada en el DOM
   if (!producto) return null;
 
+
+
+
+
   /* ===========================================================================
      5. HANDLERS DE NEGOCIO Y CONVERSIÓN
      =========================================================================== */
+
+  //   const url = `${window.location.origin}${window.location.pathname}#prod-${producto.prod_id}`;
+  //   const title = producto.prod_nombre || 'Producto';
+  //   if (navigator.share) {
+  //     navigator.share({ title, url }).catch(() => {});
+  //   } else {
+  //     navigator.clipboard.writeText(url);
+  //     alert('Enlace del producto copiado al portapapeles');
+  //   }
+  // };
+
+
+
   const handleShare = () => {
-    const url = `${window.location.origin}${window.location.pathname}#prod-${producto.prod_id}`;
+    const url = `${window.location.origin}/producto/${producto.prod_id}`;
     const title = producto.prod_nombre || 'Producto';
+
     if (navigator.share) {
-      navigator.share({ title, url }).catch(() => {});
+      navigator.share({
+        title: title,
+        text: `Mira ${producto.prod_nombre} en nuestro catálogo:`,
+        url: url,
+      }).catch(() => {});
     } else {
       navigator.clipboard.writeText(url);
       alert('Enlace del producto copiado al portapapeles');
@@ -187,7 +213,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   /* ===========================================================================
      6. RENDERIZADO DEL MODAL (OVERLAY PATTERN)
      =========================================================================== */
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -196,7 +222,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
         /* --- Posición --- */
         fixed                        /* Fijo sobre toda la ventana gráfica */
         inset-0                      /* Cubre toda el área útil */
-        z-50                         /* Nivel de apilamiento superior */
+        z-[200]                      /* Nivel de apilamiento superior */
         flex                         /* Layout flexible */
         items-end                    /* En móvil: fijado a la base como Bottom Sheet */
         sm:items-center              /* En tablet/desktop: centrado vertical */
@@ -341,6 +367,12 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           /* --- Dimensiones --- */
           p-4                        /* Padding perimetral */
           pb-24                      /* Espacio de reserva inferior para no tapar contenido */
+        
+        
+          /* --- Estilo  Oculta la scrollbar gris antiestética --- */
+          [scrollbar-width:none]     /* Firefox */
+          [&::-webkit-scrollbar]:hidden /* Chrome, Safari, Edge */        
+        
         `}>
           {/* 1. Galería interactiva con miniaturas unificadas */}
           <DetalleGallerySession
@@ -398,7 +430,8 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -69,7 +69,8 @@
     "has_hero": true,                  // ✅ true: muestra la sección principal de portada (Hero)
     "has_floating_bottom_bar": true,   // ✅  true: activa la barra flotante de accesos rápidos inferior
     "has_dividers": true,              // ✅ true: activa ondas curvas SVG entre secciones | false: diseño plano
-    "has_background_animation": false  // ❌ false: activa animación 3D de fondo reactiva al scroll
+    "has_background_animation": false,  // ❌ false: activa animación 3D de fondo reactiva al scroll
+    "has_about": true                  // ✅ true: muestra la sección Sobre Nosotros | ❌ false: la oculta del DOM
   },
 
   // ===========================================================================

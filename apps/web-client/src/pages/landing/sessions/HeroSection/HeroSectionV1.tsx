@@ -1,3 +1,4 @@
+/* --- apps/web-client/src/pages/landing/sessions/HeroSession/HeroSessionV1.tsx --- */
 /* --- apps/web-client/src/pages/landing/sessions/HeroSession.tsx --- */
 
 /* =============================================================================
@@ -25,7 +26,7 @@ export interface HeroSessionV1Props {
  * Despliega el encabezado de alto impacto con palabras clave resaltadas,
  * la imagen representativa del cliente dentro de un marco editorial y un botón
  * de llamada a la acción ("Conózcanos") que abre un modal con la información
- * institucional (Misión, Visión, Valores) sin saturar la vista principal.
+ * institucional (Misión, Visión, Valores) condicionado al flag `features.has_about`.
  *
  * @component
  * @param {HeroSessionV1Props} props - Propiedades de configuración visual.
@@ -39,7 +40,13 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
   const heroData = config?.hero;
 
   /* ---------------------------------------------------------------------------
-     2. ESTADO LOCAL: Modal Institucional (Sobre Nosotros)
+     2. EVALUACIÓN DE FEATURE FLAGS (Habilitación de Módulo Institucional)
+     --------------------------------------------------------------------------- */
+  // <!> Evalúa si el cliente tiene encendida la sección Sobre Nosotros
+  const hasAboutEnabled = config?.features?.has_about ?? true;
+
+  /* ---------------------------------------------------------------------------
+     3. ESTADO LOCAL: Modal Institucional (Sobre Nosotros)
      --------------------------------------------------------------------------- */
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false);
 
@@ -61,7 +68,6 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
 
         /* --- Colores --- */
         ${bgColor}                   /* Fondo dinámico por propiedad */
-
       `}>
         <div className={`
           /* --- Posición --- */
@@ -97,17 +103,15 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
             /* --- Texto --- */
             text-center              /* Texto centrado en móvil */
             lg:text-left             /* Texto a la izquierda en escritorio */
-
           `}>
             {/* Título Principal Dinámico con Soporte HTML */}
             <h1
               dangerouslySetInnerHTML={{
                 __html:
                   heroData?.title_html ||
-                  'Cuidamos <span class="text-vete-primary">a</span><br />quienes <span class="text-vete-primary">amas</span>',
+                  'Descubre <span class="text-vete-primary">lo mejor</span><br />para <span class="text-vete-primary">ti</span>',
               }}
               className={`
-
                 /* --- Dimensiones --- */
                 mb-8                 /* Margen inferior */
 
@@ -121,13 +125,11 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
                 font-black           /* Grosor 900 */
                 leading-[0.95]       /* Altura de línea compacta */
                 tracking-tighter     /* Espaciado de letras ajustado */
-
               `}
             />
 
             {/* Bajada Descriptiva */}
             <p className={`
-
               /* --- Dimensiones --- */
               max-w-xl               /* Ancho óptimo de lectura */
 
@@ -139,62 +141,64 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
               md:text-xl             /* Tamaño destacado en escritorio */
               leading-relaxed        /* Altura de línea cómoda */
               font-medium            /* Grosor medio (500) */
-
             `}>
-              {/* <!> Deberia ser mas agnostico el emnsaje poruqe no se sbe que cliete va a utiliazr esta seccio  */}
+              {/* <!> Fallback agnóstico a cualquier vertical de negocio (tienda, clínica, estudio) */}
               {heroData?.description ||
-                ' Tu mascota merece la mejor atención médica en un ambiente cálido y profesional. Contamos con especialistas comprometidos con el bienestar integral de tus compañeros.'}
+                `Bienvenido a ${config?.business_name || 'nuestro espacio'}. Ofrecemos productos y servicios seleccionados con los más altos estándares de calidad y atención personalizada.`}
             </p>
 
-            {/* Botonera de Acción: "Conózcanos" */}
-            <div className={`
-              /* --- Posición --- */
-              flex                   /* Layout flexible */
-              items-center           /* Centrado vertical */
+            {/* Botonera de Acción: "Conózcanos" (Solo si has_about está activo) */}
+            {/* <!> Renderizado condicional mediante Feature Flag */}
+            {hasAboutEnabled && (
+              <div className={`
+                /* --- Posición --- */
+                flex                 /* Layout flexible */
+                items-center         /* Centrado vertical */
 
-              /* --- Dimensiones --- */
-              mt-10                  /* Margen superior */
-            `}>
-              <button
-                type="button"
-                onClick={() => setIsAboutOpen(true)}
-                className={`
-                  /* --- Posición --- */
-                  flex               /* Flexbox */
-                  items-center       /* Centrado vertical */
-                  gap-2.5            /* Espacio icono-texto */
+                /* --- Dimensiones --- */
+                mt-10                /* Margen superior */
+              `}>
+                <button
+                  type="button"
+                  onClick={() => setIsAboutOpen(true)}
+                  className={`
+                    /* --- Posición --- */
+                    flex             /* Flexbox */
+                    items-center     /* Centrado vertical */
+                    gap-2.5          /* Espacio icono-texto */
 
-                  /* --- Dimensiones --- */
-                  px-8               /* Padding horizontal amplio */
-                  py-4               /* Padding vertical cómodo */
+                    /* --- Dimensiones --- */
+                    px-8             /* Padding horizontal amplio */
+                    py-4             /* Padding vertical cómodo */
 
-                  /* --- Colores --- */
-                  bg-vete-primary    /* Fondo de color de marca */
-                  text-white         /* Texto blanco */
-                  shadow-xl          /* Sombra de relieve */
-                  shadow-vete-primary/20 /* Resplandor institucional */
+                    /* --- Colores --- */
+                    bg-vete-primary  /* Fondo de color de marca */
+                    text-white       /* Texto blanco */
+                    shadow-xl        /* Sombra de relieve */
+                    shadow-vete-primary/20 /* Resplandor institucional */
 
-                  /* --- Texto --- */
-                  text-sm            /* Tamaño de texto */
-                  font-bold          /* Grosor 700 */
-                  uppercase          /* Mayúsculas */
-                  tracking-wider     /* Espaciado de letras */
+                    /* --- Texto --- */
+                    text-sm          /* Tamaño de texto */
+                    font-bold        /* Grosor 700 */
+                    uppercase        /* Mayúsculas */
+                    tracking-wider   /* Espaciado de letras */
 
-                  /* --- Estilo --- */
-                  rounded-2xl        /* Bordes redondeados */
+                    /* --- Estilo --- */
+                    rounded-2xl      /* Bordes redondeados */
 
-                  /* --- Animación --- */
-                  transition-all     /* Transición suave */
-                  duration-200       /* Tiempo de 200ms */
-                  hover:scale-105    /* Elevación sutil en hover */
-                  hover:bg-vete-primary-hover /* Oscurecimiento en hover */
-                  active:scale-95    /* Pulsación táctil */
-                `}
-              >
-                <BookOpen size={18} />
-                <span>Conózcanos</span>
-              </button>
-            </div>
+                    /* --- Animación --- */
+                    transition-all   /* Transición suave */
+                    duration-200     /* Tiempo de 200ms */
+                    hover:scale-105  /* Elevación sutil en hover */
+                    hover:bg-vete-primary-hover /* Oscurecimiento en hover */
+                    active:scale-95  /* Pulsación táctil */
+                  `}
+                >
+                  <BookOpen size={18} />
+                  <span>Conózcanos</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* COLUMNA DERECHA: Marco de Imagen Institucional */}
@@ -211,7 +215,7 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
           `}>
             <img
               src="/tenant/hero.png"
-              alt={`Portada ${config?.business_name || 'Veterinaria'}`}
+              alt={`Portada ${config?.business_name || 'Comercio'}`}
               className={`
                 /* --- Dimensiones --- */
                 w-full               /* Ocupa el ancho disponible */
@@ -227,7 +231,6 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
                 /* --- Estilo --- */
                 rounded-[4rem]       /* Bordes muy redondeados */
                 object-cover         /* Ajuste proporcional */
-
               `}
             />
 
@@ -249,16 +252,16 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
               /* --- Estilo --- */
               rounded-full           /* Círculo */
               blur-3xl               /* Difuminado suave */
-
             `} />
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-         MODAL / DRAWER INSTITUCIONAL: INFORMACIÓN DE LA EMPRESA (AboutSection)
+         MODAL INSTITUCIONAL: INFORMACIÓN DE LA EMPRESA (AboutSection)
          ===================================================================== */}
-      {isAboutOpen && (
+      {/* <!> Solo se monta si el flag está activo y el usuario lo abrió */}
+      {hasAboutEnabled && isAboutOpen && (
         <div className={`
           /* --- Posición --- */
           fixed                      /* Fijo sobre toda la ventana */
@@ -312,7 +315,7 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
             /* --- Animación --- */
             zoom-in-95               /* Entrada con zoom sutil */
           `}>
-            {/* BARRA SUPERIOR FIJA (Nunca se oculta ni se comprime) */}
+            {/* BARRA SUPERIOR FIJA */}
             <div className={`
               /* --- Posición --- */
               flex                   /* Layout flexible */
@@ -327,18 +330,12 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
               py-4                   /* Padding vertical */
 
               /* --- Colores --- */
-              bg-vete-surface        /* Fondo sólido para que no se trasluzca el texto */
+              bg-vete-surface        /* Fondo sólido */
               border-b               /* Línea divisoria */
               border-vete-border-subtle /* Color de borde suave */
               shadow-sm              /* Sombra sutil */
-
             `}>
-               {/*  */}
-              <div className="
-               flex 
-               items-center 
-               gap-2
-               ">
+              <div className="flex items-center gap-2">
                 <Sparkles size={18} className="text-vete-primary" />
                 <span className={`
                   /* --- Texto --- */
@@ -352,7 +349,7 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
                 </span>
               </div>
 
-              {/* Botón de Cierre Destacado */}
+              {/* Botón de Cierre */}
               <button
                 type="button"
                 onClick={() => setIsAboutOpen(false)}
@@ -396,8 +393,6 @@ export const HeroSessionV1: React.FC<HeroSessionV1Props> = ({ bgColor = 'bg-tran
               /* --- Dimensiones --- */
               p-6                    /* Padding interno móvil */
               md:p-10                /* Padding interno desktop */
-
-
             `}>
               <AboutSection />
             </div>

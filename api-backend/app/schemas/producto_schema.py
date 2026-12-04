@@ -27,7 +27,6 @@ from app.schemas.subcategoria_schema import SubcategoriaResponseSchema
 
 
 
-# api-backend/app/schemas/producto_schema.py
 # (Agregar al final del archivo)
 class ProductoQrResponseSchema(BaseModel):
     """Metadatos del código QR para vitrina web (carrito) o uso interno/góndola."""
@@ -356,6 +355,29 @@ class ProductoResponseSchema(ProductoBaseSchema):
 ProductoSchema = ProductoResponseSchema
 
 
+
+
+class ProductoAdminResponseSchema(ProductoResponseSchema):
+    """Contrato administrativo con indicador de elegibilidad para borrado físico."""
+
+    puede_eliminarse: bool = Field(
+        default=False,
+        description="True si no tiene pedidos/ventas asociadas y puede borrarse físicamente",
+    )
+    motivo_no_eliminable: Optional[str] = Field(
+        default=None,
+        description="Motivo por el cual no puede eliminarse definitivamente",
+    )
+
+
+
+
+
+
+
+
+
+
 # =============================================================================
 # 7. CATÁLOGO AGRUPADO PARA LANDING Y MUTACIONES RÁPIDAS
 # =============================================================================
@@ -386,3 +408,4 @@ class ProductoAccionResponseSchema(BaseModel):
     prod_id: int
     prod_activo: Optional[bool] = None
     prod_visible: Optional[bool] = None
+    eliminacion_fisica: bool = True

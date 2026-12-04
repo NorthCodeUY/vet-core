@@ -430,6 +430,77 @@ class ProductRepository {
 
 
 
+
+
+
+
+
+
+
+
+
+
+// <!> Elimina un producto: permanente=false (baja lógica) o permanente=true (borrado físico en BD)
+  /// Elimina un producto mediante `DELETE /api/productos/{id}`.
+  ///
+  /// - [permanent] == false: ejecuta baja lógica (`prod_activo = false`).
+  /// - [permanent] == true: borrado físico definitivo de PostgreSQL.
+  ///   Si el producto posee ventas/pedidos, FastAPI rechazará con `HTTP 409 Conflict`.
+  Future<({bool physicalDeleted, String message})> deleteProduct(
+    int productId, {
+    bool permanent = false,
+  }) async {
+    try {
+      final response = await _apiClient.delete<Map<String, dynamic>>(
+        ApiEndpoints.productById(productId),
+        queryParameters: {'permanente': permanent},
+      );
+      final data = response.data ?? const {};
+      final isPhysical = data['eliminacion_fisica'] as bool? ?? permanent;
+      final msg = (data['message'] as String? ?? '').trim();
+      return (
+        physicalDeleted: isPhysical,
+        message: msg.isNotEmpty
+            ? msg
+            : (isPhysical
+                ? 'Producto eliminado definitivamente de la base de datos.'
+                : 'Producto dado de baja correctamente.'),
+      );
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(e, 'No se pudo procesar la eliminación del producto.'),
+      );
+    }
+  }
+
+
+/// Baja lógica de producto (`DELETE /api/productos/{prod_id}` -> `prod_activo = False`).
+  // <!> Mantenido por compatibilidad hacia atrás
+  Future<void> softDeleteProduct(int productId) async {
+    await deleteProduct(productId, permanent: false);
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   /// Crea un nuevo producto integral en el catálogo (`POST /api/productos` -> `201`).
   ///
   /// Incluye categoría primaria (`cat_id`), lista plana de URLs (`imagenes`),
@@ -511,16 +582,6 @@ class ProductRepository {
     }
   }
 
-  /// Baja lógica de producto (`DELETE /api/productos/{prod_id}` -> `prod_activo = False`).
-  Future<void> softDeleteProduct(int productId) async {
-    try {
-      await _apiClient.delete(ApiEndpoints.productById(productId));
-    } on DioException catch (e) {
-      throw Exception(
-        _extractErrorMessage(e, 'No se pudo dar de baja el producto.'),
-      );
-    }
-  }
 
   /// Construye el payload unificado para `POST` y `PUT` cumpliendo la asimetría del backend:
   /// al leer devuelve `rel_imagenes`, pero al escribir espera `imagenes: List<String>`.

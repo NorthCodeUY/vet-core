@@ -3,18 +3,24 @@
 =============================================================================
 REPOSITORIO DE PERSISTENCIA: CATÁLOGO DE PRODUCTOS (SQLALCHEMY 2.0)
 =============================================================================
-Capa de persistencia desacoplada para catálogo, inventario, buscadores
-(público y administrativo) y sincronización multimedia/N:M.
+Capa de persistencia desacoplada para:
+- Consultas optimizadas sin N+1 (vitrina pública, buscadores y admin).
+- Indicador de elegibilidad para borrado físico (`puede_eliminarse`).
+- Mutaciones transaccionales (alta, actualización, galería, baja lógica y
+  eliminación física con bloqueo de fila `FOR UPDATE`).
 """
 
 from typing import Any, Optional
 
-from sqlalchemy import String, and_, cast, delete, or_, select, update
+from sqlalchemy import String, and_, cast, delete, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.models.caja_item_model import CajaItemModel
 from app.models.categoria_model import CategoriaModel
 from app.models.color_model import ColorModel
 from app.models.imagen_url_model import ImagenUrlModel
+from app.models.pedido_detalle_model import PedidoDetalleModel
 from app.models.producto_model import ProductoModel
 from app.models.producto_subcategoria_model import ProductoSubCategoriaModel
 from app.models.producto_variante_model import ProductoVarianteModel
@@ -22,11 +28,11 @@ from app.models.subcategoria_model import SubcategoriaModel
 
 
 # =============================================================================
-# HELPERS INTERNOS DE CARGA Y FILTRADO
+# 1. HELPERS INTERNOS DE CARGA, VISIBILIDAD Y FILTRADO
 # =============================================================================
 
 def _opciones_carga_completa():
-    """Estrategia de carga ansiosa (eager loading) para prevenir consultas N+1."""
+    """Estrategia de eager loading para evitar consultas N+1 al serializar DTOs."""
     return (
         joinedload(ProductoModel.rel_imagenes),
         selectinload(ProductoModel.rel_variantes).joinedload(
@@ -39,7 +45,7 @@ def _opciones_carga_completa():
 
 
 def _criterios_visibilidad_publica():
-    """Reglas de publicación en vitrina pública (activo, visible y disponible)."""
+    """Reglas de publicación en tienda web (activo, visible y con stock o encargo)."""
     return and_(
         ProductoModel.prod_activo.is_(True),
         ProductoModel.prod_visible.is_(True),
@@ -101,6 +107,7 @@ def _aplicar_filtros_busqueda(
                     )
                 ),
             ]
+            # En admin permite buscar por prod_id usando cast a texto (seguro ante códigos largos)
             if incluir_id:
                 condiciones.append(cast(ProductoModel.prod_id, String).ilike(termino))
             filtros_tokens.append(or_(*condiciones))
@@ -110,6 +117,42 @@ def _aplicar_filtros_busqueda(
     return stmt
 
 
+def _adjuntar_estado_eliminacion(
+    db: Session,
+    productos: list[ProductoModel],
+) -> list[ProductoModel]:
+    """
+    Calcula `puede_eliminarse` y `motivo_no_eliminable` en 1 sola consulta agregada
+    sobre `pedido_detalle` (sin N+1). Asignación en caja (`caja_item`) no bloquea borrado.
+    """
+    if not productos:
+        return productos
+
+    prod_ids = [p.prod_id for p in productos]
+    stmt_pedidos = (
+        select(
+            PedidoDetalleModel.prod_id,
+            func.count(func.distinct(PedidoDetalleModel.ped_id)).label("total_pedidos"),
+        )
+        .where(PedidoDetalleModel.prod_id.in_(prod_ids))
+        .group_by(PedidoDetalleModel.prod_id)
+    )
+    conteo_pedidos: dict[int, int] = {
+        int(pid): int(cnt) for pid, cnt in db.execute(stmt_pedidos).all()
+    }
+
+    for prod in productos:
+        total = conteo_pedidos.get(prod.prod_id, 0)
+        prod.puede_eliminarse = total == 0  # type: ignore[attr-defined]
+        prod.motivo_no_eliminable = (  # type: ignore[attr-defined]
+            f"El producto posee {total} pedido(s) o venta(s) asociada(s)."
+            if total > 0
+            else None
+        )
+
+    return productos
+
+
 def _sincronizar_imagenes_y_variantes(
     db: Session,
     prod_id: int,
@@ -117,7 +160,7 @@ def _sincronizar_imagenes_y_variantes(
     variantes: Optional[list[dict[str, Any]]],
     reemplazar: bool,
 ) -> None:
-    """Sincroniza galería multimedia y variantes desacoplándolas de ProductoModel."""
+    """Sincroniza galería multimedia y variantes físicas dentro de la transacción activa."""
     if imagenes is not None:
         if reemplazar:
             db.execute(delete(ImagenUrlModel).where(ImagenUrlModel.prod_id == prod_id))
@@ -143,7 +186,7 @@ def _sincronizar_imagenes_y_variantes(
                     ProductoVarianteModel.prod_id == prod_id
                 )
             )
-            # Libera índices UNIQUE en BD antes de reinsertar
+            # Libera índices UNIQUE en PostgreSQL antes de reinsertar variantes
             db.flush()
 
         for var_data in variantes:
@@ -174,7 +217,7 @@ def _sincronizar_imagenes_y_variantes(
 
 
 # =============================================================================
-# CONSULTAS DE LECTURA (PÚBLICAS Y ADMINISTRATIVAS)
+# 2. CONSULTAS DE LECTURA (STOREFRONT PÚBLICO Y PORTAL ADMIN)
 # =============================================================================
 
 def get_product_by_id(db: Session, prod_id: int) -> Optional[ProductoModel]:
@@ -191,17 +234,11 @@ def get_productos_agrupados(
     db: Session,
     limit_por_categoria: int = 8,
 ) -> list[dict[str, Any]]:
-    """Retorna categorías con sus productos visibles para la vitrina principal."""
-    
+    """Retorna categorías ordenadas (`cat_orden ASC, cat_nombre ASC`) con productos visibles."""
     stmt_cat = select(CategoriaModel).order_by(
         CategoriaModel.cat_orden.asc(),
         CategoriaModel.cat_nombre.asc(),
     )
-    
-    # stmt_cat = select(CategoriaModel).order_by(CategoriaModel.cat_id)
-
-
-
     categorias = db.scalars(stmt_cat).all()
 
     resultado: list[dict[str, Any]] = []
@@ -234,7 +271,7 @@ def get_productos_filtrados(
     search: Optional[str] = None,
     cat_id: Optional[int] = None,
 ) -> list[ProductoModel]:
-    """Buscador público (restringido a productos activos, visibles y con disponibilidad)."""
+    """Buscador público (restringido a productos activos, visibles y disponibles)."""
     stmt = (
         select(ProductoModel)
         .outerjoin(ProductoModel.rel_categoria)
@@ -250,7 +287,7 @@ def get_productos_admin_filtrados(
     search: Optional[str] = None,
     cat_id: Optional[int] = None,
 ) -> list[ProductoModel]:
-    """Buscador administrativo irrestricto (incluye inactivos, ocultos, sin stock y por ID)."""
+    """Buscador administrativo irrestricto con indicador `puede_eliminarse`."""
     stmt = (
         select(ProductoModel)
         .outerjoin(ProductoModel.rel_categoria)
@@ -258,7 +295,8 @@ def get_productos_admin_filtrados(
         .order_by(ProductoModel.prod_id.desc())
     )
     stmt = _aplicar_filtros_busqueda(stmt, search=search, cat_id=cat_id, incluir_id=True)
-    return list(db.scalars(stmt).unique().all())
+    productos = list(db.scalars(stmt).unique().all())
+    return _adjuntar_estado_eliminacion(db, productos)
 
 
 def get_all_products_admin(
@@ -271,7 +309,7 @@ def get_all_products_admin(
 
 
 # =============================================================================
-# MUTACIONES TRANSACCIONALES
+# 3. MUTACIONES TRANSACCIONALES (ALTA, EDICIÓN, IMÁGENES Y BAJA / BORRADO)
 # =============================================================================
 
 def create_producto(
@@ -279,7 +317,7 @@ def create_producto(
     datos: dict[str, Any],
     subcategoria_ids: Optional[list[int]] = None,
 ) -> ProductoModel:
-    """Persiste un nuevo producto con sus subcategorías, variantes e imágenes."""
+    """Persiste un nuevo producto junto con sus subcategorías, variantes e imágenes."""
     imagenes = datos.pop("imagenes", None)
     variantes = datos.pop("variantes", None)
 
@@ -392,17 +430,96 @@ def add_imagen_producto(
     return nueva_img
 
 
-def soft_delete_producto(db: Session, prod_id: int) -> bool:
-    """Ejecuta baja lógica ocultando el producto del catálogo público."""
-    stmt = select(ProductoModel).where(ProductoModel.prod_id == prod_id)
-    producto = db.scalar(stmt)
+def delete_producto(
+    db: Session,
+    prod_id: int,
+    permanente: bool = False,
+) -> tuple[bool, int, str]:
+    """
+    Ejecuta baja lógica (`permanente=False`) o eliminación física transaccional (`permanente=True`).
+    Bloquea la fila con `FOR UPDATE` contra concurrencia multiusuario:
+      - 404 si el producto no existe.
+      - 409 si tiene pedidos registrados en `pedido_detalle`.
+      - 200 si se ejecutó correctamente (limpiando `caja_item`, variantes, subcategorías e imágenes).
+    """
+    stmt_lock = (
+        select(ProductoModel)
+        .where(ProductoModel.prod_id == prod_id)
+        .with_for_update()
+    )
+    producto = db.scalar(stmt_lock)
     if not producto:
-        return False
-    producto.prod_activo = False
-    producto.prod_visible = False
-    db.commit()
-    db.refresh(producto)
-    return True
+        db.rollback()
+        return False, 404, f"El producto con ID {prod_id} no fue encontrado."
+
+    if not permanente:
+        producto.prod_activo = False
+        producto.prod_visible = False
+        producto.prod_disponible = False
+        db.commit()
+        return True, 200, f"Producto {prod_id} dado de baja lógica."
+
+    stmt_pedidos = select(
+        func.count(func.distinct(PedidoDetalleModel.ped_id))
+    ).where(PedidoDetalleModel.prod_id == prod_id)
+    pedidos_count = int(db.scalar(stmt_pedidos) or 0)
+
+    if pedidos_count > 0:
+        db.rollback()
+        return (
+            False,
+            409,
+            f"No se puede eliminar físicamente el producto #{prod_id} porque está registrado en "
+            f"{pedidos_count} pedido(s). Se recomienda dar de baja lógica (desactivar).",
+        )
+
+    try:
+        var_ids = list(
+            db.scalars(
+                select(ProductoVarianteModel.var_id).where(
+                    ProductoVarianteModel.prod_id == prod_id
+                )
+            ).all()
+        )
+
+        # Limpieza explícita de caja_item (no bloquea borrado y carece de ON DELETE CASCADE)
+        if var_ids:
+            db.execute(
+                delete(CajaItemModel).where(
+                    or_(
+                        CajaItemModel.prod_id == prod_id,
+                        CajaItemModel.var_id.in_(var_ids),
+                    )
+                )
+            )
+        else:
+            db.execute(delete(CajaItemModel).where(CajaItemModel.prod_id == prod_id))
+
+        db.execute(
+            delete(ProductoVarianteModel).where(ProductoVarianteModel.prod_id == prod_id)
+        )
+        db.execute(
+            delete(ProductoSubCategoriaModel).where(
+                ProductoSubCategoriaModel.prod_id == prod_id
+            )
+        )
+        db.execute(delete(ImagenUrlModel).where(ImagenUrlModel.prod_id == prod_id))
+        db.delete(producto)
+        db.commit()
+        return True, 200, f"Producto {prod_id} eliminado definitivamente de la base de datos."
+    except IntegrityError:
+        db.rollback()
+        return (
+            False,
+            409,
+            f"No se puede eliminar físicamente el producto #{prod_id} por referencias activas en otras tablas.",
+        )
+
+
+def soft_delete_producto(db: Session, prod_id: int) -> bool:
+    """Wrapper de compatibilidad hacia atrás para baja lógica."""
+    exito, _, _ = delete_producto(db, prod_id=prod_id, permanente=False)
+    return exito
 
 
 def toggle_vitrina_producto(db: Session, prod_id: int, is_visible: bool) -> bool:

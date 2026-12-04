@@ -1,6 +1,20 @@
 // apps/admin-portal/lib/widgets/product_card_item.dart
-// Propósito: Tarjeta administrativa responsive de producto con edición rápida de foto,
-// checks explícitos (Visible, Disponible verde, Encargar) y barra adaptativa con menú ⋮.
+
+
+// =============================================================================
+// CAPA DE PRESENTACIÓN: TARJETA ATÓMICA ADMINISTRATIVA DE PRODUCTO
+// =============================================================================
+// Renderiza de forma reactiva cada artículo del inventario con:
+// 1. Miniatura con carrusel de fotos secundarias y botón de cambio rápido de imagen.
+// 2. Metadatos comerciales: Categoría › Subcategoría, nombre, ID/EAN y precios/variantes.
+// 3. Fila de interruptores táctiles explícitos: Visible | Disponible (verde) | Encargar.
+// 4. Barra de acciones con prioridad fija: [Eliminar] y [Editar] siempre visibles;
+//    [Generar QR] y [Vista previa] se colapsan a un menú '⋮' en pantallas angostas.
+//
+// PRINCIPIOS ARQUITECTÓNICOS:
+// - PUREZA PRESENTACIONAL: No muta modelos ni llama a Dio; delega intenciones al handler.
+// - ZERO HARDCODING: Tipografías y paleta provienen de 'Theme.of(context).colorScheme'.
+// - RESPONSIVIDAD: LayoutBuilder dinámico que evita 'RenderFlex overflow' en cualquier móvil.
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -9,16 +23,37 @@ import 'package:admin_portal/config/app_colors.dart';
 import 'package:admin_portal/config/app_environment.dart';
 import 'package:admin_portal/models/product/product.dart';
 
-/// Tarjeta visual atómica de producto para el catálogo administrativo.
+/// Tarjeta visual representativa de un [Product] dentro del catálogo administrativo.
 class ProductCardItem extends StatelessWidget {
+  // ===========================================================================
+  // 1. PROPIEDADES DE ENTRADA Y DISPARADORES AL HANDLER
+  // ===========================================================================
+
+  /// Entidad inmutable con los datos actuales del producto.
   final Product product;
+
+  /// Conmuta la visibilidad en la vitrina pública ('prod_visible').
   final ValueChanged<bool> onToggleShowcase;
+
+  /// Alterna la disponibilidad comercial inmediata ('prod_disponible').
   final VoidCallback onToggleAvailability;
+
+  /// Alterna la venta por encargo sin existencia física ('prod_per_sin_stock').
   final ValueChanged<bool> onToggleBackorder;
+
+  /// Dispara el selector rápido de imagen (cámara o galería) desde la tarjeta.
   final ValueChanged<ImageSource> onQuickPickImage;
+
+  /// Abre el modal interactivo de vista previa emulando la tienda web.
   final VoidCallback onPreview;
+
+  /// Abre el visor/generador de código QR para etiquetado físico.
   final VoidCallback onGenerateQr;
+
+  /// Abre el formulario maestro completo en modo edición.
   final VoidCallback onEdit;
+
+  /// Solicita confirmación y ejecuta la baja lógica ('prod_activo = false').
   final VoidCallback onDelete;
 
   const ProductCardItem({
@@ -34,11 +69,16 @@ class ProductCardItem extends StatelessWidget {
     required this.onDelete,
   });
 
+  // ===========================================================================
+  // 2. CONSTRUCCIÓN DE LA ESTRUCTURA VERTICAL DE LA TARJETA
+  // ===========================================================================
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isHidden = !product.isVisibleInShowcase;
 
+    // Reduce suavemente la opacidad si el producto está pausado u oculto de la vitrina
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: isHidden ? 0.72 : 1.0,
@@ -57,7 +97,9 @@ class ProductCardItem extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Fila superior: Miniatura interactiva + Metadatos
+              // ---------------------------------------------------------------
+              // SECCIÓN 1: FOTO/CARRUSEL + METADATOS COMERCIALES
+              // ---------------------------------------------------------------
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -75,7 +117,9 @@ class ProductCardItem extends StatelessWidget {
               ),
               const SizedBox(height: 10),
 
-              // 2. Fila de checks explícitos: Visible | Disponible (verde) | Encargar
+              // ---------------------------------------------------------------
+              // SECCIÓN 2: CHECKS DE ESTADO (Visible | Disponible | Encargar)
+              // ---------------------------------------------------------------
               _ProductStateChecksRow(
                 isVisible: product.isVisibleInShowcase,
                 isAvailable: product.isAvailable,
@@ -86,12 +130,14 @@ class ProductCardItem extends StatelessWidget {
               ),
               const SizedBox(height: 10),
 
-              // 3. Barra de acciones responsive (colapsa acciones en ⋮ según el ancho)
+              // ---------------------------------------------------------------
+              // SECCIÓN 3: ACCIONES RÁPIDAS (Eliminar y Editar siempre primero)
+              // ---------------------------------------------------------------
               _ResponsiveActionBar(
-                onPreview: onPreview,
-                onGenerateQr: onGenerateQr,
-                onEdit: onEdit,
                 onDelete: onDelete,
+                onEdit: onEdit,
+                onGenerateQr: onGenerateQr,
+                onPreview: onPreview,
               ),
             ],
           ),
@@ -102,9 +148,11 @@ class ProductCardItem extends StatelessWidget {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 1: MINIATURA CON CARRUSEL Y MENÚ RÁPIDO DE CÁMARA/GALERÍA
+// SUBCOMPONENTE 1: MINIATURA MULTIMEDIA CON NAVEGACIÓN Y BOTÓN DE CÁMARA
 // =============================================================================
 
+/// Muestra la foto de portada del producto, carrusel de miniaturas si tiene más
+/// de una imagen y botón flotante de acceso directo a cámara o galería.
 class _ProductThumbnailCarousel extends StatefulWidget {
   final List<ProductImage> images;
   final int variantsCount;
@@ -135,6 +183,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
     }
   }
 
+  /// Normaliza URLs relativas ('/static/...') y prioriza la imagen marcada como principal.
   List<String> get _resolvedUrls {
     if (widget.images.isNotEmpty) {
       final sorted = List<ProductImage>.from(widget.images)
@@ -163,6 +212,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
       height: 78,
       child: Stack(
         children: [
+          // Imagen principal recortada con bordes redondeados
           Positioned.fill(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -177,6 +227,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
             ),
           ),
 
+          // Badge contador de variantes (si aplica)
           if (widget.variantsCount > 0)
             Positioned(
               top: 3,
@@ -198,6 +249,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
               ),
             ),
 
+          // Flechas de navegación rápida del carrusel cuando tiene múltiples fotos
           if (total > 1) ...[
             Positioned(
               left: 2,
@@ -249,6 +301,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
                 ),
               ),
             ),
+            // Indicador de puntos (dots)
             Positioned(
               bottom: 4,
               left: 4,
@@ -273,7 +326,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
             ),
           ],
 
-          // Botón rápido desplegable para cambiar/subir foto (cámara o galería) sin entrar a Editar
+          // Botón rápido flotante para cambiar/subir foto sin necesidad de abrir la pantalla de edición
           Positioned(
             bottom: 3,
             right: 3,
@@ -344,6 +397,7 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
     );
   }
 
+  /// Placeholder visual cuando el producto no posee imágenes asignadas
   Widget _buildPlaceholder(ColorScheme colorScheme) {
     return Container(
       color: colorScheme.surfaceContainerHigh,
@@ -359,9 +413,10 @@ class _ProductThumbnailCarouselState extends State<_ProductThumbnailCarousel> {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 2: TAXONOMÍA, TÍTULO, STOCK Y VARIANTES
+// SUBCOMPONENTE 2: INFORMACIÓN TAXONÓMICA, NOMBRE, STOCK Y PRECIOS
 // =============================================================================
 
+/// Muestra la categoría, subcategoría, título del producto, código EAN y estructura de precios.
 class _ProductMetaInfo extends StatelessWidget {
   final Product product;
 
@@ -384,7 +439,7 @@ class _ProductMetaInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Taxonomía (Categoría › Subcategoría) + badge de estado/stock
+        // 1. Taxonomía (Categoría › Subcategoría) + Chips de estado de inventario
         Wrap(
           spacing: 4,
           runSpacing: 4,
@@ -430,6 +485,7 @@ class _ProductMetaInfo extends StatelessWidget {
         ),
         const SizedBox(height: 4),
 
+        // 2. Nombre comercial del producto (máximo 2 líneas con ellipsis)
         Text(
           product.name,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -441,6 +497,7 @@ class _ProductMetaInfo extends StatelessWidget {
         ),
         const SizedBox(height: 2),
 
+        // 3. Código de barras óptico o ID de base de datos
         Text(
           skuText,
           style: theme.textTheme.labelSmall?.copyWith(
@@ -450,6 +507,7 @@ class _ProductMetaInfo extends StatelessWidget {
         ),
         const SizedBox(height: 6),
 
+        // 4. Precios: Desglosa variantes con su propio precio o muestra el PVP general
         if (product.variants.isNotEmpty)
           Wrap(
             spacing: 4,
@@ -485,6 +543,7 @@ class _ProductMetaInfo extends StatelessWidget {
   }
 }
 
+/// Etiqueta compacta estandarizada para clasificaciones cortas de catálogo
 class _MiniBadge extends StatelessWidget {
   final String label;
   final Color background;
@@ -518,9 +577,10 @@ class _MiniBadge extends StatelessWidget {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 3: CHECKS EXPLÍCITOS (VISIBLE, DISPONIBLE VERDE, ENCARGAR)
+// SUBCOMPONENTE 3: INTERRUPTORES TÁCTILES RÁPIDOS DE ESTADO (CHECKS)
 // =============================================================================
 
+/// Fila de píldoras conmutables para alternar visibilidad, disponibilidad y encargo
 class _ProductStateChecksRow extends StatelessWidget {
   final bool isVisible;
   final bool isAvailable;
@@ -547,7 +607,7 @@ class _ProductStateChecksRow extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
-        // 1. Visible / No visible en vitrina
+        // 1. Visible / No visible en vitrina pública
         _StateCheckPill(
           label: isVisible ? 'Visible' : 'No visible',
           isChecked: isVisible,
@@ -558,7 +618,7 @@ class _ProductStateChecksRow extends StatelessWidget {
           onTap: () => onToggleShowcase(!isVisible),
         ),
 
-        // 2. Disponible (VERDE cuando está activo) / No disponible (gris neutro)
+        // 2. Disponible para la venta (VERDE activo) / Pausado (gris neutro)
         _StateCheckPill(
           label: isAvailable ? 'Disponible' : 'No disponible',
           isChecked: isAvailable,
@@ -569,7 +629,7 @@ class _ProductStateChecksRow extends StatelessWidget {
           onTap: onToggleAvailability,
         ),
 
-        // 3. Encargar (permite venta sin stock) / Sin encargo
+        // 3. Encargar (permite comprar con stock en cero) / Sin encargo
         _StateCheckPill(
           label: allowBackorder ? 'Encargar' : 'Sin encargo',
           isChecked: allowBackorder,
@@ -584,7 +644,7 @@ class _ProductStateChecksRow extends StatelessWidget {
   }
 }
 
-/// Píldora compacta tipo checkbox que muestra explícitamente el estado actual.
+/// Píldora interactiva con ícono de casilla de verificación
 class _StateCheckPill extends StatelessWidget {
   final String label;
   final bool isChecked;
@@ -646,22 +706,27 @@ class _StateCheckPill extends StatelessWidget {
 }
 
 // =============================================================================
-// SUBCOMPONENTE 4: BARRA DE ACCIONES RESPONSIVE CON COLAPSO PROGRESIVO A ⋮
+// SUBCOMPONENTE 4: BARRA DE ACCIONES CON PRIORIDAD Y COLAPSO PROGRESIVO EN '⋮'
 // =============================================================================
 
-enum _OverflowAction { preview, qr, delete }
+/// Opciones que se mueven al menú de desbordamiento (overflow) en pantallas pequeñas.
+enum _OverflowAction { preview, qr }
 
+/// Barra inferior de la tarjeta con prioridad estricta:
+/// 1. [Eliminar] y [Editar] van SIEMPRE visibles al frente.
+/// 2. [Generar QR] y [Vista previa] se muestran inline solo si el ancho lo permite;
+///    si el espacio es reducido, se colapsan ordenadamente en el menú '⋮'.
 class _ResponsiveActionBar extends StatelessWidget {
-  final VoidCallback onPreview;
-  final VoidCallback onGenerateQr;
-  final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onEdit;
+  final VoidCallback onGenerateQr;
+  final VoidCallback onPreview;
 
   const _ResponsiveActionBar({
-    required this.onPreview,
-    required this.onGenerateQr,
-    required this.onEdit,
     required this.onDelete,
+    required this.onEdit,
+    required this.onGenerateQr,
+    required this.onPreview,
   });
 
   @override
@@ -671,23 +736,27 @@ class _ResponsiveActionBar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Según el ancho disponible, oculta progresivamente acciones dentro de ⋮
+
+        // Reglas de ancho responsivo para mostrar u ocultar acciones secundarias:
+        // - En pantallas amplias (Desktop / Tablet o móviles anchos): entran los 4 botones.
+        // - En pantallas angostas: se oculta primero 'Vista previa' y luego 'Generar QR'.
         final showPreviewInline = width >= 370;
-        final showQrInline = width >= 295;
-        final showDeleteInline = width >= 335;
-        final hasOverflow =
-            !showPreviewInline || !showQrInline || !showDeleteInline;
+        final showQrInline = width >= 290;
+        final hasOverflow = !showPreviewInline || !showQrInline;
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            // -----------------------------------------------------------------
+            // ACCIONES SECUNDARIAS (Se muestran si hay espacio disponible)
+            // -----------------------------------------------------------------
             if (showPreviewInline) ...[
               _ActionButton(
                 label: 'Vista previa',
                 icon: Icons.visibility_outlined,
                 backgroundColor: colorScheme.surfaceContainerHigh,
                 foregroundColor: colorScheme.onSurface,
-                tooltip: 'Previsualizar como se ve en la tienda',
+                tooltip: 'Previsualizar cómo se ve en la tienda web',
                 onPressed: onPreview,
               ),
               const SizedBox(width: 6),
@@ -698,30 +767,39 @@ class _ResponsiveActionBar extends StatelessWidget {
                 icon: Icons.qr_code_2,
                 backgroundColor: colorScheme.surfaceContainerHigh,
                 foregroundColor: colorScheme.onSurface,
-                tooltip: 'Generar código QR del producto',
+                tooltip: 'Generar o imprimir código QR del producto',
                 onPressed: onGenerateQr,
               ),
               const SizedBox(width: 6),
             ],
+
+            // -----------------------------------------------------------------
+            // ACCIONES PRINCIPALES (PRIORIDAD MÁXIMA: SIEMPRE VISIBLES)
+            // -----------------------------------------------------------------
+            // 1. Botón Modificar / Editar
             _ActionButton(
               label: 'Editar',
               icon: Icons.edit_outlined,
               backgroundColor: colorScheme.primary,
               foregroundColor: colorScheme.onPrimary,
-              tooltip: 'Edición completa del producto',
+              tooltip: 'Edición integral de atributos, fotos y variantes',
               onPressed: onEdit,
             ),
-            if (showDeleteInline) ...[
-              const SizedBox(width: 6),
-              _ActionButton(
-                label: 'Eliminar',
-                icon: Icons.delete_outline,
-                backgroundColor: colorScheme.errorContainer,
-                foregroundColor: colorScheme.error,
-                tooltip: 'Dar de baja del catálogo',
-                onPressed: onDelete,
-              ),
-            ],
+            const SizedBox(width: 6),
+
+            // 2. Botón Eliminar (destructivo con color semántico de error)
+            _ActionButton(
+              label: 'Eliminar',
+              icon: Icons.delete_outline,
+              backgroundColor: colorScheme.errorContainer,
+              foregroundColor: colorScheme.error,
+              tooltip: 'Dar de baja lógica del catálogo',
+              onPressed: onDelete,
+            ),
+
+            // -----------------------------------------------------------------
+            // MENÚ '⋮' DE DESBORDAMIENTO (Para las acciones secundarias colapsadas)
+            // -----------------------------------------------------------------
             if (hasOverflow) ...[
               const SizedBox(width: 4),
               PopupMenuButton<_OverflowAction>(
@@ -734,9 +812,6 @@ class _ResponsiveActionBar extends StatelessWidget {
                       break;
                     case _OverflowAction.qr:
                       onGenerateQr();
-                      break;
-                    case _OverflowAction.delete:
-                      onDelete();
                       break;
                   }
                 },
@@ -763,24 +838,6 @@ class _ResponsiveActionBar extends StatelessWidget {
                         ],
                       ),
                     ),
-                  if (!showDeleteInline)
-                    PopupMenuItem(
-                      value: _OverflowAction.delete,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete_outline,
-                            size: 18,
-                            color: colorScheme.error,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Eliminar',
-                            style: TextStyle(color: colorScheme.error),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
                 child: Container(
                   height: 30,
@@ -804,6 +861,7 @@ class _ResponsiveActionBar extends StatelessWidget {
   }
 }
 
+/// Botón atómico compacto con padding y altura optimizados para tarjetas densas
 class _ActionButton extends StatelessWidget {
   final String label;
   final IconData icon;

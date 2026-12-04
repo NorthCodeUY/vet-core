@@ -151,13 +151,7 @@ class CatalogScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      // BOTÓN FLOTANTE INFERIOR: Acceso directo a alta de producto
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: onCreateProduct,
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo Producto'),
-        tooltip: 'Registrar un nuevo producto en el catálogo',
-      ),
+
       // PULL TO REFRESH: Envuelve todo el cuerpo para permitir recarga táctil
       body: RefreshIndicator(
         onRefresh: onRefresh,

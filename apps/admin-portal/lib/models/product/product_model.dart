@@ -65,7 +65,15 @@ class Product {
   /// Relación Many-to-Many con subcategorías.
   final List<Subcategory> subcategories;
 
-  /// Crea una instancia inmutable de [Product].
+
+
+  /// Indica si el producto nunca tuvo pedidos/ventas y puede eliminarse de PostgreSQL.
+  final bool canDelete;
+
+  /// Motivo explicativo provisto por el backend si no puede eliminarse físicamente.
+  final String? nonDeletableReason;
+
+
   const Product({
     required this.id,
     required this.name,
@@ -85,6 +93,8 @@ class Product {
     this.images = const [],
     this.variants = const [],
     this.subcategories = const [],
+    this.canDelete = false,
+    this.nonDeletableReason,
   });
 
   /// Indica si el producto cuenta con al menos una imagen con URL válida.
@@ -138,6 +148,8 @@ class Product {
     List<ProductImage>? images,
     List<ProductVariant>? variants,
     List<Subcategory>? subcategories,
+    bool? canDelete,
+    String? nonDeletableReason,
   }) {
     return Product(
       id: id ?? this.id,
@@ -158,6 +170,9 @@ class Product {
       images: images ?? this.images,
       variants: variants ?? this.variants,
       subcategories: subcategories ?? this.subcategories,
+      canDelete: canDelete ?? this.canDelete,
+      nonDeletableReason: nonDeletableReason ?? this.nonDeletableReason,
+      
     );
   }
 
@@ -204,6 +219,9 @@ class Product {
               .map(Subcategory.fromJson)
               .toList() ??
           const [],
+      // <!> Deserialización de los nuevos campos de eliminación del backend
+      canDelete: json['puede_eliminarse'] as bool? ?? false,
+      nonDeletableReason: json['motivo_no_eliminable'] as String?,
     );
   }
 

@@ -70,6 +70,7 @@ Según [`package.json`](package.json) y [`dockerfile`](dockerfile), el frontend 
 
 La separación estricta entre la **identidad del tenant** y el **código fuente** permite desplegar múltiples comercios desde una única compilación:
 
+
 ```mermaid
 flowchart TD
     subgraph Host ["💻 Directorio de Clientes (Host)"]
@@ -85,20 +86,25 @@ flowchart TD
     subgraph FrontendApp ["🚀 Aplicación Web (React 19 + TypeScript)"]
         Provider["🏢 TenantProvider (tenant_context.tsx)"]
         Sanitize["🧹 stripJsonComments()"]
+        Fallback["🛡️ Fusion con DEFAULT_CLIENT_CONFIG"]
         Theme["🎨 Inyector de Tema (theme_config.ts)"]
-        RootCSS[":root { --vete-primary: R G B }"]
-        TailwindCSS["🎨 Clases Tailwind (bg-vete-primary, text-vete-text-base)"]
+        RootCSS[":root { --vete-primary: R G B; --vete-base: R G B }"]
+        TailwindCSS["🎨 Clases Semánticas (bg-vete-primary, text-vete-base)"]
+        StaticAssets["🖼️ Consumo de Assets (/tenant/logo.svg, /tenant/hero.webp)"]
     end
 
-    ClientConfig -->|Volumen :ro| PublicConfig
-    ClientAssets -->|Volumen :ro| PublicTenant
+    ClientConfig -->|Volumen :ro / Symlink local| PublicConfig
+    ClientAssets -->|Volumen :ro / Symlink local| PublicTenant
 
     PublicConfig -->|fetch('/config/client_info.json')| Provider
+    PublicTenant -.->|Consumo directo URL| StaticAssets
     Provider --> Sanitize
-    Sanitize --> Theme
+    Sanitize --> Fallback
+    Fallback --> Theme
     Theme --> RootCSS
     RootCSS --> TailwindCSS
 ```
+
 
 ### Proceso de Inicialización:
 1. **Montaje Estático:** En producción, Docker monta en solo lectura (`:ro`) el archivo `config.json` en `/usr/share/nginx/html/config/client_info.json` y los recursos en `/usr/share/nginx/html/tenant/`. En desarrollo local, [`switch-tenant.js`](scripts/switch-tenant.js) limpia `public/tenant/` y sincroniza `public/config/client_info.json` y `public/tenant/` desde `clients/<cliente>/`.

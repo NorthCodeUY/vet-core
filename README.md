@@ -1,198 +1,171 @@
-<!-- README.MD -->
+<!-- README.md -->
 # VetCore & NorthCode SaaS Engine
 
- **Ecosistema Agnóstico Multi-Rubro by [NorthCode](https://northcode-uy.com/)**
+**Ecosistema Agnóstico Multi-Rubro by [NorthCode](https://northcode-uy.com/)**
 
 > **NOTA DE EVOLUCIÓN ARQUITECTÓNICA:**  
-> Aunque la plataforma nació originalmente para la gestión clínica y e-commerce veterinario (**Veterinaria Beltramelli**), el sistema evolucionó hacia un **Motor Agnóstico Multi-Rubro White-Label**. Permite desplegar sitios web, catálogos interactivos, listas de servicios y carritos de compra con cierre de pedido por WhatsApp para **cualquier tipo de comercio o rubro** (clínicas, petshops, ferreterías, tiendas de retail, etc.).
+> Aunque la plataforma nació originalmente para **Veterinaria Beltramelli**, el sistema evolucionó hacia un **Motor Agnóstico Multi-Rubro White-Label**. Permite desplegar tiendas públicas, catálogos con variantes, portales administrativos PWA y backends aislados para cualquier comercio (veterinarias, boutiques de indumentaria, joyerías, barberías, etc.) reutilizando las mismas imágenes base sin recompilar código por cliente.
 
 ---
 
-## 🌐 Enlaces y Entornos de Revisión
+## 🌐 Centro de Documentación del Ecosistema
 
-- 🛒 **Instancia de Revisión / Demo Activa (Veterinaria Beltramelli)**: [https://veterinaria-beltramelli.com/revision](https://veterinaria-beltramelli.com/revision)
-- 🏢 **Sitio Oficial de Desarrolladores**: [https://northcode-uy.com/](https://northcode-uy.com/)
-- 📊 **[Documentación Frontend Web Clientes](./apps/web-client/README.md)**
-- ⚙️ **[Documentación Backend API FastAPI](./api-backend/README.md)**
-- 🌐 **[Documentación de Infraestructura y Orquestación](./infrastructure/README.md)**
+| Módulo | Documentación Principal | Sub-Documentación / Recursos Clave |
+| :--- | :--- | :--- |
+| **Tienda Pública (Web)** | [`apps/web-client/README.md`](./apps/web-client/README.md) | [Overview Arquitectura](./apps/web-client/docs/architecture/overview.md) · [Landing](./apps/web-client/src/pages/landing/README.md) · [Detalle Producto](./apps/web-client/src/pages/productodetalle/README.md) · [Carrito / Pedidos](./apps/web-client/src/pages/pedido/README.md) |
+| **Portal Administrativo** | [`apps/admin-portal/README.md`](./apps/admin-portal/README.md) | [Flujo de Pantallas](./apps/admin-portal/lib/screens/README.MD) · [Orquestador `run_admin.sh`](./apps/admin-portal/run_admin.sh) |
+| **Backend Core API** | [`api-backend/README.md`](./api-backend/README.md) | [Diagrama BD (ER)](./api-backend/docs/architecture/diagrama_base_de_datos.md) · [Topología Backend](./api-backend/docs/architecture/diagrama_arquitectura_backend.md) · [CLI `run_desarollo.py`](./api-backend/run_desarollo.py) |
+| **Aprovisionamiento Tenants** | [`clients/README.md`](./clients/README.md) | [Plantilla `_template/`](./clients/_template/) · [Esquema Web `config.json`](./clients/_template/config.json) · [Esquema Admin `config_admin.json`](./clients/_template/config_admin.json) |
+| **Infraestructura y Red** | [`infrastructure/README.md`](./infrastructure/README.md) | [Diagrama de Topología](./infrastructure/diagrama_arquitectura.md) · [Túnel Temporal `esponer_entorno_tem.sh`](./esponer_entorno_tem.sh) |
+
+* 🛒 **Instancia Demo / Revisión:** [https://veterinaria-beltramelli.com/revision](https://veterinaria-beltramelli.com/revision)
+* 🏢 **NorthCode:** [https://northcode-uy.com/](https://northcode-uy.com/)
 
 ---
 
-## 🚀 Características Principales
+## 🚀 Capacidades Implementadas y Roadmap
 
-### Fase 1: Identidad & Presencia Digital Multi-Cliente (Agnóstica)
-- **Landing Page High-Performance**: Desarrollada en **React 19 + Tailwind CSS** con tematización dinámica en tiempo de ejecución (Zero-Rebuild).
-- **Catálogo Dinámico & Servicios**: Visualización de productos y servicios configurable por JSON para cualquier rubro comercial.
-- **Módulo de Contacto Directo & WhatsApp**: Conversión inmediata con atención directa configurada por cliente.
+### Implementado en Producción
+- **Tienda Pública Zero-Rebuild ([`apps/web-client`](./apps/web-client/README.md)):** React 19 + Vite 8 + TypeScript 5.9 + Tailwind CSS v3.4 con inyección cromática RGB en runtime, variantes de Hero (`v1`–`v4`), `ProductCard` (`v1`–`v2`), `PortfolioCard`, vista detalle en `/producto/:id`, Deep Linking de carrito (`?cart=...`), cierre por WhatsApp y estudio en vivo `/configuracion`.
+- **Portal Administrativo Multiplataforma ([`apps/admin-portal`](./apps/admin-portal/README.md)):** Flutter (Web PWA, Linux Desktop y Mobile) con Material 3 dinámico, login OAuth2/JWT, gestión de catálogo, variantes (SKUs/colores), categorías/subcategorías, captura de cámara y recorte 1:1, subida a Cloudflare R2, códigos QR, vista previa fiel de vitrina y asistente de redacción con IA.
+- **API Backend Multi-Tenant ([`api-backend`](./api-backend/README.md)):** FastAPI + SQLAlchemy 2.0 + Pydantic v2 + PostgreSQL 15 con pool LIFO, seguridad Bcrypt/JWT/RBAC, Storage S3 en Cloudflare R2, generación de QR en memoria y endpoints de asistente IA con Google Gemini.
+- **Aislamiento por Silos ([`clients/`](./clients/README.md)):** Cada cliente cuenta con su propia carpeta de configuración/assets, contenedor web, contenedor admin, contenedor API y base PostgreSQL independiente.
 
-### Fase 2: E-commerce Multi-Carrito & Logística por WhatsApp
-- **Smart Cart**: Sistema de pedidos automatizado con formateo de ticket dinámico directo a WhatsApp.
-- **Gestión de Stock Proactiva**: Control de inventario con soporte para lectores de códigos de barras Bluetooth.
-- **Fleet Management**: Organización de repartos por zona y horario.
-
-### Fase 3: Módulos Especializados (Veterinaria / Producción)
-- **Historia Clínica Digital**: Registro cronológico detallado y trazabilidad sanitaria para clínicas.
-- **Módulo de Producción**: Gestión por predio (DICOSE) y seguimiento de patologías en rodeos.
-- **Compliance DILAVE/SNIG**: Registro automatizado de específicos y generación de reportes ministeriales.
+### Roadmap / Módulos en Evolución
+- **Módulos de Backend por Activar:** Endpoints de monitoreo de pedidos ([`pedido_route.py`](./api-backend/app/router/pedido_route.py)) y escaneo de cajas de depósito ([`caja_router.py`](./api-backend/app/router/caja_router.py), tab *Cajas y Depósito* en [`DashboardHandler`](./apps/admin-portal/lib/screens/dashboard_handler.dart#L39-L48)).
+- **Verticales Especializadas:** Historia clínica digital veterinaria, módulos agro/producción (DICOSE, DILAVE/SNIG) y extensión polimórfica automotriz ([`diagram_modalidadFutura_Auto.md`](./api-backend/docs/architecture/diagram_modalidadFutura_Auto.md)).
 
 ---
 
 ## 🛠 Stack Tecnológico
 
-- **Frontend Cliente**: React 19 + TypeScript + Tailwind CSS (Inyección de branding en runtime vía JSON).
-- **Backend API**: FastAPI (Python 3.12) + SQLAlchemy 2.0 + Pydantic v2.
-- **Portal Administrativo**: Flutter (Dart)
-- **Infraestructura**: Docker, Docker Compose, Nginx Proxy Manager, PostgreSQL.
-- **Comunicación**: WhatsApp Business API.
+* **Frontend Web:** React 19 · Vite 8 · TypeScript 5.9 · Tailwind CSS v3.4 · React Router DOM v7 · Lottie · Lucide
+* **Portal Admin:** Flutter (Dart 3) · Material 3 · Dio · `flutter_secure_storage` · `qr_flutter` · `camera` / `crop_your_image`
+* **Backend API:** Python 3.12 · FastAPI · SQLAlchemy 2.0 · Pydantic v2 · Bcrypt / PyJOSE · Boto3 (Cloudflare R2) · Gemini REST
+* **Infraestructura:** PostgreSQL 15 · Docker & Compose · NGINX Alpine · Cloudflare Tunnel (`cloudflared`) · Nginx Proxy Manager
 
 ---
 
 ## 📦 Estructura General del Proyecto
 
-<!-- <!> Hay que actualizar esto haroa tengo el portal administrativo con flutter-->
 ```text
-/vet-core
+vet-core/
+├── README.md                          # Documentación general del ecosistema (este archivo)
+├── docker-compose.yml                 # Include Compose raíz (backend + web-client)
+├── esponer_entorno_tem.sh             # Script para túneles temporales HTTPS con cloudflared
+├── run.sh                             # Lanzador rápido local de Uvicorn
 ├── apps/
-│   ├── web-client/            # Frontend React 19 (E-commerce y Portal Clientes)
-│   └── admin-portal/          # Portal Administrativo (Flutter / Gestión de Catálogo y Caja)
-├── api-backend/               # Backend FastAPI (REST API, SQLAlchemy 2.0, Pydantic v2)
-├── infrastructure/            # Orquestación Docker, Topología de Redes, Cloudflare R2 y Tunnels
-├── clients/                   # Plantillas y datos de configuración por cliente (Zero-Rebuild)
-│   ├── _template/             # Estructura base para nuevos clientes (config.json + assets)
-│   ├── veterinariabeltrameli/ # Assets y configuración del cliente Veterinaria Beltramelli
-│   ├── flordeloto/            # Assets y configuración de Tienda de Ropa Flor de Loto
-│   └── malandrobarber/        # Assets y configuración de Barbería Malandro
-├── docker-compose.yml         # Orquestador multi-servicio raíz (Include Compose V2)
-└── README.md                  # Documentación técnica centralizada
+│   ├── web-client/                    # Tienda Pública React 19 (ver apps/web-client/README.md)
+│   └── admin-portal/                  # Portal Administrativo Flutter (ver apps/admin-portal/README.md)
+├── api-backend/                       # Backend FastAPI + SQLAlchemy 2 (ver api-backend/README.md)
+├── clients/                           # Silos de configuración por tenant (ver clients/README.md)
+│   ├── _template/                     # Plantilla base (config.json, config_admin.json, assets)
+│   ├── veterinariabeltrameli/         # Cliente Veterinaria Beltramelli
+│   ├── ecopercha/                     # Cliente EcoPercha (incluye manifest.json y pwa_icons)
+│   ├── apjoyas/                       # Cliente AP Joyas
+│   ├── malandrobarber/                # Cliente Malandro Barber (Web Standalone)
+│   └── flordeloto/                    # Cliente Flor de Loto (Web Standalone / Backend)
+└── infrastructure/                    # Guías de red, R2, PostgreSQL y Cloudflare Tunnels
 ```
+
+**Accesos rápidos a archivos clave:**
+[`docker-compose.yml`](./docker-compose.yml) ·
+[`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml) ·
+[`apps/admin-portal/docker-compose.yml`](./apps/admin-portal/docker-compose.yml) ·
+[`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml) ·
+[`esponer_entorno_tem.sh`](./esponer_entorno_tem.sh) ·
+[`clients/README.md`](./clients/README.md)
 
 ---
 
-## 🏗️ Arquitectura de Despliegue Multi-Tenant (Estrategia por Droplet)
+## 🏗️ Arquitectura de Despliegue Multi-Tenant (`northcode-net`)
 
-El ecosistema está estructurado bajo un modelo de **Aislamiento por Contenedor por Cliente**, optimizado para ejecutarse eficientemente en un único servidor o VPS (DigitalOcean Droplet):
+Todos los servicios productivos se comunican internamente sobre la red Docker externa `northcode-net`, manteniendo PostgreSQL centralizado con bases aisladas por comercio y volúmenes `:ro` para cada frontend:
 
 ```mermaid
 flowchart TD
-    subgraph Droplet["☁️ DigitalOcean Droplet (Servidor Único)"]
-        subgraph DBGroup["🗄️ Capa de Persistencia (Contenedor Único DB)"]
-            Postgres["🐘 Contenedor PostgreSQL (postgres:15)"]
-            DB1[("DB: vet_db_beltramelli")]
-            DB2[("DB: vet_db_cliente2")]
-            Postgres --- DB1
-            Postgres --- DB2
+    Edge["🛡️ Cloudflare Tunnel / Nginx Proxy Manager (HTTPS)"]
+
+    subgraph Net["🐳 Red Docker: northcode-net"]
+        subgraph WebSilos["🌐 Tiendas Públicas (vetcore-web-client)"]
+            FE_VAL["nc-web-valeria (:8081)"]
+            FE_ECO["nc-web-ecopercha (:8084)"]
+            FE_APJ["nc-web-apjoya (:8085)"]
+            FE_BAR["nc-web-malandrobarber (:8082, Standalone)"]
+            FE_FLO["nc-web-flordeloto (:8083, Standalone)"]
         end
 
-        subgraph Backends["⚙️ Capa Backend (FastAPI - Imagen Única vetcore-backend)"]
-            BE1["📦 Backend Beltramelli\n(Puerto 8000 / ENV: vet_db_beltramelli)"]
-            BE2["📦 Backend Cliente 2\n(Puerto 8001 / ENV: vet_db_cliente2)"]
+        subgraph AdminSilos["📱 Portales Admin Flutter (NGINX)"]
+            AD_VAL["nc-admin-valeria (:8090)"]
+            AD_ECO["nc-admin-ecopercha (:8091)"]
+            AD_APJ["nc-admin-apjoyas (:8093)"]
         end
 
-        subgraph Frontends["📱 Capa Frontend Web (React - Imagen Única vetcore-frontend)"]
-            FE1["🌐 Frontend Beltramelli\n(Volumen: /clientes/beltramelli)"]
-            FE2["🌐 Frontend Cliente 2\n(Volumen: /clientes/cliente2)"]
+        subgraph ApiSilos["⚙️ Backends FastAPI"]
+            BE_VAL["backend_vet_beltramelli (:8001)"]
+            BE_ECO["backend_ecopercha (:8001)"]
+            BE_APJ["backend_apjoya (:8001)"]
+            BE_FLO["backend_vestimenta_flordeloto"]
         end
 
-        subgraph AdminPortal["🛠️ Capa Administrativa (Próximamente)"]
-            FlutterAdmin["📱 Portal Admin Flutter\n(Conexión Multi-Backend / Tenant)"]
+        subgraph DBGroup["🐘 PostgreSQL 15 (vet_db_bel)"]
+            PG[("Bases Aisladas por Tenant")]
         end
     end
 
-    ReverseProxy["🛡️ Nginx Proxy Manager / Traefik"] --> FE1
-    ReverseProxy --> FE2
-    ReverseProxy --> BE1
-    ReverseProxy --> BE2
+    R2[("☁️ Cloudflare R2 (Media CDN)")]
+    ClientsDir["📁 clients/<tenant>/ (config.json, config_admin.json, assets/)"]
 
-    FE1 -->|API REST| BE1
-    FE2 -->|API REST| BE2
-    BE1 -->|SQLAlchemy| DB1
-    BE2 -->|SQLAlchemy| DB2
-    FlutterAdmin -.->|API REST| BE1
-    FlutterAdmin -.->|API REST| BE2
+    Edge --> WebSilos
+    Edge --> AdminSilos
+
+    ClientsDir -.->|"Volúmenes :ro"| WebSilos
+    ClientsDir -.->|"Volúmenes :ro"| AdminSilos
+
+    FE_VAL -->|"Proxy /api/"| BE_VAL
+    FE_ECO -->|"Proxy /api/"| BE_ECO
+    AD_VAL -->|"Proxy /api/"| BE_VAL
+    AD_ECO -->|"Proxy /api/"| BE_ECO
+    AD_APJ -->|"Proxy /api/"| BE_APJ
+
+    ApiSilos --> PG
+    ApiSilos -.->|"S3 / Boto3"| R2
 ```
 
-### Principios Fundamentales:
-1. **Un Solo Contenedor de Base de Datos por Droplet**: Un único motor PostgreSQL en ejecución para minimizar uso de recursos. Cada tienda posee su base de datos independiente (`vet_db_beltramelli`, `vet_db_cliente2`, etc.).
-2. **Un Contenedor Backend por Carrito/Cliente**: Se reutiliza la **misma imagen de Docker** (`vetcore-backend:latest`), configurada vía variables de entorno (`DB_NAME`, `SECRET_KEY`, `ALLOWED_ORIGINS`, `APP_PORT`).
-3. **Un Contenedor Frontend Web por Carrito/Cliente**: Se reutiliza la **misma imagen de Docker** (`vetcore-frontend:latest`), inyectando el `config.json` y los assets por volumen de Docker.
-4. **Portal Administrativo Unificado en Flutter**: Desarrollado independientemente en Flutter para la gestión central de catálogo, stock y pedidos.
+### Orquestadores Reales por Módulo
+* **Raíz ([`docker-compose.yml`](./docker-compose.yml)):** Incluye [`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml) y [`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml).
+* **Backend ([`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml)):** Levanta `db-vet_bel` (`postgres:15`) junto a `backend-veterinaria`, `backend-flordeloto`, `backend-ecopercha` y `backend-apjoya`.
+* **Web Client ([`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml)):** Levanta `front-valeria` (`8081`), `front-malandrobarber` (`8082`), `front-flordeloto` (`8083`), `front-ecopercha` (`8084`) y `front-apjoya` (`8085`).
+* **Admin Portal ([`apps/admin-portal/docker-compose.yml`](./apps/admin-portal/docker-compose.yml)):** Levanta `admin-valeria` (`8090`), `admin-ecopercha` (`8091`) y `admin-apjoyas` (`8093`).
 
 ---
 
-## 💻 Ejemplo de `docker-compose.yml` Multi-Instancia
+## 💻 Inicio Rápido en Desarrollo Local
 
-```yaml
-version: '3.8'
-
-services:
-  # 🗄️ 1. Motor Único de Base de Datos para el Droplet
-  db-postgres-main:
-    image: postgres:15
-    container_name: postgres_main_db
-    restart: always
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password_seguro_db
-    volumes:
-      - postgres_data_droplet:/var/lib/postgresql/data
-    networks:
-      - northcode-net
-
-  # ⚙️ 2. Backend Instancia 1 (Beltramelli)
-  backend-beltramelli:
-    image: vetcore-backend:latest
-    container_name: backend_beltramelli
-    restart: always
-    environment:
-      - IS_DOCKER=true
-      - DB_HOST=db-postgres-main
-      - DB_USER=postgres
-      - DB_PASSWORD=password_seguro_db
-      - DB_NAME=vet_db_beltramelli
-      - APP_PORT=8000
-      - ALLOWED_ORIGINS=https://veterinaria-beltramelli.com
-    volumes:
-      - ./storage/beltramelli/productos:/app/app/static/productos
-    depends_on:
-      - db-postgres-main
-    networks:
-      - northcode-net
-
-  # 🌐 3. Frontend Cliente Web Instancia 1 (Beltramelli)
-  web-beltramelli:
-    image: vetcore-frontend:latest
-    container_name: web_beltramelli
-    restart: always
-    volumes:
-      - ./clientes/beltramelli/config.json:/usr/share/nginx/html/config/client_info.json:ro
-      - ./clientes/beltramelli/assets:/usr/share/nginx/html/tenant:ro
-    ports:
-      - "3001:80"
-    networks:
-      - northcode-net
-
-networks:
-  northcode-net:
-    external: true
-
-volumes:
-  postgres_data_droplet:
-```
-<!-- <!> Estaria buejno que esto linkee y que muestre nuestro codigo real no se si se puede aser que una ventama muiestre en ese frmtao pero linkiado estaria bueno  -->
+1. **Backend FastAPI ([`api-backend/run_desarollo.py`](./api-backend/run_desarollo.py)):**
+   ```bash
+   cd api-backend
+   python run_desarollo.py veterinaria   # veterinaria | flordeloto | ecopercha | apjoyas
+   ```
+2. **Tienda Web React ([`apps/web-client/package.json`](./apps/web-client/package.json)):**
+   ```bash
+   cd apps/web-client
+   npm run dev:veterinariabeltrameli    # o: npm run tenant <cliente> && npm run dev
+   ```
+3. **Portal Admin Flutter ([`apps/admin-portal/run_admin.sh`](./apps/admin-portal/run_admin.sh)):**
+   ```bash
+   cd apps/admin-portal
+   ./run_admin.sh veterinaria linux       # o: ./run_admin.sh <cliente> web-server --release
+   ```
+4. **Exponer entorno local por HTTPS temporal ([`esponer_entorno_tem.sh`](./esponer_entorno_tem.sh)):**
+   ```bash
+   ./esponer_entorno_tem.sh
+   ```
 
 ---
 
-## 📈 Filosofía de Desarrollo
+## 📈 Filosofía de Desarrollo y Licencia
 
-En **NorthCode**, creemos en la **Transparencia Total** y la **Arquitectura Agnóstica**. Este proyecto está diseñado para permitir la reutilización de código en múltiples modelos de negocio, garantizando la soberanía tecnológica del cliente.
+En **NorthCode**, apostamos por la **Arquitectura Agnóstica** y el **Aislamiento por Silos (Zero-Rebuild)**: un único código base mantenible, extensible y desacoplado de la identidad de cada comercio.
 
----
-
-## 📝 Licencia
-
-Este proyecto es propiedad de **NorthCode**. Se otorga una licencia de uso perpetua a los clientes finales, manteniendo el código abierto para fines de portafolio y mejora comunitaria.
-
----
-
-Desarrollado con ❤️ por **[NorthCode](https://northcode-uy.com/)** — Artigas / Salto, Uruguay.
-
+© 2026 **VetCore Platform** — Desarrollado por **[NorthCode](https://northcode-uy.com/)** — Artigas / Salto, Uruguay.

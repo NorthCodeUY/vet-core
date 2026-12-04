@@ -2,60 +2,59 @@
 
 # 🏢 VetCore Admin Portal (`apps/admin-portal`)
 
-Suite administrativa multiplataforma (**Web, Linux Desktop y Mobile**) para la plataforma SaaS **VetCore**. Desarrollada con **[Flutter](https://flutter.dev)** (Dart 3) bajo los principios de **Clean Architecture**, separación estricta **Screen + Handler**, modularización **Feature-First** y **Aislamiento Multi-Tenant en Silos (Zero Hardcoding)**.
+Suite administrativa multiplataforma (**Web / PWA, Linux Desktop y Mobile**) para la plataforma SaaS **VetCore**. Desarrollada con **[Flutter](https://flutter.dev)** (Dart `>=3.4.0 <4.0.0`, ver [`pubspec.yaml`](pubspec.yaml)) bajo separación **Screen + Handler**, modularización **Feature-First** y **Aislamiento Multi-Tenant en Silos (Zero Hardcoding)**.
 
-Permite a los administradores de cada comercio gestionar de forma reactiva su vitrina digital, catálogo de productos, control de stock, variantes físicas (SKUs), cálculo automático de márgenes financieros y parametrización operativa en tiempo real contra su propio silo backend de FastAPI.
+Permite a los administradores de cada comercio gestionar su catálogo, visibilidad en vitrina, stock por producto y por variante (SKU), carga de imágenes hacia Cloudflare R2 (con cámara, galería y recorte 1:1), cálculo reactivo de margen financiero, taxonomía de categorías y subcategorías, códigos QR, vista previa fiel de tienda pública y sugerencias de catálogo asistidas por IA contra su silo backend de FastAPI.
+
+---
+
+## 🛠️ Stack Tecnológico y Paquetes ([`pubspec.yaml`](pubspec.yaml))
+
+* **Framework y Localización:** [Flutter SDK](https://flutter.dev) con [`flutter_localizations`](https://api.flutter.dev/flutter/flutter_localizations/flutter_localizations-library.html) configurado en `Locale('es', 'ES')` dentro de [`VetCoreAdminApp`](lib/main.dart#L39-L108).
+* **Red e HTTP:** [`dio`](https://pub.dev/packages/dio) (`^5.11.1`) encapsulado en [`ApiClient`](lib/network/api_client.dart#L16-L136) e interceptado por [`AuthInterceptor`](lib/network/interceptors/auth_interceptor.dart#L15-L78).
+* **Seguridad y Persistencia:** [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) (`^11.2.0`) para el JWT (`auth_access_token`) y [`shared_preferences`](https://pub.dev/packages/shared_preferences) (`^2.5.6`) para recordar el último usuario (`auth_last_username`).
+* **Multimedia, Cámara y Recorte:** [`image_picker`](https://pub.dev/packages/image_picker) (`^1.2.4`), [`camera`](https://pub.dev/packages/camera) (`^0.11.0+2`), [`crop_your_image`](https://pub.dev/packages/crop_your_image) (`^2.0.0`), [`image`](https://pub.dev/packages/image) (`^4.5.4`), [`cached_network_image`](https://pub.dev/packages/cached_network_image) (`^4.0.3`) y [`flutter_svg`](https://pub.dev/packages/flutter_svg) (`^2.3.0`).
+* **Códigos QR:** [`qr_flutter`](https://pub.dev/packages/qr_flutter) (`^4.1.0`) usado en [`ProductQrDialog`](lib/widgets/product_qr_dialog.dart#L18-L50).
+* **Estado y Enrutamiento (Declarados en [`pubspec.yaml`](pubspec.yaml)):** [`flutter_riverpod`](https://pub.dev/packages/flutter_riverpod) (`^3.4.3`), [`provider`](https://pub.dev/packages/provider) (`^6.1.5+1`) y [`go_router`](https://pub.dev/packages/go_router) (`^18.1.0`). *(Nota: la navegación actual se resuelve mediante [`Navigator`](https://api.flutter.dev/flutter/widgets/Navigator-class.html) + [`IndexedStack`](https://api.flutter.dev/flutter/widgets/IndexedStack-class.html) en [`DashboardHandler`](lib/screens/dashboard_handler.dart#L19-L99)).*
+* **Calidad Estática:** [`flutter_lints`](https://pub.dev/packages/flutter_lints) (`^4.0.0`) configurado en [`analysis_options.yaml`](analysis_options.yaml).
 
 ---
 
 ## 🏛️ Arquitectura del Sistema
 
-La arquitectura está diseñada para desacoplar completamente el código fuente de cualquier dato específico del cliente (branding, colores, módulos habilitados o URLs de backend).
-
 ### 1. Visión General Multi-Tenant y Aislamiento en Silos
-
-<!-- apps/admin-portal/README.md 
-
-
-
-me gustaira que cuado ase mension a un metodo o au un pakete que sea un ipervinculo creo que tenes toda la estructura de el codigo como para hace eo 
-
-
-
--->
 
 ```mermaid
 flowchart TD
-    subgraph ConfigSource["Single Source of Truth (Raíz del Repositorio)"]
+    subgraph ConfigSource["Single Source of Truth (clients/)"]
         ClientConfig["clients/<tenant>/config_admin.json (JSONC)"]
         ClientLogo["clients/<tenant>/assets/logo.png"]
     end
 
-    subgraph SyncTool["Orquestación & Inyección en Caliente"]
-        Script["run_admin.sh (Compila JSONC -> JSON estricto)"]
-        DockerVol["Docker Compose (Montaje de volúmenes en runtime)"]
+    subgraph SyncTool["Orquestación & Inyección en Runtime"]
+        Script["run_admin.sh (JSONC -> JSON estricto + PWA icons)"]
+        DockerVol["docker-compose.yml (Montaje :ro en runtime)"]
     end
 
     subgraph FlutterApp["Flutter Admin Portal (apps/admin-portal)"]
         direction TB
-        Bootstrap["main.dart / WidgetsFlutterBinding"]
+        Bootstrap["main() -> WidgetsFlutterBinding"]
         TConfig["TenantConfig.loadFromAssets()"]
-        ThemeGen["Material 3 ThemeData (ColorScheme.fromSeed)"]
-        
+        ThemeGen["Material 3 ThemeData + AppStatusColors"]
+
         subgraph Layers["Arquitectura en Capas"]
-            UI["Capa UI (Screen + Handler)"]
-            Repo["Capa Repositorios (Auth / Product)"]
-            Net["Capa Red (ApiClient / Dio + AuthInterceptor)"]
-            Storage["Persistencia (SecureStorage + SharedPreferences)"]
+            UI["Pantallas & Handlers (Screen + Handler)"]
+            Repo["Repositorios (Auth / Product / Subcategory / AI)"]
+            Net["Red (ApiClient / Dio + AuthInterceptor)"]
+            Storage["Persistencia (FlutterSecureStorage + SharedPreferences)"]
         end
     end
 
-    subgraph Backends["Silos Backend Independientes"]
-        Proxy["NGINX Reverse Proxy (:8090 / :80)"]
-        FastAPIVet["FastAPI Silo: Veterinaria (:8001)"]
-        FastAPIFlor["FastAPI Silo: Flor de Loto (:8000)"]
-        DBVet[("PostgreSQL Silo Vet")]
-        DBFlor[("PostgreSQL Silo Flor")]
+    subgraph Backends["Silos Backend Independientes (northcode-net)"]
+        Proxy["NGINX Proxy (:8090 / :8091 / :8093 -> :80)"]
+        FastAPIVet["backend_vet_beltramelli:8001"]
+        FastAPIEco["backend_ecopercha:8001"]
+        FastAPIApj["backend_apjoyas:8001"]
     end
 
     ClientConfig --> Script
@@ -71,52 +70,44 @@ flowchart TD
     Net <--> Storage
     Net --> Proxy
     Proxy --> FastAPIVet
-    Proxy --> FastAPIFlor
-    FastAPIVet --> DBVet
-    FastAPIFlor --> DBFlor
+    Proxy --> FastAPIEco
+    Proxy --> FastAPIApj
 ```
 
----
-
-
-
-
-### 2. Flujo de Datos Arquitectónico por Capas
-
-El portal implementa una separación estricta de responsabilidades en 4 capas desacopladas:
+### 2. Flujo de Datos por Capas
 
 ```mermaid
 flowchart LR
     subgraph ViewLayer["1. Capa de Presentación (UI)"]
-        Screen["*_screen.dart (Widgets Puros Declarativos)"]
-        Handler["*_handler.dart (Controlador de Estado y Ciclo de Vida)"]
+        Screen["*_screen.dart (StatelessWidget)"]
+        Handler["*_handler.dart (StatefulWidget)"]
     end
 
-    subgraph RepoLayer["2. Capa de Dominio / Repositorio"]
-        Repository["*Repository (Ej: ProductRepository, AuthRepository)"]
-        Models["Modelos Tipados (Product, Variant, Category, TokenResponse)"]
+    subgraph RepoLayer["2. Capa de Repositorios y Modelos"]
+        Repository["AuthRepository / ProductRepository / SubcategoryRepository / AiAssistantRepository"]
+        Models["Product, ProductVariant, Category, Subcategory, AuthSession"]
     end
 
     subgraph NetworkLayer["3. Capa de Red e Infraestructura"]
-        Client["ApiClient (Instancia Dio centralizada)"]
-        AuthInt["AuthInterceptor (Inyector Bearer Token + 401 Handler)"]
+        Env["AppEnvironment.apiUrl"]
+        Client["ApiClient (Dio)"]
+        AuthInt["AuthInterceptor (Bearer + 401)"]
     end
 
-    subgraph SiloLayer["4. Silo Backend Externo"]
-        FastAPI["FastAPI Backend (/api/...)"]
-        StorageEngine[("PostgreSQL")]
+    subgraph SiloLayer["4. Silo Backend FastAPI"]
+        FastAPI["FastAPI (/api/... y /static|uploads|media/)"]
+        StorageEngine[("PostgreSQL + Cloudflare R2")]
     end
 
-    Screen <-->|Eventos / Callbacks| Handler
-    Handler -->|Solicita Casos de Uso| Repository
-    Repository -->|Serializa / Deserializa| Models
-    Repository -->|Peticiones HTTP genéricas| Client
-    Client -->|Pasa por| AuthInt
-    AuthInt -->|Llamada HTTP con JWT| FastAPI
+    Screen <-->|Props / Callbacks| Handler
+    Handler -->|Casos de Uso| Repository
+    Repository -->|fromJson / Payload| Models
+    Repository -->|GET / POST / PUT / PATCH / DELETE| Client
+    Env --> Client
+    Client -->|Interceptado por| AuthInt
+    AuthInt -->|HTTP + JWT| FastAPI
     FastAPI --> StorageEngine
 ```
-
----
 
 ### 3. Ciclo de Autenticación y Restauración de Sesión
 
@@ -129,37 +120,37 @@ sequenceDiagram
     participant AR as AuthRepository
     participant SS as FlutterSecureStorage
     participant SP as SharedPreferences
-    participant API as Silo FastAPI
+    participant API as FastAPI (/api/auth/token)
     participant DH as DashboardHandler
 
-    LH->>AR: checkAuth()
+    LH->>AR: hasActiveSession()
     AR->>SS: read('auth_access_token')
-    alt Token válido en disco
+    alt JWT existente y no expirado (_isJwtExpired == false)
         SS-->>AR: Retorna JWT
         AR-->>LH: true
-        LH->>DH: pushReplacement(DashboardHandler)
+        LH->>DH: Navigator.pushReplacement(DashboardHandler)
     else Sin token o expirado
-        SS-->>AR: null
+        SS-->>AR: null / expirado (delete)
         AR-->>LH: false
         LH->>AR: getLastUsername()
-        AR->>SP: get('last_authenticated_user')
-        SP-->>AR: correo@previo.com
-        AR-->>LH: Pre-popula email
-        LH->>LS: Renderiza formulario de Login
+        AR->>SP: getString('auth_last_username')
+        SP-->>AR: usuario@comercio.com
+        AR-->>LH: Pre-popula _userController
+        LH->>LS: Renderiza LoginScreen (AutofillGroup)
         Admin->>LS: Ingresa credenciales y envía
-        LS->>LH: onLogin(email, password)
-        LH->>AR: login(email, password)
-        AR->>API: POST /api/auth/token (OAuth2 form-data)
+        LS->>LH: onSubmit (_submitForm)
+        LH->>AR: login(LoginCredentials)
+        AR->>API: POST /api/auth/token (form-url-encoded)
         alt Credenciales Válidas
             API-->>AR: 200 OK + access_token
             AR->>SS: write('auth_access_token', token)
-            AR->>SP: set('last_authenticated_user', email)
-            AR-->>LH: TokenResponse
-            LH->>DH: pushReplacement(DashboardHandler)
+            AR->>SP: setString('auth_last_username', username)
+            AR-->>LH: AuthSession
+            LH->>DH: Navigator.pushReplacement(DashboardHandler)
         else Error de Credenciales
-            API-->>AR: 401 Unauthorized / 400 Bad Request
-            AR-->>LH: Lanza excepción amigable
-            LH->>LS: Muestra Banner/SnackBar de error
+            API-->>AR: 401 / 400 + detail
+            AR-->>LH: Lanza Exception
+            LH->>LS: Muestra SnackBar de error
         end
     end
 ```
@@ -168,286 +159,210 @@ sequenceDiagram
 
 ## 💡 Principios Arquitectónicos Clave
 
-1. **Zero Hardcoding (100% Agnóstico):**
-   - No existen nombres de marcas, títulos fijos, URLs base o códigos de color hexadecimales cableados en los widgets.
-   - Toda la identidad cromática se genera en tiempo de ejecución a través del árbol de contexto mediante `Theme.of(context).colorScheme` y [Material 3 Dynamic Theming](https://docs.flutter.dev/ui/design/material).
-2. **Single Source of Truth (`clients/`):**
-   - La identidad visual, los módulos operativos activos (`admin_modules`) y las reglas de negocio provienen exclusivamente del archivo `clients/<tenant>/config_admin.json` y los assets institucionales del cliente.
-3. **Resolución de Red Desacoplada:**
-   - La aplicación no asume un host fijo:
-     - En **Desarrollo Local**: Consume la variable de entorno `--dart-define=API_URL="http://localhost:PORT"`.
-     - En **Web Producción (Docker)**: La URL base se resuelve como ruta relativa vacía `""`, permitiendo que el tráfico `/api/` sea delegado al proxy inverso de NGINX hacia el nombre de contenedor del backend en la red compartida `northcode-net`.
-4. **Patrón Screen + Handler:**
-   - `*_screen.dart`: Widgets declarativos e inmutables (`StatelessWidget`). No realizan llamadas directas a APIs ni instancian repositorios; reciben datos y disparan callbacks.
-   - `*_handler.dart`: Controladores con estado mutable (`StatefulWidget`). Administran controladores de texto (`TextEditingController`), ciclo de vida (`initState`, `dispose`), validación de formularios y orquestación con la capa de repositorios.
-5. **Persistencia Híbrida de Sesión:**
-   - [FlutterSecureStorage](https://pub.dev/packages/flutter_secure_storage): Cifra en almacenamiento nativo seguro (KeyStore en Android, Keychain en iOS/macOS, Web Crypto API en Web) el Bearer JWT.
-   - [SharedPreferences](https://pub.dev/packages/shared_preferences): Almacena metadatos no sensibles como el último correo autenticado para habilitar autocompletado y acelerar el reingreso.
+1. **Zero Hardcoding e Identidad Dinámica:**
+   - Al arrancar, [`main()`](lib/main.dart#L24-L33) invoca [`TenantConfig.loadFromAssets()`](lib/config/tenant_config.dart#L28-L37) para hidratar `assets/tenant/config.json`, combinando `features` y `admin_modules` en [`TenantConfig.fromJson()`](lib/config/tenant_config.dart#L39-L56) (incluyendo [`TenantFeatures.hasAiAssistant`](lib/config/tenant_config.dart#L122)). Si el archivo falla o falta, aplica [`TenantConfig.fallback()`](lib/config/tenant_config.dart#L58-L77).
+   - [`VetCoreAdminApp`](lib/main.dart#L39-L108) genera un [`ThemeData`](https://api.flutter.dev/flutter/material/ThemeData-class.html) Material 3 dinámico con [`ColorScheme.fromSeed`](https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html) y registra la extensión [`AppStatusColors`](lib/config/app_colors.dart#L13-L76) (`success`, `successContainer`, `whatsapp`). Los widgets resuelven colores mediante `Theme.of(context).colorScheme`, [`AppStatusColors.of(context)`](lib/config/app_colors.dart#L40-L41) y los helpers [`AppColors.ofPrimary()`](lib/config/app_colors.dart#L123-L136).
+   - *(Nota: [`run_admin.sh`](run_admin.sh#L93-L116) es el responsable de sanitizar los comentarios JSONC de `config_admin.json` hacia JSON estricto en `assets/tenant/config.json` antes de ejecutar o compilar Flutter).*
+
+2. **Resolución de Red Desacoplada ([`AppEnvironment`](lib/config/app_environment.dart#L7-L64)):**
+   - [`AppEnvironment.apiUrl`](lib/config/app_environment.dart#L22-L42) resuelve la URL base del backend en este orden:
+     1. `--dart-define=API_URL=...` explícito (Desktop, Mobile o túnel HTTPS).
+     2. Cadena vacía `""` cuando `kIsWeb && kReleaseMode` y **no** se definió `API_PORT` (producción detrás del proxy inverso de NGINX).
+     3. En Web con `kIsWeb` activo (`localhost`, LAN o VPN WireGuard), construye `Uri.base.scheme://Uri.base.host:<API_PORT>` (por defecto `8001`).
+     4. Fallback nativo `http://127.0.0.1:<API_PORT>`.
+   - [`AppEnvironment.resolveMediaUrl()`](lib/config/app_environment.dart#L49-L62) conserva URLs absolutas (`http://` / `https://` de R2/S3) y antepone `apiUrl` cuando llegan rutas relativas (`/static/...`).
+
+3. **Patrón Screen + Handler:**
+   - `*_screen.dart`: `StatelessWidget` declarativos que reciben estado inmutable y emiten callbacks (sin importar [`dio`](https://pub.dev/packages/dio) ni instanciar repositorios).
+   - `*_handler.dart`: `StatefulWidget` que administran ciclo de vida (`initState`, `dispose`), validaciones, debouncers y mutaciones vía repositorios.
+
+4. **Persistencia Híbrida de Sesión y Validación JWT ([`AuthRepository`](lib/repositories/auth_repository.dart#L17-L143)):**
+   - [`AuthRepository.hasActiveSession()`](lib/repositories/auth_repository.dart#L74-L90) lee el token desde [`FlutterSecureStorage`](https://pub.dev/packages/flutter_secure_storage) (`auth_access_token`) y evalúa localmente el claim `exp` mediante [`_isJwtExpired()`](lib/repositories/auth_repository.dart#L122-L142) con un margen de seguridad de 30 segundos.
+   - [`AuthRepository.getLastUsername()`](lib/repositories/auth_repository.dart#L102-L105) recupera el último usuario desde [`SharedPreferences`](https://pub.dev/packages/shared_preferences) (`auth_last_username`) para precargar [`LoginHandler`](lib/screens/login_handler.dart#L71-L88).
 
 ---
 
-## 📂 Estructura de Directorios del Portal
+## 🌐 Contrato HTTP y Endpoints Consumidos ([`ApiEndpoints`](lib/network/api_endpoints.dart#L10-L120))
 
-Estructura modular del proyecto en [apps/admin-portal/](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal):
+Todas las peticiones pasan por [`ApiClient`](lib/network/api_client.dart#L16-L136) (timeouts de `10s`, `LogInterceptor` activo solo en `kDebugMode`) y [`AuthInterceptor`](lib/network/interceptors/auth_interceptor.dart#L15-L78):
 
+| Módulo | Método / Endpoint | Consumidor | Descripción |
+| :--- | :--- | :--- | :--- |
+| **Auth** | `POST /api/auth/token` | [`AuthRepository.login()`](lib/repositories/auth_repository.dart#L43-L68) | Login OAuth2 (`x-www-form-urlencoded`) que devuelve [`AuthSession`](lib/models/auth_models.dart#L20-L35). |
+| **Productos** | `GET /api/productos/admin/listado` | [`ProductRepository.getProducts()`](lib/repositories/product_repository.dart#L185-L213) | Listado paginado (`skip`, `limit`, `search`, `cat_id`) para inventario y [`getVariantHistory()`](lib/repositories/product_repository.dart#L42-L70). |
+| **Búsqueda** | `GET /api/productos/admin/filtrados` | [`ProductRepository.searchAdminProducts()`](lib/repositories/product_repository.dart#L252-L278) | Búsqueda administrativa irrestricta (incluye inactivos, ocultos y sin stock). |
+| **CRUD Prod.** | `POST /api/productos` · `PUT /api/productos/{id}` | [`createProduct()`](lib/repositories/product_repository.dart#L508-L519) · [`updateProduct()`](lib/repositories/product_repository.dart#L525-L541) | Alta y actualización integral; [`_buildProductPayload()`](lib/repositories/product_repository.dart#L588-L625) envía `imagenes: List<String>`, `subcategorias_ids` y `variantes`. |
+| **Stock/Vitrina** | `PATCH /api/productos/{id}/vitrina` · `PUT /api/productos/{id}` | [`toggleShowcaseVisibility()`](lib/repositories/product_repository.dart#L545-L559) · [`updateProductStockAndPrice()`](lib/repositories/product_repository.dart#L562-L583) | Alternancia rápida de visibilidad y edición puntual de stock/precio. |
+| **Baja Prod.** | `DELETE /api/productos/{id}?permanente=bool` | [`ProductRepository.deleteProduct()`](lib/repositories/product_repository.dart#L449-L474) | Baja lógica (`permanente=false`) o borrado físico (`permanente=true`, maneja `409 Conflict`). |
+| **Imágenes R2** | `POST /api/productos/upload-imagen` | [`ProductRepository.uploadProductImage()`](lib/repositories/product_repository.dart#L76-L132) | Subida multipart (`JPG`/`PNG`/`WEBP` ≤ 5 MB) forzando `DioMediaType` para Cloudflare R2. |
+| **Código QR** | `GET /api/productos/{id}/qr` | [`ProductRepository.getProductQrData()`](lib/repositories/product_repository.dart#L149-L178) | Payload QR de vitrina y código interno con fallback local (`barcode` o `PROD-{id}`). |
+| **Categorías** | `GET`/`POST /api/categorias` · `PUT`/`DELETE /api/categorias/{id}` · `PATCH /api/categorias/reordenar` | [`getCategories()`](lib/repositories/product_repository.dart#L287-L308), [`createCategory()`](lib/repositories/product_repository.dart#L333-L351), [`updateCategory()`](lib/repositories/product_repository.dart#L354-L373), [`reorderCategories()`](lib/repositories/product_repository.dart#L376-L410), [`deleteCategory()`](lib/repositories/product_repository.dart#L413-L424) | Administración integral de categorías y su orden en storefront (fallback por `PUT` si `PATCH /reordenar` devuelve 404/405). |
+| **Subcategorías** | `GET`/`POST /api/subcategorias` · `GET`/`PUT`/`DELETE /api/subcategorias/{id}` | [`SubcategoryRepository`](lib/repositories/subcategory_repository.dart#L13-L148) | CRUD con discriminador [`SubcategoryIconType`](lib/models/product/subcategory_model.dart#L7-L29) (`ICONO` \| `IMAGEN`). |
+| **Asistente IA** | `POST /api/ia/sugerir-producto` | [`AiAssistantRepository.suggestProduct()`](lib/repositories/ai_assistant_repository.dart#L73-L119) | Devuelve [`ProductAiSuggestion`](lib/repositories/ai_assistant_repository.dart#L9-L29) (3 nombres y descripción sugerida). |
 
+*(Nota: `orders`, `orderById` y `businessSettings` están declarados en [`ApiEndpoints`](lib/network/api_endpoints.dart#L108-L118) como contratos reservados para futuros módulos).*
 
-
+---
 
 ## 📂 Mapa Arquitectónico del Proyecto
 
 Haga clic en cualquier enlace para inspeccionar el archivo o módulo correspondiente:
 
-<!-- apps/admin-portal/ -->
-
-
-* 📁 **[clients/](../../clients/)** *(Silos de configuración y assets por cliente)*
-  * 📁 **[veterinariabeltrameli/](../../clients/veterinariabeltrameli/)** *(Cliente Veterinaria con backend activo)*
-    * 📁 **[assets/](../../clients/veterinariabeltrameli/assets/)** *(Isotipo oficial y recursos gráficos)*
-    * 📄 [config_admin.json](../../clients/veterinariabeltrameli/config_admin.json) *(Configuración operativa del panel y temas)*
-    * 📄 [config.json](../../clients/veterinariabeltrameli/config.json) *(Configuración de la tienda pública React)*
-  * 📁 **[_template/](../../clients/_template/)** *(Plantilla agnóstica para clonar nuevos comercios)*
-    * 📁 **[assets/](../../clients/_template/assets/)** *(Placeholders de logotipos e isotipos)*
-    * 📄 [config_admin.json](../../clients/_template/config_admin.json) *(Esquema maestro de administración)*
+* 📁 **[clients/](../../clients/)** *(Silos de configuración por cliente — [Manual Maestro](../../clients/README.md))*
+  * 📁 **[veterinariabeltrameli/](../../clients/veterinariabeltrameli/)** → [config_admin.json](../../clients/veterinariabeltrameli/config_admin.json) | [config.json](../../clients/veterinariabeltrameli/config.json)
+  * 📁 **[ecopercha/](../../clients/ecopercha/)** → [config_admin.json](../../clients/ecopercha/config_admin.json) | [manifest.json](../../clients/ecopercha/manifest.json) | [pwa_icons/](../../clients/ecopercha/pwa_icons/)
+  * 📁 **[apjoyas/](../../clients/apjoyas/)** → [config_admin.json](../../clients/apjoyas/config_admin.json) | [config.json](../../clients/apjoyas/config.json)
+  * 📁 **[malandrobarber/](../../clients/malandrobarber/)** | **[flordeloto/](../../clients/flordeloto/)**
+  * 📁 **[_template/](../../clients/_template/)** → [config_admin.json](../../clients/_template/config_admin.json)
 * 📁 **apps/admin-portal/** *(Código fuente Portal Administrativo Flutter)*
-  * 📄 [README.md](README.md) *(Documentación técnica centralizada del módulo)*
-  * 📄 [dockerfile](dockerfile) *(Compilación multi-stage: Flutter Web -> NGINX Alpine)* 
-  * 📄 [docker-compose.yml](docker-compose.yml) *(Orquestador multi-contenedor con red northcode-net)*
-  * 📄 [nginx.conf.template](nginx.conf.template) *(Plantilla NGINX con proxy dinámico ${BACKEND_HOST} y SPA routing)*
-  * 📄 [run_admin.sh](run_admin.sh) *(Orquestador CLI local para resolución de puertos y hot-reload)*
-  * 📄 [pubspec.yaml](pubspec.yaml) *(Manifiesto de dependencias Dart 3 y assets del tenant)*
-  * 📄 [pubspec.lock](pubspec.lock) *(Bloqueo de árbol de versiones de paquetes Dart)* 
-  * 📄 [analysis_options.yaml](analysis_options.yaml) *(Reglas de linter y análisis estático estricto)* 
-  * 📄 [devtools_options.yaml](devtools_options.yaml) *(Preferencias locales de Flutter DevTools)* 
-  * 📄 `admin_portal.iml` *(Metadatos de proyecto para IntelliJ/Android Studio)* 
-  * 📁 **[android/](android/)** *(Runner y empaquetador nativo para Android)* 
-  * 📁 **[ios/](ios/)** *(Runner nativo CocoaPods/Xcode para iOS)* 
-  * 📁 **[linux/](linux/)** *(Runner nativo C++/GTK para Linux Desktop)* 
-  * 📁 **[web/](web/)** *(Host HTML/JS, index.html, manifest.json y PWA entrypoint)* 
-  * 📁 **[test/](test/)** *(Batería de pruebas unitarias y de widgets)* 
-  * 📁 **[assets/](assets/)**
-    * 📁 **[tenant/](assets/tenant/)** *(Inyección en caliente del comercio activo en runtime)*
-      * 📄 [config.json](assets/tenant/config.json) *(JSON estricto sanitizado sin comentarios //)*
-      * 🖼️ [logo.png](assets/tenant/logo.png) *(Logotipo oficial del comercio activo)*
+  * 📄 [README.md](README.md) *(Este documento)*
+  * 📄 [dockerfile](dockerfile) *(Multi-stage: `cirruslabs/flutter:stable` → `nginx:1.27-alpine`)*
+  * 📄 [docker-compose.yml](docker-compose.yml) *(Silos `admin-valeria`, `admin-ecopercha` y `admin-apjoyas` en `northcode-net`)*
+  * 📄 [nginx.conf.template](nginx.conf.template) *(Proxy `/api/` y `/(static|uploads|media)/` + `no-store` SPA/PWA)*
+  * 📄 [run_admin.sh](run_admin.sh) *(Orquestador CLI: sanitiza JSONC, genera íconos PWA/favicon y lanza Flutter)*
+  * 📄 [pubspec.yaml](pubspec.yaml) | 📄 [pubspec.lock](pubspec.lock) | 📄 [analysis_options.yaml](analysis_options.yaml) | 📄 [.dockerignore](.dockerignore)
+  * 📁 **[web/](web/)** (`index.html`, `manifest.json`, `favicon.png`, `icons/`) · 📁 **[android/](android/)** · 📁 **[ios/](ios/)** · 📁 **[linux/](linux/)**
+  * 📁 **[test/](test/)** → 📄 [widget_test.dart](test/widget_test.dart) *(Smoke test de [`VetCoreAdminApp`](lib/main.dart#L39-L108) con [`TenantConfig.fallback()`](lib/config/tenant_config.dart#L58-L77))*
+  * 📁 **[assets/tenant/](assets/tenant/)** → 📄 [config.json](assets/tenant/config.json) | 🖼️ [logo.png](assets/tenant/logo.png)
   * 📁 **[lib/](lib/)**
-    * 🚀 [main.dart](lib/main.dart) *(Bootstrap: Inicialización, carga de TenantConfig y Auto-Login)*
-    * 📁 **[config/](lib/config/)** *(Infraestructura runtime y personalización agnóstica)*
-      * 📄 [app_colors.dart](lib/config/app_colors.dart) *(Tokens semánticos de color y fallbacks seguros)*
-      * 📄 [app_environment.dart](lib/config/app_environment.dart) *(Captura de variables --dart-define y endpoints relativos)*
-      * 📄 [app_theme.dart](lib/config/app_theme.dart) *(Generador dinámico de ThemeData en Material 3)*
-      * 📄 [subcategory_icon_registry.dart](lib/config/subcategory_icon_registry.dart) *(Registro y mapeo de iconos dinámicos para subcategorías)*
-      * 📄 [tenant_config.dart](lib/config/tenant_config.dart) *(Parser tipado con sanitizador JSONC en memoria)*
-    * 📁 **[models/](lib/models/)** *(Entidades de dominio inmutables Pydantic <-> Dart)*
-      * 📄 [auth_models.dart](lib/models/auth_models.dart) *(Credenciales de acceso, TokenResponse y sesión JWT)*
-      * 📁 **[product/](lib/models/product/)** *(Subdominio desacoplado de catálogo - Principio SRP)*
-        * 📄 [product.dart](lib/models/product/product.dart) *(Barrel export unificado de catálogo)*
-        * 📄 [product_model.dart](lib/models/product/product_model.dart) *(Entidad maestra de producto y reglas de stock)*
-        * 📄 [product_variant_model.dart](lib/models/product/product_variant_model.dart) *(SKUs, talles/pesos, stock y precios)*
-        * 📄 [product_image_model.dart](lib/models/product/product_image_model.dart) *(Galería multimedia y marcado de portada)*
-        * 📄 [category_model.dart](lib/models/product/category_model.dart) *(Clasificación primaria del producto)*
-        * 📄 [subcategory_model.dart](lib/models/product/subcategory_model.dart) *(Clasificación secundaria y etiquetas)*
-        * 📄 [color_model.dart](lib/models/product/color_model.dart) *(Modelo de color hexadecimal para variantes)*
-    * 📁 **[network/](lib/network/)** *(Infraestructura HTTP y comunicación REST)*
-      * 📄 [api_client.dart](lib/network/api_client.dart) *(Cliente Dio centralizado con timeouts, base URL y logging)*
-      * 📄 [api_endpoints.dart](lib/network/api_endpoints.dart) *(Catálogo centralizado de rutas del backend FastAPI)*
-      * 📁 **[interceptors/](lib/network/interceptors/)**
-        * 📄 [auth_interceptor.dart](lib/network/interceptors/auth_interceptor.dart) *(Inyector automático de Bearer Token y captura de 401)*
-    * 📁 **[repositories/](lib/repositories/)** *(Capa de datos y casos de uso - Patrón Repository)*
-      * 📄 [ai_assistant_repository.dart](lib/repositories/ai_assistant_repository.dart) *(Cliente de asistencia IA para autocompletado y descripciones)*
-      * 📄 [auth_repository.dart](lib/repositories/auth_repository.dart) *(Login OAuth2, logout y persistencia segura de sesión)*
-      * 📄 [product_repository.dart](lib/repositories/product_repository.dart) *(Consumo de /api/productos/admin_todos y toggles)*
-      * 📄 [subcategory_repository.dart](lib/repositories/subcategory_repository.dart) *(Gestión CRUD de subcategorías y taxonomía)*
-    * 📁 **[screens/](lib/screens/)** *(Vistas y controladores de estado - Patrón Screen + Handler)*
-      * 📄 [catalog_screen.dart](lib/screens/catalog_screen.dart) *(Vista declarativa con listado de productos y filtros)*
-      * 📄 [catalog_handler.dart](lib/screens/catalog_handler.dart) *(Controlador reactivo de inventario y mutaciones)*
-      * 📄 [dashboard_screen.dart](lib/screens/dashboard_screen.dart) *(Layout contenedor: TopBar + Body + BottomBar)*
-      * 📄 [dashboard_handler.dart](lib/screens/dashboard_handler.dart) *(Navegación indexada con IndexedStack persistente)*
-      * 📄 [login_screen.dart](lib/screens/login_screen.dart) *(UI pura del formulario de autenticación)*
-      * 📄 [login_handler.dart](lib/screens/login_handler.dart) *(Controlador de sesión, estado de carga y JWT)*
-      * 📄 [README.MD](lib/screens/README.MD) *(Guía y arquitectura de flujos de pantallas)*
-      * 📁 **[product_form/](lib/screens/product_form/)** *(Módulo de Alta y Edición de Producto)*
-        * 📄 [product_form_screen.dart](lib/screens/product_form/product_form_screen.dart) *(Formulario maestro que ensambla las secciones)*
-        * 📄 [product_form_handler.dart](lib/screens/product_form/product_form_handler.dart) *(Cálculo de margen, validación y despacho HTTP)*
-        * 📁 **[widgets/](lib/screens/product_form/widgets/)** *(Subsecciones atómicas, modales y utilidades de formulario)*
-          * 📄 [basic_info_section.dart](lib/screens/product_form/widgets/basic_info_section.dart) *(Sección: Nombre, categoría, tags y EAN)*
-          * 📄 [camera_capture_dialog.dart](lib/screens/product_form/widgets/camera_capture_dialog.dart) *(Modal de captura directa desde cámara)*
-          * 📄 [categories_manager_dialog.dart](lib/screens/product_form/widgets/categories_manager_dialog.dart) *(Modal de administración y reordenamiento de categorías)*
-          * 📄 [descarte_image_cropper_dialog.dart](lib/screens/product_form/widgets/descarte_image_cropper_dialog.dart) *(Recortador de imagen - Versión descartada)*
-          * 📄 [descarte-v2image_cropper_dialog.dart](lib/screens/product_form/widgets/descarte-v2image_cropper_dialog.dart) *(Recortador de imagen - Iteración v2 descartada)*
-          * 📄 [form_section_card.dart](lib/screens/product_form/widgets/form_section_card.dart) *(Tarjeta contenedora reutilizable con título y acciones de cabecera)*
-          * 📄 [gallery_picker_section.dart](lib/screens/product_form/widgets/gallery_picker_section.dart) *(Sección: Portada y selector de fotografías)*
-          * 📄 [image_cropper_dialog.dart](lib/screens/product_form/widgets/image_cropper_dialog.dart) *(Modal interactivo de recorte y encuadre 1:1)*
-          * 📄 [inventory_stock_section.dart](lib/screens/product_form/widgets/inventory_stock_section.dart) *(Sección: Stock actual y punto de pedido)*
-          * 📄 [pricing_finance_section.dart](lib/screens/product_form/widgets/pricing_finance_section.dart) *(Sección: Precio PVP, costo y margen reactivo)*
-          * 📄 [product_ai_suggest_sheet.dart](lib/screens/product_form/widgets/product_ai_suggest_sheet.dart) *(Bottom sheet de sugerencias generadas por IA)*
-          * 📄 [showcase_switches_section.dart](lib/screens/product_form/widgets/showcase_switches_section.dart) *(Sección: Banderas booleanas de vitrina)*
-          * 📄 [subcategories_selector.dart](lib/screens/product_form/widgets/subcategories_selector.dart) *(Selector dinámico multi-tag de subcategorías)*
-          * 📄 [subcategory_form_dialog.dart](lib/screens/product_form/widgets/subcategory_form_dialog.dart) *(Modal de alta rápida de subcategorías)*
-          * 📄 [variant_form_dialog.dart](lib/screens/product_form/widgets/variant_form_dialog.dart) *(Modal de edición y creación de variantes/SKU)*
-          * 📄 [variants_editor_section.dart](lib/screens/product_form/widgets/variants_editor_section.dart) *(Sección: Editor dinámico de SKUs y variantes)*
-    * 📁 **[services/](lib/services/)** *(Servicios transversales de aplicación)*
-      * 📄 [auth_service.dart](lib/services/auth_service.dart) *(Servicio de persistencia y sesión)*
-      * 📁 **[pwa/](lib/services/pwa/)** *(Gestión de ciclo de vida e instalación PWA)*
-        * 📄 [pwa_service.dart](lib/services/pwa/pwa_service.dart) *(Contrato abstracto unificado del servicio PWA)*
-        * 📄 [pwa_service_stub.dart](lib/services/pwa/pwa_service_stub.dart) *(Implementación no-op para plataformas nativas Mobile/Desktop)*
-        * 📄 [pwa_service_web.dart](lib/services/pwa/pwa_service_web.dart) *(Implementación web para BeforeInstallPromptEvent)*
-    * 📁 **[widgets/](lib/widgets/)** *(Componentes visuales transversales reutilizables)*
-      * 📄 [dashboard_bottom_bar.dart](lib/widgets/dashboard_bottom_bar.dart) *(Barra inferior táctil: Inventario, Alta, Cajas)*
-      * 📄 [dashboard_top_bar.dart](lib/widgets/dashboard_top_bar.dart) *(Barra superior con imagotipo, título y perfil)*
-      * 📄 [descarte-widgets.html](lib/widgets/descarte-widgets.html) *(Boceto estático legacy de componentes)*
-      * 📄 [metrics_header.dart](lib/widgets/metrics_header.dart) *(KPIs de inventario: Total, Vitrina, Críticos, Pausados)*
-      * 📄 [product_card_item.dart](lib/widgets/product_card_item.dart) *(Tarjeta de producto con carrusel, badges y acciones)*
-      * 📄 [product_qr_dialog.dart](lib/widgets/product_qr_dialog.dart) *(Modal generador de código QR por SKU/producto)*
-      * 📄 [product_store_preview_dialog.dart](lib/widgets/product_store_preview_dialog.dart) *(Modal de vista previa embebida de la vitrina pública)*
-      * 📄 [pwa_status_banner.dart](lib/widgets/pwa_status_banner.dart) *(Banner de aviso de instalación/actualización PWA)*
-      * 📄 [search_and_filters.dart](lib/widgets/search_and_filters.dart) *(Buscador en tiempo real y chips de segmentación)*
-
-
-
-
-
+    * 🚀 [main.dart](lib/main.dart) *(Bootstrap [`main()`](lib/main.dart#L24-L33) y [`VetCoreAdminApp`](lib/main.dart#L39-L108))*
+    * 📁 **[config/](lib/config/)**
+      * 📄 [app_colors.dart](lib/config/app_colors.dart) *([`AppStatusColors`](lib/config/app_colors.dart#L13-L76) y [`AppColors`](lib/config/app_colors.dart#L91-L137))*
+      * 📄 [app_environment.dart](lib/config/app_environment.dart) *([`AppEnvironment`](lib/config/app_environment.dart#L7-L64): `apiUrl` y `resolveMediaUrl()`)*
+      * 📄 [app_theme.dart](lib/config/app_theme.dart) *([`AppTheme`](lib/config/app_theme.dart#L9-L87) — tema auxiliar legacy)*
+      * 📄 [subcategory_icon_registry.dart](lib/config/subcategory_icon_registry.dart) *([`SubcategoryIconRegistry`](lib/config/subcategory_icon_registry.dart#L31-L71): mapeo Lucide ↔ Material)*
+      * 📄 [tenant_config.dart](lib/config/tenant_config.dart) *([`TenantConfig`](lib/config/tenant_config.dart#L10-L78), [`TenantTheme`](lib/config/tenant_config.dart#L80-L115), [`TenantFeatures`](lib/config/tenant_config.dart#L117-L143))*
+    * 📁 **[models/](lib/models/)**
+      * 📄 [auth_models.dart](lib/models/auth_models.dart) *([`LoginCredentials`](lib/models/auth_models.dart#L4-L17) y [`AuthSession`](lib/models/auth_models.dart#L20-L35))*
+      * 📁 **[product/](lib/models/product/)**
+        * 📄 [product.dart](lib/models/product/product.dart) *(Barrel export)*
+        * 📄 [product_model.dart](lib/models/product/product_model.dart) *([`Product`](lib/models/product/product_model.dart#L13-L245))*
+        * 📄 [product_variant_model.dart](lib/models/product/product_variant_model.dart) *([`ProductVariant`](lib/models/product/product_variant_model.dart#L10-L127))*
+        * 📄 [product_image_model.dart](lib/models/product/product_image_model.dart) *([`ProductImage`](lib/models/product/product_image_model.dart))*
+        * 📄 [category_model.dart](lib/models/product/category_model.dart) *([`Category`](lib/models/product/category_model.dart#L8-L62))*
+        * 📄 [subcategory_model.dart](lib/models/product/subcategory_model.dart) *([`Subcategory`](lib/models/product/subcategory_model.dart#L37-L142) y [`SubcategoryIconType`](lib/models/product/subcategory_model.dart#L7-L29))*
+        * 📄 [color_model.dart](lib/models/product/color_model.dart) *([`ProductColor`](lib/models/product/color_model.dart))*
+    * 📁 **[network/](lib/network/)**
+      * 📄 [api_client.dart](lib/network/api_client.dart) *([`ApiClient`](lib/network/api_client.dart#L16-L136))*
+      * 📄 [api_endpoints.dart](lib/network/api_endpoints.dart) *([`ApiEndpoints`](lib/network/api_endpoints.dart#L10-L120))*
+      * 📁 **[interceptors/](lib/network/interceptors/)** → 📄 [auth_interceptor.dart](lib/network/interceptors/auth_interceptor.dart) *([`AuthInterceptor`](lib/network/interceptors/auth_interceptor.dart#L15-L78))*
+    * 📁 **[repositories/](lib/repositories/)**
+      * 📄 [auth_repository.dart](lib/repositories/auth_repository.dart) *([`AuthRepository`](lib/repositories/auth_repository.dart#L17-L143))*
+      * 📄 [product_repository.dart](lib/repositories/product_repository.dart) *([`ProductRepository`](lib/repositories/product_repository.dart#L20-L653))*
+      * 📄 [subcategory_repository.dart](lib/repositories/subcategory_repository.dart) *([`SubcategoryRepository`](lib/repositories/subcategory_repository.dart#L13-L148))*
+      * 📄 [ai_assistant_repository.dart](lib/repositories/ai_assistant_repository.dart) *([`AiAssistantRepository`](lib/repositories/ai_assistant_repository.dart#L32-L141))*
+    * 📁 **[screens/](lib/screens/)** ([`README.MD`](lib/screens/README.MD))
+      * 📄 [login_handler.dart](lib/screens/login_handler.dart) | [login_screen.dart](lib/screens/login_screen.dart)
+      * 📄 [dashboard_handler.dart](lib/screens/dashboard_handler.dart) | [dashboard_screen.dart](lib/screens/dashboard_screen.dart)
+      * 📄 [catalog_handler.dart](lib/screens/catalog_handler.dart) | [catalog_screen.dart](lib/screens/catalog_screen.dart)
+      * 📁 **[product_form/](lib/screens/product_form/)** ([`product_form_handler.dart`](lib/screens/product_form/product_form_handler.dart) | [`product_form_screen.dart`](lib/screens/product_form/product_form_screen.dart))
+        * 📁 **[widgets/](lib/screens/product_form/widgets/)** → [basic_info_section.dart](lib/screens/product_form/widgets/basic_info_section.dart) | [gallery_picker_section.dart](lib/screens/product_form/widgets/gallery_picker_section.dart) | [pricing_finance_section.dart](lib/screens/product_form/widgets/pricing_finance_section.dart) | [inventory_stock_section.dart](lib/screens/product_form/widgets/inventory_stock_section.dart) | [showcase_switches_section.dart](lib/screens/product_form/widgets/showcase_switches_section.dart) | [variants_editor_section.dart](lib/screens/product_form/widgets/variants_editor_section.dart) | [subcategories_selector.dart](lib/screens/product_form/widgets/subcategories_selector.dart) | [form_section_card.dart](lib/screens/product_form/widgets/form_section_card.dart) | [camera_capture_dialog.dart](lib/screens/product_form/widgets/camera_capture_dialog.dart) | [image_cropper_dialog.dart](lib/screens/product_form/widgets/image_cropper_dialog.dart) | [categories_manager_dialog.dart](lib/screens/product_form/widgets/categories_manager_dialog.dart) | [subcategory_form_dialog.dart](lib/screens/product_form/widgets/subcategory_form_dialog.dart) | [variant_form_dialog.dart](lib/screens/product_form/widgets/variant_form_dialog.dart) | [product_ai_suggest_sheet.dart](lib/screens/product_form/widgets/product_ai_suggest_sheet.dart)
+    * 📁 **[services/](lib/services/)**
+      * 📄 [auth_service.dart](lib/services/auth_service.dart) *(Clase `AuthRepository` heredada; la activa está en [`lib/repositories/auth_repository.dart`](lib/repositories/auth_repository.dart))*
+      * 📁 **[pwa/](lib/services/pwa/)** → [pwa_service.dart](lib/services/pwa/pwa_service.dart) | [pwa_service_stub.dart](lib/services/pwa/pwa_service_stub.dart) | [pwa_service_web.dart](lib/services/pwa/pwa_service_web.dart)
+    * 📁 **[widgets/](lib/widgets/)**
+      * 📄 [dashboard_top_bar.dart](lib/widgets/dashboard_top_bar.dart) | [dashboard_bottom_bar.dart](lib/widgets/dashboard_bottom_bar.dart) | [pwa_status_banner.dart](lib/widgets/pwa_status_banner.dart)
+      * 📄 [metrics_header.dart](lib/widgets/metrics_header.dart) | [search_and_filters.dart](lib/widgets/search_and_filters.dart) | [product_card_item.dart](lib/widgets/product_card_item.dart)
+      * 📄 [product_qr_dialog.dart](lib/widgets/product_qr_dialog.dart) | [product_store_preview_dialog.dart](lib/widgets/product_store_preview_dialog.dart)
 
 ---
 
-## 🛠️ Módulos Funcionales Desarrollados
+## 🛠️ Módulos Funcionales Implementados
 
 ### 1. Autenticación y Recuperación de Sesión
-- Archivos clave: [login_handler.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/login_handler.dart), [login_screen.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/login_screen.dart) y [auth_repository.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/repositories/auth_repository.dart).
-- Cumple con el estándar **OAuth2 Password Grant** enviando `username` y `password` al endpoint `/api/auth/token`.
-- Restaura la sesión automáticamente al iniciar la app sin parpadeos visuales si el token persiste en el almacenamiento seguro.
-- Auto-rellena el último usuario recordado mediante `SharedPreferences`.
+* Implementado por [`LoginHandler`](lib/screens/login_handler.dart#L16-L133), [`LoginScreen`](lib/screens/login_screen.dart#L11-L221) y [`AuthRepository`](lib/repositories/auth_repository.dart#L17-L143).
+* Envía credenciales mediante **OAuth2 Password Grant** (`x-www-form-urlencoded`) a `POST /api/auth/token`, notifica [`TextInput.finishAutofillContext`](https://api.flutter.dev/flutter/services/TextInput/finishAutofillContext.html) para gestores de contraseñas y restaura la sesión automática al arranque mediante [`hasActiveSession()`](lib/repositories/auth_repository.dart#L74-L90).
 
-### 2. Shell Administrativo y Navegación
-- Archivos clave: [dashboard_handler.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/dashboard_handler.dart) y [dashboard_screen.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/dashboard_screen.dart).
-- Preservación de estado mediante `IndexedStack`: al alternar entre el catálogo y el formulario de alta, los datos cargados y la posición de scroll no se pierden.
-- Barras de interfaz semánticas: [dashboard_top_bar.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/widgets/dashboard_top_bar.dart) y [dashboard_bottom_bar.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/widgets/dashboard_bottom_bar.dart).
+### 2. Shell Administrativo, PWA y Navegación
+* Implementado por [`DashboardHandler`](lib/screens/dashboard_handler.dart#L19-L99) y [`DashboardScreen`](lib/screens/dashboard_screen.dart#L15-L77), ensamblando [`DashboardTopBar`](lib/widgets/dashboard_top_bar.dart), [`PwaStatusBanner`](lib/widgets/pwa_status_banner.dart#L9-L166) y [`DashboardBottomBar`](lib/widgets/dashboard_bottom_bar.dart).
+* Preserva el estado de pestañas con [`IndexedStack`](https://api.flutter.dev/flutter/widgets/IndexedStack-class.html): índice `0` ([`CatalogHandler`](lib/screens/catalog_handler.dart#L26-L31)), índice `1` ([`ProductFormHandler`](lib/screens/product_form/product_form_handler.dart#L39-L48)) e índice `2` (placeholder de *Cajas y Depósito*).
+* En Web, [`PwaService`](lib/services/pwa/pwa_service.dart#L26-L45) selecciona mediante importación condicional [`pwa_service_web.dart`](lib/services/pwa/pwa_service_web.dart) (vs [`pwa_service_stub.dart`](lib/services/pwa/pwa_service_stub.dart) en nativo) para detectar `beforeinstallprompt` y actualizaciones del Service Worker.
 
-### 3. Catálogo y Vitrina Comercial
-- Archivos clave: [catalog_handler.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/catalog_handler.dart), [catalog_screen.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/catalog_screen.dart) y [product_card_item.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/widgets/product_card_item.dart).
-- Métricas en tiempo real con [metrics_header.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/widgets/metrics_header.dart): Total de ítems, productos en vitrina activa, productos con stock crítico y productos pausados.
-- Búsqueda en tiempo real por nombre, SKU o código de barras, complementada con chips de filtro de estado.
-- Tarjeta de producto de alta densidad informativa:
-  - Mini-carrusel de imágenes con contador y puntos indicadores.
-  - Badges de alerta de stock crítico (`stock <= stock_minimo`).
-  - Interruptor directo de vitrina con efecto de atenuación visual (`AnimatedOpacity`).
-  - Desglose de variantes físicas con sus respectivos precios y stock.
-  - Acciones rápidas: pausar compra, editar producto y baja lógica.
+### 3. Catálogo, Métricas, QR y Vista Previa
+* Implementado por [`CatalogHandler`](lib/screens/catalog_handler.dart#L26-L884), [`CatalogScreen`](lib/screens/catalog_screen.dart#L18-L470) y [`ProductCardItem`](lib/widgets/product_card_item.dart#L27-L912).
+* **Búsqueda y Filtros:** [`_onSearchChanged()`](lib/screens/catalog_handler.dart#L203-L212) aplica debounce de `380 ms` con control de serial (`_requestSerial`) contra [`ProductRepository.searchAdminProducts()`](lib/repositories/product_repository.dart#L252-L278), combinado con selector de categorías ([`SearchAndFilters`](lib/widgets/search_and_filters.dart)) y métricas en [`MetricsHeader`](lib/widgets/metrics_header.dart) (`total`, `vitrina`, `críticos`, `ocultos`).
+* **Acciones en Tarjeta:** Toggles optimistas con rollback ante error ([`_handleToggleShowcase()`](lib/screens/catalog_handler.dart#L236-L261), [`_handleToggleAvailability()`](lib/screens/catalog_handler.dart#L263-L286), [`_handleToggleBackorder()`](lib/screens/catalog_handler.dart#L288-L311)), captura/reemplazo rápido de foto ([`_handleQuickPickImage()`](lib/screens/catalog_handler.dart#L313-L468)), baja lógica o física ([`_handleDeleteProduct()`](lib/screens/catalog_handler.dart#L553-L689)), modal QR ([`ProductQrDialog.show()`](lib/widgets/product_qr_dialog.dart#L37-L46)) y simulación en vivo de `ProductCardV2.tsx` ([`ProductStorePreviewDialog.show()`](lib/widgets/product_store_preview_dialog.dart#L16-L21)).
 
-### 4. Formulario Maestro de Alta y Edición de Producto
-- Archivos clave: [product_form_handler.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/product_form/product_form_handler.dart) y [product_form_screen.dart](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/lib/screens/product_form/product_form_screen.dart).
-- Dividido en 6 secciones modulares e independientes:
-  1. **Información Básica:** Nombre, taxonomía (categorías/subcategorías), tags de segmentación y código EAN/barra.
-  2. **Galería Multimedia:** Carga de URLs de imágenes, selección de imagen destacada y previsualización.
-  3. **Precios y Finanzas:** Precio al público (PVP), costo unitario y cálculo reactivo en tiempo real del porcentaje de margen de ganancia:
+### 4. Formulario Maestro de Alta/Edición de Producto
+* Implementado por [`ProductFormHandler`](lib/screens/product_form/product_form_handler.dart#L39-L943) y [`ProductFormScreen`](lib/screens/product_form/product_form_screen.dart#L17-L235), estructurado en 6 secciones:
+  1. [`BasicInfoSection`](lib/screens/product_form/widgets/basic_info_section.dart): Nombre, EAN, descripción, selector de categoría (conectado a [`CategoriesManagerDialog`](lib/screens/product_form/widgets/categories_manager_dialog.dart)), selector multi-tag [`SubcategoriesSelector`](lib/screens/product_form/widgets/subcategories_selector.dart) ([`SubcategoryFormDialog`](lib/screens/product_form/widgets/subcategory_form_dialog.dart) + [`SubcategoryIconRegistry`](lib/config/subcategory_icon_registry.dart#L31-L71)) y botón de asistente IA ([`ProductAiSuggestSheet`](lib/screens/product_form/widgets/product_ai_suggest_sheet.dart)) cuando `has_ai_assistant` está activo.
+  2. [`GalleryPickerSection`](lib/screens/product_form/widgets/gallery_picker_section.dart): Selección desde cámara ([`CameraCaptureDialog`](lib/screens/product_form/widgets/camera_capture_dialog.dart)) o galería, recorte 1:1 ([`ImageCropperDialog`](lib/screens/product_form/widgets/image_cropper_dialog.dart)) y subida diferida al guardar mediante [`ProductRepository.uploadProductImage()`](lib/repositories/product_repository.dart#L76-L132).
+  3. [`PricingFinanceSection`](lib/screens/product_form/widgets/pricing_finance_section.dart): Precio de venta (PVP), costo y cálculo reactivo en [`_calculateMargin()`](lib/screens/product_form/product_form_handler.dart#L556-L561):
      $$\text{Margen (\%)} = \frac{\text{PVP} - \text{Costo}}{\text{PVP}} \times 100$$
-  4. **Inventario:** Stock actual y punto de pedido (stock mínimo crítico).
-  5. **Banderas de Vitrina:** Switches de visibilidad pública, disponibilidad inmediata, modo exclusivo de variantes y soporte de pedidos diferidos (backorders).
-  6. **Editor de Variantes:** Gestión dinámica de combinaciones físicas (talles, pesos, colores, precios y stock específico por variante).
-
----
-
-## 🔑 Credenciales de Acceso en Entorno Local
-
-Datos preconfigurados en la base de datos PostgreSQL del silo veterinario:
-
-| Parámetro | Valor de Desarrollo |
-| :--- | :--- |
-| **Usuario / Correo** | `admin@beltramelli.com` |
-| **Contraseña** | `654321` |
-| **Host FastAPI Local** | `http://localhost:8001` |
-| **Endpoint Token** | `POST /api/auth/token` |
+  4. [`InventoryStockSection`](lib/screens/product_form/widgets/inventory_stock_section.dart): Stock actual y stock mínimo crítico.
+  5. [`ShowcaseSwitchesSection`](lib/screens/product_form/widgets/showcase_switches_section.dart): Banderas `prod_visible`, `prod_disponible`, `prod_solo_variantes` y `prod_per_sin_stock`.
+  6. [`VariantsEditorSection`](lib/screens/product_form/widgets/variants_editor_section.dart): Alta y edición de SKUs con [`VariantFormDialog`](lib/screens/product_form/widgets/variant_form_dialog.dart) asistido por historial de variantes en sesión ([`ProductRepository.getVariantHistory()`](lib/repositories/product_repository.dart#L42-L70)).
 
 ---
 
 ## 🚀 Guía de Ejecución y Desarrollo Local
 
-### Opción A: Orquestador Automatizado (`run_admin.sh`) *(Recomendado)*
+### Opción A: Orquestador Automatizado ([`run_admin.sh`](run_admin.sh)) *(Recomendado)*
 
-El script [run_admin.sh](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/run_admin.sh) automatiza todas las tareas operativas previas:
-1. Resuelve dinámicamente las rutas del cliente (`clients/` o `clientes/`).
-2. Normaliza y compila el archivo `config_admin.json` (que permite comentarios JSONC) a un archivo `assets/tenant/config.json` válido para Flutter mediante un parser Python integrado.
-3. Asigna permisos `0644` de forma atómica para prevenir errores `403 Forbidden` al ser servido por servidores web.
-4. Extrae automáticamente el puerto del backend desde el archivo `.env.<tenant>` del backend.
-5. Inyecta flags de optimización como `--no-pub` cuando las dependencias están resueltas.
+[`run_admin.sh`](run_admin.sh) automatiza:
+1. Resolución de carpeta y `.env` del tenant (`valeria`/`veterinaria`/`veterinariabeltrameli`, `flordeloto`, `ecopercha`, `apjoyas`/`apjoya` o cualquier slug).
+2. Conversión JSONC → JSON estricto (`assets/tenant/config.json`) con permisos `0644` y copia de `logo.png`.
+3. Generación automática de `web/favicon.png`, `web/icons/Icon-*.png` (con fondo sólido vía `python3-pil`) y `web/manifest.json`.
+4. Liberación del puerto `5050` (en `web-server`), inyección de `API_PORT` / `API_URL` / `TENANT` y flag `--no-pub` cuando aplica.
 
-Ejecutar en **Linux Desktop** (modo más rápido para desarrollo):
 ```bash
+cd apps/admin-portal
+
+# 1. Linux Desktop (rápido para desarrollo local):
 ./run_admin.sh veterinaria linux
-```
 
-
-Ejecutar en **Google Chrome** (Flutter Web):
-```bash
+# 2. Google Chrome (Flutter Web en puerto 5050):
 ./run_admin.sh veterinaria chrome
+
+# 3. Web Server accesible desde LAN / WireGuard (desactiva DWDS con --release):
+./run_admin.sh ecopercha web-server --release
+
+# 4. Web Server apuntando a un túnel HTTPS remoto para probar cámara en celular:
+./run_admin.sh ecopercha web-server --release https://tu-tunel.trycloudflare.com
+
+# 5. Solo sincronizar assets (útil antes de docker build):
+./run_admin.sh apjoyas --sync-only
 ```
-
-Ejecutar en **Web Server** (puerto estático `:5050`):
-```bash
-./run_admin.sh veterinaria web-server
-```
-
-> [!TIP]
-> Puedes cambiar de tenant pasando su identificador como primer parámetro:
-> `./run_admin.sh flordeloto linux`
-
----
 
 ### Opción B: Ejecución Manual Paso a Paso
 
-#### 1. Iniciar el Backend FastAPI del Tenant
-Desde el directorio del backend:
-```bash
-cd api-backend
-python run_desarrollo.py veterinaria
-```
-> El servicio responderá en `http://localhost:8001` con documentación Swagger interactiva en `/docs`.
-
-#### 2. Sincronizar Assets del Tenant
-```bash
-cd apps/admin-portal
-mkdir -p assets/tenant
-
-# Copiar configuración administrativa
-cp ../../clients/veterinariabeltrameli/config_admin.json assets/tenant/config.json
-
-# Copiar isotipo oficial
-cp ../../clients/veterinariabeltrameli/assets/logo.png assets/tenant/logo.png
-```
-
-#### 3. Ejecutar Flutter con Parámetros `--dart-define`
-Lanzar en **Linux Desktop**:
-```bash
-flutter run -d linux \
-  --dart-define=API_URL="http://localhost:8001" \
-  --dart-define=TENANT="veterinaria"
-```
-
-Lanzar en **Google Chrome**:
-```bash
-flutter run -d chrome \
-  --dart-define=API_URL="http://localhost:8001" \
-  --dart-define=TENANT="veterinaria"
-```
+1. **Levantar el Backend FastAPI del tenant:**
+   ```bash
+   cd api-backend
+   python run_desarrollo.py veterinaria
+   ```
+2. **Sincronizar assets sin lanzar Flutter:**
+   ```bash
+   cd apps/admin-portal
+   ./run_admin.sh veterinaria --sync-only
+   ```
+3. **Lanzar Flutter con `--dart-define`:**
+   ```bash
+   flutter run -d linux \
+     --dart-define=API_URL="http://localhost:8001" \
+     --dart-define=TENANT="veterinaria"
+   ```
 
 ---
 
 ## 🐳 Despliegue con Docker y NGINX
 
-La infraestructura de producción está configurada para compilar Flutter Web en modo Release y servirlo a través de NGINX con soporte para Single Page Applications (SPA), compresión Gzip y proxy inverso dinámico.
+1. **Build Multi-Stage ([`dockerfile`](dockerfile)):** Compila Flutter Web (`flutter build web --release --base-href /`) en `ghcr.io/cirruslabs/flutter:stable` y sirve `/app/build/web` en `nginx:1.27-alpine` con `chmod -R a+rX /usr/share/nginx/html`.
+2. **Plantilla NGINX ([`nginx.conf.template`](nginx.conf.template)):**
+   - Proxea `/api/` (con soporte WebSocket) y `~ ^/(static|uploads|media)/` hacia `http://${BACKEND_HOST}`.
+   - Deshabilita caché (`no-store`) en `/assets/tenant/`, `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `manifest.json` y `version.json`.
+3. **Orquestación ([`docker-compose.yml`](docker-compose.yml)):**
 
-### 1. Construcción Multi-Etapa ([dockerfile](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/dockerfile))
-- **Etapa 1 (Builder):** Utiliza la imagen `ghcr.io/cirruslabs/flutter:stable` para descargar dependencias y compilar los artefactos web con `flutter build web --release`.
-- **Etapa 2 (Runtime):** Utiliza `nginx:1.27-alpine` con `gettext` para resolver variables de entorno en plantillas. Fija permisos `RUN chmod -R a+rX /usr/share/nginx/html` para garantizar que los workers no-root de NGINX lean los assets sin errores `403`.
+| Servicio | Contenedor | Puerto Host | `BACKEND_HOST` | Volúmenes Montados (`:ro`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin-valeria` | `nc-admin-valeria` | `8090:80` | `backend_vet_beltramelli:8001` | `config_admin.json`, `logo.png` |
+| `admin-ecopercha` | `nc-admin-ecopercha` | `8091:80` | `backend_ecopercha:8001` | `config_admin.json`, `logo.png`, `manifest.json`, `pwa_icons/` |
+| `admin-apjoyas` | `nc-admin-apjoyas` | `8093:80` | `backend_apjoyas:8001` | `config_admin.json`, `logo.png` |
 
-### 2. Configuración de NGINX ([nginx.conf.template](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/nginx.conf.template))
-- **Proxy Inverso:** Redirige `/api/` hacia `http://${BACKEND_HOST}/api/` manteniendo los headers originales (`Host`, `X-Real-IP`, `X-Forwarded-For`).
-- **Enrutamiento SPA:** Resuelve todas las rutas no estáticas hacia `/index.html` con `try_files $uri $uri/ /index.html`.
-- **Cache-Control:** Desactiva la caché en `/assets/tenant/` para reflejar cambios de marca inmediatamente sin reconstruir la imagen.
-
-### 3. Orquestación con Docker Compose ([docker-compose.yml](file:///home/ary/Documentos/proyect/app/vet-core/apps/admin-portal/docker-compose.yml))
-El portal se vincula a la red externa `northcode-net` y monta en tiempo de ejecución (`ro`) la configuración del tenant:
+> ⚠️ **Nota de build en Linux (case-sensitive):** En [`docker-compose.yml`](docker-compose.yml) cada servicio declara `dockerfile: Dockerfile` mientras el archivo en disco se llama [`dockerfile`](dockerfile) en minúsculas; al construir en Linux verifica que coincida el nombre de archivo o pasa `-f dockerfile` si fuese necesario.
 
 ```bash
+docker network create northcode-net || true
 docker compose up -d --build
 ```
 
@@ -455,38 +370,21 @@ docker compose up -d --build
 
 ## 🧪 Pruebas y Análisis de Calidad de Código
 
-Para garantizar la estabilidad del proyecto y el cumplimiento de las guías de estilo:
-
 ```bash
-# 1. Análisis estático de tipos y linters
+cd apps/admin-portal
+
+# 1. Análisis estático de tipos y reglas de analysis_options.yaml
 flutter analyze
 
-# 2. Ejecución de tests de componentes y pruebas de humo
+# 2. Pruebas de widgets (test/widget_test.dart)
 flutter test
 ```
 
 ---
 
-## 📚 Enlaces a la Documentación Oficial de Flutter
+## 📚 Enlaces a Documentación Oficial de Flutter
 
-Para profundizar en los patrones y componentes utilizados en este portal:
-
-* **Arquitectura y Gestión de Estado:**
-  * [Flutter State Management Overview](https://docs.flutter.dev/data-and-backend/state-mgmt/simple)
-  * [Opciones de gestión de estado en Flutter](https://docs.flutter.dev/data-and-backend/state-mgmt/options)
-* **Diseño y Temas (Material 3):**
-  * [Material Design 3 en Flutter](https://docs.flutter.dev/ui/design/material)
-  * [Configuración dinámica de Themes con ColorScheme.fromSeed](https://docs.flutter.dev/cookbook/design/themes)
-* **Formularios y Validación:**
-  * [Validación de formularios con GlobalKey y FormState](https://docs.flutter.dev/cookbook/forms/validation)
-  * [Manejo de TextEditingController y cambios de foco](https://docs.flutter.dev/cookbook/forms/text-field-changes)
-* **Manejo de Assets e Imágenes:**
-  * [Inclusión de assets y configuración en pubspec.yaml](https://docs.flutter.dev/ui/assets/assets-and-images)
-* **Desarrollo y Compilación Web:**
-  * [Soporte de Flutter para la Web](https://docs.flutter.dev/platform-integration/web)
-  * [Inyección de variables en tiempo de compilación (--dart-define)](https://docs.flutter.dev/deployment/web#passing-configuration-at-build-time)
-  * [Enrutamiento y estrategias de URL para Single Page Apps](https://docs.flutter.dev/platform-integration/web/faq#how-do-i-use-url-strategies-with-flutter)
-* **Soporte de Escritorio (Linux Desktop):**
-  * [Desarrollo de aplicaciones de escritorio con Flutter](https://docs.flutter.dev/desktop)
-* **Testing Automatizado:**
-  * [Pruebas de widgets y UI Testing](https://docs.flutter.dev/testing/overview)
+* **Arquitectura y Estado:** [State Management Overview](https://docs.flutter.dev/data-and-backend/state-mgmt/simple) · [Gestión de estado en Flutter](https://docs.flutter.dev/data-and-backend/state-mgmt/options)
+* **Material 3 y Temas:** [Material Design 3](https://docs.flutter.dev/ui/design/material) · [Themes y ThemeExtension](https://api.flutter.dev/flutter/material/ThemeExtension-class.html)
+* **Formularios y Assets:** [Validación de Formularios](https://docs.flutter.dev/cookbook/forms/validation) · [Assets e Imágenes](https://docs.flutter.dev/ui/assets/assets-and-images)
+* **Web, Desktop y Testing:** [Flutter Web](https://docs.flutter.dev/platform-integration/web) · [`--dart-define`](https://docs.flutter.dev/deployment/web#passing-configuration-at-build-time) · [Desktop](https://docs.flutter.dev/desktop) · [Testing Overview](https://docs.flutter.dev/testing/overview)

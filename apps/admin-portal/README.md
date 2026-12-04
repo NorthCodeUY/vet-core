@@ -16,7 +16,7 @@ La arquitectura está diseñada para desacoplar completamente el código fuente 
 
 <!-- apps/admin-portal/README.md 
 
-<!>
+
 
 me gustaira que cuado ase mension a un metodo o au un pakete que sea un ipervinculo creo que tenes toda la estructura de el codigo como para hace eo 
 
@@ -77,48 +77,6 @@ flowchart TD
 ```
 
 ---
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -240,26 +198,7 @@ Estructura modular del proyecto en [apps/admin-portal/](file:///home/ary/Documen
 
 Haga clic en cualquier enlace para inspeccionar el archivo o módulo correspondiente:
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Aquí tienes el bloque formateado exactamente bajo el estándar de **listas no ordenadas anidadas de Markdown con hipervínculos relativos y comentarios técnicos en cursiva**, perfectamente homologado con el formato de tu `web-client`:
-
----
-
-<!-- <!> agregar al arbol // apps/admin-portal/lib/services/pwa/pwa_service.dart -->
+<!-- apps/admin-portal/ -->
 
 
 * 📁 **[clients/](../../clients/)** *(Silos de configuración y assets por cliente)*
@@ -271,12 +210,21 @@ Aquí tienes el bloque formateado exactamente bajo el estándar de **listas no o
     * 📁 **[assets/](../../clients/_template/assets/)** *(Placeholders de logotipos e isotipos)*
     * 📄 [config_admin.json](../../clients/_template/config_admin.json) *(Esquema maestro de administración)*
 * 📁 **apps/admin-portal/** *(Código fuente Portal Administrativo Flutter)*
-  * 📄 [Dockerfile](Dockerfile) *(Compilación multi-stage: Flutter Web -> NGINX Alpine)*
+  * 📄 [README.md](README.md) *(Documentación técnica centralizada del módulo)*
+  * 📄 [dockerfile](dockerfile) *(Compilación multi-stage: Flutter Web -> NGINX Alpine)* 
   * 📄 [docker-compose.yml](docker-compose.yml) *(Orquestador multi-contenedor con red northcode-net)*
   * 📄 [nginx.conf.template](nginx.conf.template) *(Plantilla NGINX con proxy dinámico ${BACKEND_HOST} y SPA routing)*
-  * 📄 [pubspec.yaml](pubspec.yaml) *(Manifiesto de dependencias Dart 3 y assets del tenant)*
   * 📄 [run_admin.sh](run_admin.sh) *(Orquestador CLI local para resolución de puertos y hot-reload)*
-  * 📄 [README.md](README.md) *(Documentación técnica centralizada del módulo)*
+  * 📄 [pubspec.yaml](pubspec.yaml) *(Manifiesto de dependencias Dart 3 y assets del tenant)*
+  * 📄 [pubspec.lock](pubspec.lock) *(Bloqueo de árbol de versiones de paquetes Dart)* 
+  * 📄 [analysis_options.yaml](analysis_options.yaml) *(Reglas de linter y análisis estático estricto)* 
+  * 📄 [devtools_options.yaml](devtools_options.yaml) *(Preferencias locales de Flutter DevTools)* 
+  * 📄 `admin_portal.iml` *(Metadatos de proyecto para IntelliJ/Android Studio)* 
+  * 📁 **[android/](android/)** *(Runner y empaquetador nativo para Android)* 
+  * 📁 **[ios/](ios/)** *(Runner nativo CocoaPods/Xcode para iOS)* 
+  * 📁 **[linux/](linux/)** *(Runner nativo C++/GTK para Linux Desktop)* 
+  * 📁 **[web/](web/)** *(Host HTML/JS, index.html, manifest.json y PWA entrypoint)* 
+  * 📁 **[test/](test/)** *(Batería de pruebas unitarias y de widgets)* 
   * 📁 **[assets/](assets/)**
     * 📁 **[tenant/](assets/tenant/)** *(Inyección en caliente del comercio activo en runtime)*
       * 📄 [config.json](assets/tenant/config.json) *(JSON estricto sanitizado sin comentarios //)*
@@ -287,6 +235,7 @@ Aquí tienes el bloque formateado exactamente bajo el estándar de **listas no o
       * 📄 [app_colors.dart](lib/config/app_colors.dart) *(Tokens semánticos de color y fallbacks seguros)*
       * 📄 [app_environment.dart](lib/config/app_environment.dart) *(Captura de variables --dart-define y endpoints relativos)*
       * 📄 [app_theme.dart](lib/config/app_theme.dart) *(Generador dinámico de ThemeData en Material 3)*
+      * 📄 [subcategory_icon_registry.dart](lib/config/subcategory_icon_registry.dart) *(Registro y mapeo de iconos dinámicos para subcategorías)*
       * 📄 [tenant_config.dart](lib/config/tenant_config.dart) *(Parser tipado con sanitizador JSONC en memoria)*
     * 📁 **[models/](lib/models/)** *(Entidades de dominio inmutables Pydantic <-> Dart)*
       * 📄 [auth_models.dart](lib/models/auth_models.dart) *(Credenciales de acceso, TokenResponse y sesión JWT)*
@@ -304,67 +253,54 @@ Aquí tienes el bloque formateado exactamente bajo el estándar de **listas no o
       * 📁 **[interceptors/](lib/network/interceptors/)**
         * 📄 [auth_interceptor.dart](lib/network/interceptors/auth_interceptor.dart) *(Inyector automático de Bearer Token y captura de 401)*
     * 📁 **[repositories/](lib/repositories/)** *(Capa de datos y casos de uso - Patrón Repository)*
+      * 📄 [ai_assistant_repository.dart](lib/repositories/ai_assistant_repository.dart) *(Cliente de asistencia IA para autocompletado y descripciones)*
       * 📄 [auth_repository.dart](lib/repositories/auth_repository.dart) *(Login OAuth2, logout y persistencia segura de sesión)*
       * 📄 [product_repository.dart](lib/repositories/product_repository.dart) *(Consumo de /api/productos/admin_todos y toggles)*
+      * 📄 [subcategory_repository.dart](lib/repositories/subcategory_repository.dart) *(Gestión CRUD de subcategorías y taxonomía)*
     * 📁 **[screens/](lib/screens/)** *(Vistas y controladores de estado - Patrón Screen + Handler)*
-      * 📄 [login_screen.dart](lib/screens/login_screen.dart) *(UI pura del formulario de autenticación)*
-      * 📄 [login_handler.dart](lib/screens/login_handler.dart) *(Controlador de sesión, estado de carga y JWT)*
-      * 📄 [dashboard_screen.dart](lib/screens/dashboard_screen.dart) *(Layout contenedor: TopBar + Body + BottomBar)*
-      * 📄 [dashboard_handler.dart](lib/screens/dashboard_handler.dart) *(Navegación indexada con IndexedStack persistente)*
       * 📄 [catalog_screen.dart](lib/screens/catalog_screen.dart) *(Vista declarativa con listado de productos y filtros)*
       * 📄 [catalog_handler.dart](lib/screens/catalog_handler.dart) *(Controlador reactivo de inventario y mutaciones)*
-
-
-
-
-
-
-<!-- <!> Bueno vamos a altera esot  -->
+      * 📄 [dashboard_screen.dart](lib/screens/dashboard_screen.dart) *(Layout contenedor: TopBar + Body + BottomBar)*
+      * 📄 [dashboard_handler.dart](lib/screens/dashboard_handler.dart) *(Navegación indexada con IndexedStack persistente)*
+      * 📄 [login_screen.dart](lib/screens/login_screen.dart) *(UI pura del formulario de autenticación)*
+      * 📄 [login_handler.dart](lib/screens/login_handler.dart) *(Controlador de sesión, estado de carga y JWT)*
+      * 📄 [README.MD](lib/screens/README.MD) *(Guía y arquitectura de flujos de pantallas)*
       * 📁 **[product_form/](lib/screens/product_form/)** *(Módulo de Alta y Edición de Producto)*
-        * 📄 [product_form_screen.dart](lib/screens/product_form/product_form_screen.dart) *(Formulario maestro que ensambla las 6 secciones)*
+        * 📄 [product_form_screen.dart](lib/screens/product_form/product_form_screen.dart) *(Formulario maestro que ensambla las secciones)*
         * 📄 [product_form_handler.dart](lib/screens/product_form/product_form_handler.dart) *(Cálculo de margen, validación y despacho HTTP)*
-        * 📁 **[widgets/](lib/screens/product_form/widgets/)** *(Subsecciones atómicas del formulario)*
-  
-
-
-
-          * 📄 [form_section_card.dart](lib/screens/product_form/widgets/form_section_card.dart) *(Tarjeta estilizada contenedora reutilizable <!> croe qeu esto eria el titulo de arriba meror este cometario para saber )*
-          * 📄 [basic_info_section.dart](lib/screens/product_form/widgets/basic_info_section.dart) *(Sección 1: Nombre, categoría, tags y EAN)*
-          * 📄 [gallery_picker_section.dart](lib/screens/product_form/widgets/gallery_picker_section.dart) *(Sección 2: Portada y selector de fotografías)*
-          * 📄 [pricing_finance_section.dart](lib/screens/product_form/widgets/pricing_finance_section.dart) *(Sección 3: Precio PVP, costo y margen reactivo)*
-          * 📄 [inventory_stock_section.dart](lib/screens/product_form/widgets/inventory_stock_section.dart) *(Sección 4: Stock actual y punto de pedido)*
-          * 📄 [showcase_switches_section.dart](lib/screens/product_form/widgets/showcase_switches_section.dart) *(Sección 5: Banderas booleanas de vitrina)*
-          * 📄 [variants_editor_section.dart](lib/screens/product_form/widgets/variants_editor_section.dart) *(Sección 6: Editor dinámico de SKUs y variantes)*
-
-
-
-
-
-
-
-
-
-
-
+        * 📁 **[widgets/](lib/screens/product_form/widgets/)** *(Subsecciones atómicas, modales y utilidades de formulario)*
+          * 📄 [basic_info_section.dart](lib/screens/product_form/widgets/basic_info_section.dart) *(Sección: Nombre, categoría, tags y EAN)*
+          * 📄 [camera_capture_dialog.dart](lib/screens/product_form/widgets/camera_capture_dialog.dart) *(Modal de captura directa desde cámara)*
+          * 📄 [categories_manager_dialog.dart](lib/screens/product_form/widgets/categories_manager_dialog.dart) *(Modal de administración y reordenamiento de categorías)*
+          * 📄 [descarte_image_cropper_dialog.dart](lib/screens/product_form/widgets/descarte_image_cropper_dialog.dart) *(Recortador de imagen - Versión descartada)*
+          * 📄 [descarte-v2image_cropper_dialog.dart](lib/screens/product_form/widgets/descarte-v2image_cropper_dialog.dart) *(Recortador de imagen - Iteración v2 descartada)*
+          * 📄 [form_section_card.dart](lib/screens/product_form/widgets/form_section_card.dart) *(Tarjeta contenedora reutilizable con título y acciones de cabecera)*
+          * 📄 [gallery_picker_section.dart](lib/screens/product_form/widgets/gallery_picker_section.dart) *(Sección: Portada y selector de fotografías)*
+          * 📄 [image_cropper_dialog.dart](lib/screens/product_form/widgets/image_cropper_dialog.dart) *(Modal interactivo de recorte y encuadre 1:1)*
+          * 📄 [inventory_stock_section.dart](lib/screens/product_form/widgets/inventory_stock_section.dart) *(Sección: Stock actual y punto de pedido)*
+          * 📄 [pricing_finance_section.dart](lib/screens/product_form/widgets/pricing_finance_section.dart) *(Sección: Precio PVP, costo y margen reactivo)*
+          * 📄 [product_ai_suggest_sheet.dart](lib/screens/product_form/widgets/product_ai_suggest_sheet.dart) *(Bottom sheet de sugerencias generadas por IA)*
+          * 📄 [showcase_switches_section.dart](lib/screens/product_form/widgets/showcase_switches_section.dart) *(Sección: Banderas booleanas de vitrina)*
+          * 📄 [subcategories_selector.dart](lib/screens/product_form/widgets/subcategories_selector.dart) *(Selector dinámico multi-tag de subcategorías)*
+          * 📄 [subcategory_form_dialog.dart](lib/screens/product_form/widgets/subcategory_form_dialog.dart) *(Modal de alta rápida de subcategorías)*
+          * 📄 [variant_form_dialog.dart](lib/screens/product_form/widgets/variant_form_dialog.dart) *(Modal de edición y creación de variantes/SKU)*
+          * 📄 [variants_editor_section.dart](lib/screens/product_form/widgets/variants_editor_section.dart) *(Sección: Editor dinámico de SKUs y variantes)*
     * 📁 **[services/](lib/services/)** *(Servicios transversales de aplicación)*
-      * 📄 [auth_service.dart](lib/services/auth_service.dart) *(Servicio auxiliar de autenticación)*
+      * 📄 [auth_service.dart](lib/services/auth_service.dart) *(Servicio de persistencia y sesión)*
+      * 📁 **[pwa/](lib/services/pwa/)** *(Gestión de ciclo de vida e instalación PWA)*
+        * 📄 [pwa_service.dart](lib/services/pwa/pwa_service.dart) *(Contrato abstracto unificado del servicio PWA)*
+        * 📄 [pwa_service_stub.dart](lib/services/pwa/pwa_service_stub.dart) *(Implementación no-op para plataformas nativas Mobile/Desktop)*
+        * 📄 [pwa_service_web.dart](lib/services/pwa/pwa_service_web.dart) *(Implementación web para BeforeInstallPromptEvent)*
     * 📁 **[widgets/](lib/widgets/)** *(Componentes visuales transversales reutilizables)*
-      * 📄 [dashboard_top_bar.dart](lib/widgets/dashboard_top_bar.dart) *(Barra superior con imagotipo, título y menú de perfil)*
-      * 📄 [dashboard_bottom_bar.dart](lib/widgets/dashboard_bottom_bar.dart) *(Barra inferior fija táctil: Inventario, Alta, Cajas)*
-      * 📄 [metrics_header.dart](lib/widgets/metrics_header.dart) *(KPIs de inventario: Total, En Vitrina, Críticos, Pausados)*
+      * 📄 [dashboard_bottom_bar.dart](lib/widgets/dashboard_bottom_bar.dart) *(Barra inferior táctil: Inventario, Alta, Cajas)*
+      * 📄 [dashboard_top_bar.dart](lib/widgets/dashboard_top_bar.dart) *(Barra superior con imagotipo, título y perfil)*
+      * 📄 [descarte-widgets.html](lib/widgets/descarte-widgets.html) *(Boceto estático legacy de componentes)*
+      * 📄 [metrics_header.dart](lib/widgets/metrics_header.dart) *(KPIs de inventario: Total, Vitrina, Críticos, Pausados)*
       * 📄 [product_card_item.dart](lib/widgets/product_card_item.dart) *(Tarjeta de producto con carrusel, badges y acciones)*
+      * 📄 [product_qr_dialog.dart](lib/widgets/product_qr_dialog.dart) *(Modal generador de código QR por SKU/producto)*
+      * 📄 [product_store_preview_dialog.dart](lib/widgets/product_store_preview_dialog.dart) *(Modal de vista previa embebida de la vitrina pública)*
+      * 📄 [pwa_status_banner.dart](lib/widgets/pwa_status_banner.dart) *(Banner de aviso de instalación/actualización PWA)*
       * 📄 [search_and_filters.dart](lib/widgets/search_and_filters.dart) *(Buscador en tiempo real y chips de segmentación)*
-
-
-
-
-
-
-
-
-
-
-
 
 
 

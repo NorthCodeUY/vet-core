@@ -1,88 +1,107 @@
 // apps/admin-portal/lib/screens/product_form/widgets/gallery_picker_section.dart
+
+
 // Propósito: Sección visual de galería multimedia para gestionar portada, miniaturas
-// y selección de imágenes locales o remotas en Web, Desktop y Mobile.
+// y carga de imágenes mediante 3 vías: Web estilo Hiopos, Cámara y Galería local.
 
+// =============================================================================
+// IMPORTACIONES
+// =============================================================================
 
+// Permite decodificar imágenes locales en Base64 (data:image/png;base64,...).
 import 'dart:convert';
-// import 'package:flutter/foundation.dart' show kIsWeb; // <!> eliminar 
+
+// Biblioteca visual central de Flutter Material Design 3.
 import 'package:flutter/material.dart';
+
+// Tarjeta contenedora reutilizable con cabecera y bordes redondeados.
 import 'form_section_card.dart';
 
+// Modal de búsqueda de fotos en Internet estilo Hiopos.
+import 'web_image_search_dialog.dart';
 
 
-// <!> la interfas no me permite trabajr con la camar quiero qeu fucione con la camara 
 
 
-/// Sección atómica de presentación pura para gestionar la galería de fotos de un producto.
+
+// =============================================================================
+// CLASE PRINCIPAL: GalleryPickerSection
+// =============================================================================
+
+/// Sección de presentación pura para la galería de fotos del producto.
 ///
-/// Sigue el patrón `Screen + Handler`: no invoca selectores de archivos ni ejecuta
-/// peticiones HTTP directamente, sino que delega todas las intenciones del usuario
-/// hacia `ProductFormHandler` (cámara, galería/archivos, eliminar y fijar portada).
-///
-/// Soporta de forma unificada:
-/// - **URLs remotas** provenientes de Cloudflare R2 (`https://...`).
-/// - **Data URIs locales** generados tras seleccionar una imagen (`data:image/...;base64,...`).
-
+/// Sigue el patrón `Screen + Handler`: delega todas las intenciones hacia
+/// `ProductFormHandler` (Cámara, Galería, Búsqueda Web, eliminar y portada).
 class GalleryPickerSection extends StatelessWidget {
   // ===========================================================================
-  // 1. ESTADO Y CALLBACKS (INMUTABLES DESDE EL HANDLER)
+  // 1. ESTADO Y CALLBACKS PROVISTOS POR EL HANDLER
   // ===========================================================================
 
-  /// Lista ordenada de fuentes de imagen (`https://...` o `data:image/...;base64,...`).
-  ///
-  /// Por contrato con el backend FastAPI, el índice `0` representa la imagen
-  /// principal (`img_principal = true`) mostrada como portada en vitrina.
+  /// Lista ordenada de URLs (`https://...` o Base64 `data:image/...`).
+  /// El índice 0 (`imageUrls.first`) siempre es la portada de vitrina.
   final List<String> imageUrls;
 
-  /// Callback de respaldo cuando el handler expone un único punto de entrada.
-  ///
-  /// Se utiliza únicamente si [onPickFromCamera] y [onPickFromGallery] son nulos.
+  /// Nombre del producto para prellenar el buscador web estilo Hiopos.
+  final String productName;
+
+  /// Callback genérico de respaldo para agregar imagen desde el handler. <!>
   final VoidCallback? onAddImage;
 
-  /// Callback disparado al elegir captura directa desde cámara (Android / iOS).
+
+
+
+
+  /// Callback disparado al capturar foto con la cámara del dispositivo.
   final VoidCallback? onPickFromCamera;
 
-  /// Callback disparado al elegir una imagen desde galería o explorador de archivos.
+  /// Callback disparado al seleccionar foto desde la galería o explorador.
   final VoidCallback? onPickFromGallery;
 
-  /// Callback disparado al presionar el botón eliminar (`×`) de una miniatura.
+  /// Callback disparado cuando el usuario elige una imagen desde el buscador web.
+  final ValueChanged<String>? onWebImageSelected;
+
+  /// Callback disparado al presionar la cruz (×) sobre una foto para borrarla.
   final ValueChanged<int> onRemoveImage;
 
-  /// Callback disparado al tocar una miniatura secundaria para promoverla al índice `0`.
+  /// Callback disparado al tocar una miniatura secundaria para volverla portada (índice 0).
   final ValueChanged<int> onSetFeatured;
 
-  /// Cantidad máxima de imágenes permitidas por producto (`TenantConfig`).
+  /// Cantidad máxima de imágenes permitidas por producto (por defecto 5).
   final int maxImages;
 
   // ===========================================================================
   // 2. CONSTRUCTOR
   // ===========================================================================
 
-  /// Crea la sección [GalleryPickerSection] con los callbacks provistos por el handler.
   const GalleryPickerSection({
     super.key,
     required this.imageUrls,
-    this.onAddImage,
+    this.productName = '',
+    this.onAddImage, // <!> Reincorporado para resolver el error en product_form_screen.dart
     this.onPickFromCamera,
     this.onPickFromGallery,
+    this.onWebImageSelected,
     required this.onRemoveImage,
     required this.onSetFeatured,
     this.maxImages = 5,
   });
 
   // ===========================================================================
-  // 3. CONSTRUCCIÓN DE INTERFAZ PRINCIPAL
+  // 3. CONSTRUCCIÓN DE INTERFAZ
   // ===========================================================================
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    // Evaluamos si el comercio aún tiene cupo para agregar más fotos
     final canAddMore = imageUrls.length < maxImages;
 
     return FormSectionCard(
       icon: Icons.photo_library_outlined,
       title: 'Galería Multimedia',
+      // Indicador numérico en la esquina superior derecha (ej: "2/5 Imágenes")
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
@@ -100,36 +119,99 @@ class GalleryPickerSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // ESTADO A: Si ya hay fotos cargadas, muestra la portada grande (16:9).
           if (imageUrls.isNotEmpty)
             _buildFeaturedPreview(colorScheme)
+          // ESTADO B: Si no hay fotos, muestra la zona inicial táctil.
           else
             _buildEmptyDropZone(context, theme, colorScheme),
-          const SizedBox(height: 10),
-          // Tira horizontal con miniaturas ordenadas y botón de carga al final.
-          SizedBox(
-            height: 76,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: canAddMore ? imageUrls.length + 1 : imageUrls.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                if (canAddMore && index == imageUrls.length) {
-                  return _buildAddTile(context, colorScheme);
-                }
-                return _buildThumbnailTile(colorScheme, index);
-              },
+
+          const SizedBox(height: 12),
+
+          // <!> BOTONERA DE ACCESO RÁPIDO: Las 3 opciones visibles directamente
+          if (canAddMore) _buildQuickActionButtons(context, colorScheme),
+
+          const SizedBox(height: 12),
+
+          // TIRA HORIZONTAL DE MINIATURAS: Muestra las fotos cargadas y un botón '+' al final
+          if (imageUrls.isNotEmpty)
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: canAddMore ? imageUrls.length + 1 : imageUrls.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  // Si estamos en la última posición y hay cupo, mostramos el botón '+'
+                  if (canAddMore && index == imageUrls.length) {
+                    return _buildAddTile(context, colorScheme);
+                  }
+                  // En cualquier otra posición, renderizamos la miniatura con su cruz
+                  return _buildThumbnailTile(colorScheme, index);
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
   // ===========================================================================
-  // 4. SUBWIDGETS DE PRESENTACIÓN
+  // 4. SUBWIDGETS: BOTONERA DE ACCESO RÁPIDO
   // ===========================================================================
 
-  /// Construye la vista previa panorámica (16:9) de la imagen principal (`index == 0`).
+  /// Construye los 3 botones horizontales:
+  /// [ 🌐 En Web ]  [ 📷 Cámara ]  [ 📁 Galería ]
+  Widget _buildQuickActionButtons(BuildContext context, ColorScheme colorScheme) {
+    return Row(
+      children: [
+        // OPCIÓN 1: Buscador en Internet estilo Hiopos
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _openWebSearch(context),
+            icon: const Icon(Icons.travel_explore, size: 16),
+            label: const Text('En Web', style: TextStyle(fontSize: 12)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+
+        // OPCIÓN 2: Tomar foto con la cámara (Celular o Webcam)
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: onPickFromCamera ?? onAddImage,
+            icon: const Icon(Icons.photo_camera_outlined, size: 16),
+            label: const Text('Cámara', style: TextStyle(fontSize: 12)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+
+        // OPCIÓN 3: Seleccionar archivo desde la memoria del equipo
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: onPickFromGallery ?? onAddImage,
+            icon: const Icon(Icons.photo_library_outlined, size: 16),
+            label: const Text('Galería', style: TextStyle(fontSize: 12)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // 5. SUBWIDGETS: PORTADA Y ZONA VACÍA
+  // ===========================================================================
+
+  /// Construye la vista previa panorámica (16:9) de la primera imagen de la lista.
   Widget _buildFeaturedPreview(ColorScheme colorScheme) {
     return Stack(
       children: [
@@ -140,6 +222,7 @@ class GalleryPickerSection extends StatelessWidget {
             child: _buildImageContent(imageUrls.first, colorScheme),
           ),
         ),
+        // Etiqueta flotante dorada/primaria "Portada Vitrina"
         Positioned(
           top: 8,
           left: 8,
@@ -170,17 +253,17 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  /// Renderiza el área vacía inicial con acceso rápido táctil para cargar la primera foto.
+  /// Zona rectangular táctil que se muestra cuando no hay fotos cargadas.
   Widget _buildEmptyDropZone(
     BuildContext context,
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
     return InkWell(
-      onTap: () => _handleAddTap(context),
+      onTap: () => _openChoiceSheet(context),
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 140,
+        height: 130,
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
@@ -190,13 +273,13 @@ class GalleryPickerSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.add_a_photo_outlined,
-              size: 32,
+              Icons.add_photo_alternate_outlined,
+              size: 36,
               color: colorScheme.primary,
             ),
             const SizedBox(height: 8),
             Text(
-              'Subir foto o tomar con cámara',
+              'Agregar fotos del producto',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -204,7 +287,7 @@ class GalleryPickerSection extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'JPG, PNG o WEBP · Máx. 5 MB ($maxImages fotos)',
+              'Buscar en Internet, usar cámara o subir archivo',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -215,27 +298,11 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  /// Renderiza el recuadro final de la tira horizontal para añadir una imagen adicional.
-  Widget _buildAddTile(BuildContext context, ColorScheme colorScheme) {
-    return InkWell(
-      onTap: () => _handleAddTap(context),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 76,
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colorScheme.outlineVariant),
-        ),
-        child: Icon(
-          Icons.add_photo_alternate_outlined,
-          color: colorScheme.primary,
-        ),
-      ),
-    );
-  }
+  // ===========================================================================
+  // 6. MINIATURAS HORIZONTALES (Thumbnail Tiles)
+  // ===========================================================================
 
-  /// Construye cada miniatura con acción de fijar como portada y botón de borrado (`×`).
+  /// Tarjeta de miniatura individual con botón de borrado (×) y toque para fijar portada.
   Widget _buildThumbnailTile(ColorScheme colorScheme, int index) {
     final isFeatured = index == 0;
 
@@ -248,7 +315,7 @@ class GalleryPickerSection extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               border: isFeatured
-                  ? Border.all(color: colorScheme.primary, width: 2)
+                  ? Border.all(color: colorScheme.primary, width: 2.5)
                   : Border.all(color: colorScheme.outlineVariant),
             ),
             child: ClipRRect(
@@ -285,7 +352,31 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  /// Renderiza de forma segura un Data URI local (`Image.memory`) o URL remota (`Image.network`).
+  /// Botón cuadrado '+' al final de la tira para sumar otra imagen.
+  Widget _buildAddTile(BuildContext context, ColorScheme colorScheme) {
+    return InkWell(
+      onTap: () => _openChoiceSheet(context),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 74,
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Icon(
+          Icons.add_photo_alternate_outlined,
+          color: colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 7. DECODIFICADOR SEGURO DE IMÁGENES (Red vs Base64 Local)
+  // ===========================================================================
+
+  /// Determina si la imagen es una URL remota (`http...`) o un String Base64 local.
   Widget _buildImageContent(String source, ColorScheme colorScheme) {
     if (source.startsWith('data:image/')) {
       final commaIndex = source.indexOf(',');
@@ -298,7 +389,6 @@ class GalleryPickerSection extends StatelessWidget {
             errorBuilder: (_, __, ___) => _buildBrokenImageFallback(colorScheme),
           );
         } catch (_) {
-          // Captura Data URIs corruptos evitando que caiga el árbol de widgets.
           return _buildBrokenImageFallback(colorScheme);
         }
       }
@@ -311,7 +401,7 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  /// Placeholder visual cuando una imagen remota o local no logra decodificarse.
+  /// Ícono de respaldo cuando una imagen no puede cargarse.
   Widget _buildBrokenImageFallback(ColorScheme colorScheme) {
     return Container(
       color: colorScheme.surfaceContainerHighest,
@@ -324,28 +414,24 @@ class GalleryPickerSection extends StatelessWidget {
   }
 
   // ===========================================================================
-  // 5. INTERACCIÓN DE SELECCIÓN (WEB VS NATIVO)
+  // 8. DIÁLOGOS Y MODALES DE ELECCIÓN
   // ===========================================================================
 
-  /// Resuelve el flujo óptimo según plataforma para seleccionar o capturar una foto.
-  ///
-  /// En **Flutter Web** (`kIsWeb`), invoca directamente el selector nativo del
-  /// navegador para preservar el *user-gesture* requerido por Chrome/Safari (que
-  /// en dispositivos móviles ya ofrece cámara y galería en el mismo diálogo).
-  /// En **Android/iOS**, despliega un `BottomSheet` explícito entre cámara y galería.
-  
-  
-  
-  
-  
-  // ===========================================================================
-  // 5. INTERACCIÓN DE SELECCIÓN (CÁMARA EN VIVO VS GALERÍA / ARCHIVOS)
-  // ===========================================================================
+  /// Abre directamente el buscador de imágenes en Internet estilo Hiopos.
+  void _openWebSearch(BuildContext context) {
+    WebImageSearchDialog.show(
+      context,
+      initialQuery: productName,
+      onImageSelected: (url) {
+        onWebImageSelected?.call(url);
+      },
+    );
+  }
 
-  /// <!> Despliega siempre el selector entre cámara (celular o webcam de notebook)
-  /// y galería/explorador de archivos, manteniendo el user-gesture en Web.
-  void _handleAddTap(BuildContext context) {
-    if (onPickFromCamera == null && onPickFromGallery == null) {
+  /// Despliega el menú inferior con las 3 opciones.
+  void _openChoiceSheet(BuildContext context) {
+    // Si solo hay un callback genérico (onAddImage), se dispara directamente
+    if (onPickFromCamera == null && onPickFromGallery == null && onWebImageSelected == null) {
       onAddImage?.call();
       return;
     }
@@ -363,36 +449,36 @@ class GalleryPickerSection extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (onPickFromCamera != null)
-                  ListTile(
-                    leading: Icon(
-                      Icons.photo_camera_outlined,
-                      color: colorScheme.primary,
-                    ),
-                    title: const Text('Tomar foto con cámara'),
-                    subtitle: const Text(
-                      'Usar cámara del celular o webcam del equipo',
-                    ),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      onPickFromCamera?.call();
-                    },
-                  ),
-                if (onPickFromGallery != null)
-                  ListTile(
-                    leading: Icon(
-                      Icons.photo_library_outlined,
-                      color: colorScheme.primary,
-                    ),
-                    title: const Text('Elegir de galería o archivos'),
-                    subtitle: const Text(
-                      'Seleccionar imagen guardada en el dispositivo',
-                    ),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      onPickFromGallery?.call();
-                    },
-                  ),
+                // 1. Opción Web estilo Hiopos
+                ListTile(
+                  leading: Icon(Icons.travel_explore, color: colorScheme.primary),
+                  title: const Text('Buscar foto en Internet'),
+                  subtitle: const Text('Encontrar fotos oficiales del medicamento o marca'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openWebSearch(context);
+                  },
+                ),
+                // 2. Opción Cámara
+                ListTile(
+                  leading: Icon(Icons.photo_camera_outlined, color: colorScheme.primary),
+                  title: const Text('Tomar foto con cámara'),
+                  subtitle: const Text('Usar la cámara del celular o webcam'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    (onPickFromCamera ?? onAddImage)?.call();
+                  },
+                ),
+                // 3. Opción Galería
+                ListTile(
+                  leading: Icon(Icons.photo_library_outlined, color: colorScheme.primary),
+                  title: const Text('Elegir de galería o archivos'),
+                  subtitle: const Text('Seleccionar imagen guardada en tu dispositivo'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    (onPickFromGallery ?? onAddImage)?.call();
+                  },
+                ),
               ],
             ),
           ),
@@ -400,86 +486,4 @@ class GalleryPickerSection extends StatelessWidget {
       },
     );
   }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  // void _handleAddTap(BuildContext context) {
-  //   if (kIsWeb) {
-  //     (onPickFromGallery ?? onAddImage)?.call();
-  //     return;
-  //   }
-
-  //   if (onPickFromCamera == null && onPickFromGallery == null) {
-  //     onAddImage?.call();
-  //     return;
-  //   }
-
-  //   final colorScheme = Theme.of(context).colorScheme;
-
-  //   showModalBottomSheet<void>(
-  //     context: context,
-  //     useRootNavigator: true,
-  //     showDragHandle: true,
-  //     builder: (sheetContext) {
-  //       return SafeArea(
-  //         child: Padding(
-  //           padding: const EdgeInsets.only(bottom: 12),
-  //           child: Column(
-  //             mainAxisSize: MainAxisSize.min,
-  //             children: [
-  //               if (onPickFromCamera != null)
-  //                 ListTile(
-  //                   leading: Icon(
-  //                     Icons.photo_camera_outlined,
-  //                     color: colorScheme.primary,
-  //                   ),
-  //                   title: const Text('Tomar foto con cámara'),
-  //                   subtitle: const Text(
-  //                     'Ideal para fotografiar productos desde el celular',
-  //                   ),
-  //                   onTap: () {
-  //                     Navigator.of(sheetContext).pop();
-  //                     onPickFromCamera?.call();
-  //                   },
-  //                 ),
-  //               if (onPickFromGallery != null)
-  //                 ListTile(
-  //                   leading: Icon(
-  //                     Icons.photo_library_outlined,
-  //                     color: colorScheme.primary,
-  //                   ),
-  //                   title: const Text('Elegir de galería o archivos'),
-  //                   subtitle: const Text(
-  //                     'Seleccionar imagen guardada en el dispositivo',
-  //                   ),
-  //                   onTap: () {
-  //                     Navigator.of(sheetContext).pop();
-  //                     onPickFromGallery?.call();
-  //                   },
-  //                 ),
-  //             ],
-  //           ),
-  //         ),
-  //       );
-  //     },
-  //   );
-  // }
-
-
-
-
-
-
-
-
-
 }

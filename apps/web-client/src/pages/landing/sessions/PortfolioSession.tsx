@@ -3,6 +3,9 @@
  * @fileoverview Sección Modular de Trabajos Realizados (PortfolioSession).
  * Consume los datos estáticos de config.json y despliega la grilla responsiva de tarjetas.
  * 
+ * 
+ *  <!> A FUTURO ESTARIA UENO QUE DEL BAKEND LAS TEIGAMOS Y PONGO PRIORIDEAD ETC CAPS QUE MODIFIQUE EL JEISON ESA PARTE EMBES DE ASER ALGO DE BASE DE DATS  NO SE 
+ * 
  * @module pages/landing/sessions/PortfolioSession
  */
 

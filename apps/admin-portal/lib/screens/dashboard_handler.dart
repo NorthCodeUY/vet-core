@@ -82,18 +82,29 @@ class _DashboardHandlerState extends State<DashboardHandler> {
   // ===========================================================================
   // 3. CONSTRUCCIÓN DE VISTA DECLARATIVA
   // ===========================================================================
-
   @override
   Widget build(BuildContext context) {
     return DashboardScreen(
+      // Índice numérico de la pestaña activa (0, 1 o 2)
       activeIndex: _currentIndex,
+
+      // IndexedStack: Mantiene todas las páginas en memoria vivas y solo
+      // visibiliza la elegida por '_currentIndex', preservando formularios y scrolls.
       activeBody: IndexedStack(
         index: _currentIndex,
         children: _pages,
       ),
-      onTabSelected: _onTabSelected,
-      onSettings: _handleSettings,
-      onLogout: _handleLogout,
+
+      // Pasa la instancia de AuthRepository para el modal de seguridad
+      authRepository: _authRepository,
+
+      // Nombres reales de tus métodos corregidos:
+      onTabSelected: _onTabSelected, // Corregido: antes decía _onTabChanged
+      onSettings: _handleSettings,   // Corregido: antes decía _openSettings
+      onLogout: _handleLogout,       // Callback de cierre de sesión
+
+      // Callback opcional por si el usuario actualiza su perfil en el modal
+      onProfileUpdated: () => setState(() {}),
     );
   }
 }

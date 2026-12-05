@@ -422,22 +422,12 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
-
-  /// Abre el gestor CRUD + orden de categorías refrescando siempre desde base de datos.
+/// Abre el gestor CRUD + orden de categorías refrescando siempre desde base de datos.
   Future<void> _openManageCategoriesDialog() async {
     final result = await CategoriesManagerDialog.show(
       context,
       initialCategories: _categories,
-      //
-      /*
-       <!> onRefreshCategories esto sige mal 
-
-      Error: The named parameter 'onRefreshCategories' isn't defined.
-Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onRefreshCategories'.
-
-      
-       */
-      onRefreshCategories: _productRepository.getCategories,
+      // Se eliminó 'onRefreshCategories' que no existía en CategoriesManagerDialog
       onCreateCategory: (name, order) =>
           _productRepository.createCategory(name: name, order: order),
       onUpdateCategory: (id, name, order) =>
@@ -446,6 +436,13 @@ Try correcting the name to an existing named parameter's name, or defining a nam
           _productRepository.reorderCategories(ordered),
       onDeleteCategory: (id) => _productRepository.deleteCategory(id),
     );
+
+
+
+
+
+
+
 
     if (result == null || !mounted) return;
 
@@ -461,7 +458,6 @@ Try correcting the name to an existing named parameter's name, or defining a nam
       }
     });
   }
-
 
 
 
@@ -896,32 +892,56 @@ Try correcting the name to an existing named parameter's name, or defining a nam
   @override
   Widget build(BuildContext context) {
     return ProductFormScreen(
-      formKey: _formKey,
-      isSubmitting: _isSubmitting,
-      isEditing: widget.productToEdit != null,
-      nameController: _nameController,
+      formKey: _formKey,      // Clave para disparar validaciones de los campos requeridos
+      isSubmitting: _isSubmitting, // Estado de envío HTTP: deshabilita el formulario y activa spinner
+      isEditing: widget.productToEdit != null,   // Si productToEdit es null es creación (POST); si no, es edición (PUT)
+      nameController: _nameController,       // Controladores de texto de datos principales
+
       barcodeController: _barcodeController,
       descriptionController: _descriptionController,
       salePriceController: _salePriceController,
       costPriceController: _costPriceController,
       stockController: _stockController,
       minStockController: _minStockController,
+
+      // Taxonomía de Categorías
       selectedCategoryId: _selectedCategoryId,
       categories: _categories,
       onCategoryChanged: (id) => setState(() => _selectedCategoryId = id),
       onManageCategories: _openManageCategoriesDialog,
+      
+      
+      // Taxonomía de Subcategorías (Tags)
       availableSubcategories: _availableSubcategories,
       selectedSubcategoryIds: _selectedSubcategoryIds,
       onSubcategoryToggled: _toggleSubcategory,
       onManageSubcategories: _openCreateSubcategoryDialog,
       subcategoryImageBuilder: (sub) => sub.isImageActive ? sub.imageUrl : null,
+      
+      
+      // Proyección de fotos para renderizar en la galería
       imageUrls: galleryEntries
           .map((e) => e.previewSource)
           .toList(growable: false),
+      
       onPickFromCamera: _pickFromCamera,
       onPickFromGallery: () => _pickImage(ImageSource.gallery),
+      
+      
+      // NUEVO: Recibe la URL de la foto elegida en Internet y la suma a la galería
+      onWebImageSelected: (String remoteUrl) {
+        setState(() {
+          // Se envuelve en _PendingImageEntry.remote porque es una URL web
+          _galleryEntries.add(_PendingImageEntry.remote(remoteUrl));
+        });
+      },
+      
+      // Eliminación y cambio de portada (ÚNICAS llamadas legítimas)
       onRemoveImage: (i) => setState(() => _galleryEntries.removeAt(i)),
       onSetFeatured: _setFeaturedImage,
+
+
+      // Finanzas e interruptores de vitrina
       marginPercentage: _marginPercentage,
       isVisible: _isVisible,
       isAvailable: _isAvailable,
@@ -931,6 +951,8 @@ Try correcting the name to an existing named parameter's name, or defining a nam
       onAvailableChanged: (v) => setState(() => _isAvailable = v),
       onOnlyVariantsChanged: (v) => setState(() => _onlyVariants = v),
       onAllowBackorderChanged: (v) => setState(() => _allowBackorder = v),
+      
+       // Variantes (SKUs)
       variants: _variants,
       onAddVariant: _openAddVariantDialog,
       onEditVariant: _openEditVariantDialog,
@@ -938,6 +960,7 @@ Try correcting the name to an existing named parameter's name, or defining a nam
       onSubmit: _submitProduct,
       showAiAssistant: _hasAiAssistant,
       onAiSuggest: _openAiSuggestSheet,
+
     );
   }
 }

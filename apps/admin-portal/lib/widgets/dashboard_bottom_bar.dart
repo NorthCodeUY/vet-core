@@ -1,4 +1,5 @@
 // apps/admin-portal/lib/widgets/dashboard_bottom_bar.dart
+
 // =============================================================================
 // CAPA DE PRESENTACIÓN: BARRA DE NAVEGACIÓN INFERIOR (BOTTOM BAR)
 // =============================================================================

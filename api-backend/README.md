@@ -8,6 +8,494 @@ El backend de **VetCore** está implementado con **[FastAPI](https://fastapi.tia
 
 ---
 
+
+
+<!-- <!>
+
+
+
+Acceso directo a la documetacion que tengo 
+
+
+te voy a pasar el contenido que agas un pequieio resumen y si no va a esa docuemtacion tambien que se repligue para que sea facil de leeer 
+
+
+<!-- api-backend/docs/architecture/diagrama_base_de_datos.md -->
+
+# 🗄️ Diagrama de Base de Datos — VetCore / NorthCode
+
+Diagrama Entidad-Relación que refleja el esquema real de PostgreSQL generado por SQLAlchemy, basado en los modelos actuales del proyecto.
+
+```mermaid
+erDiagram
+
+    %% ============================================================
+    %% IDENTIDAD Y ACCESO
+    %% ============================================================
+    usuarios {
+        int     usu_id          PK
+        string  usu_email       "UNIQUE NOT NULL"
+        string  usu_password_hash "NOT NULL (Bcrypt)"
+        string  usu_nombre      "NOT NULL"
+        string  usu_nombre_mostrar
+        string  usu_whatsapp    "UNIQUE"
+        string  usu_rol         "ADMIN | FUNCIONARIO | CLIENTE"
+        bool    usu_activo      "Baja logica"
+        string  usu_imagen_url
+        string  usu_direccion
+        string  usu_ubicacion   "GPS: lat, lon"
+    }
+
+    clientes {
+        int     cli_id          PK "FK -> usuarios.usu_id"
+        float   cli_deuda       "default 0.0"
+    }
+
+    funcionarios {
+        int     fun_id          PK "FK -> usuarios.usu_id (CASCADE)"
+        string  fun_cargo       "Veterinario | Cajero | Peluquero"
+        string  fun_matricula   "Matricula profesional (opcional)"
+    }
+
+    %% ============================================================
+    %% CATALOGO DE PRODUCTOS
+    %% ============================================================
+    categoria {
+        int     cat_id          PK
+        string  cat_nombre      "UNIQUE NOT NULL"
+    }
+
+    subcategoria {
+        int     subc_id         PK
+        string  subc_nombre     "UNIQUE NOT NULL"
+        string  subc_icono      "Nombre icono Lucide/FontAwesome"
+        string  subc_imagen_url "URL CDN/R2 (opcional)"
+    }
+
+    producto {
+        int     prod_id         PK
+        string  prod_nombre     "NOT NULL max 150"
+        string  prod_descripcion
+        float   prod_precio     "NOT NULL default 0.0"
+        int     prod_stock      "Stock global (fallback sin variantes)"
+        string  codigo_barra    "UNIQUE EAN/UPC (opcional)"
+        bool    prod_activo     "Baja logica"
+        bool    prod_disponible "Disponible para venta"
+        bool    prod_visible    "Visible en vitrina publica"
+        bool    permitir_sin_stock "Habilita backorders"
+        int     cat_id          "FK -> categoria.cat_id"
+    }
+
+    producto_subcategoria {
+        int     prod_id         PK "FK -> producto.prod_id"
+        int     subc_id         PK "FK -> subcategoria.subc_id"
+    }
+
+    color {
+        int     col_id          PK
+        string  col_nombre      "UNIQUE NOT NULL"
+        string  col_hex         "Codigo HEX: #RRGGBB"
+    }
+
+    producto_variante {
+        int     var_id          PK
+        int     prod_id         "FK -> producto.prod_id (CASCADE)"
+        int     col_id          "FK -> color.col_id (opcional)"
+        string  var_tipo        "Talle | Volumen | Peso | Medida"
+        string  var_nombre      "S | XL | 250ml | 5Kg"
+        string  sku             "UNIQUE (opcional)"
+        float   var_precio_adicional "Diferencial sobre precio base"
+        int     var_stock       "Stock exclusivo de esta variante"
+    }
+
+    imagen_url {
+        int     img_id          PK
+        int     prod_id         "FK -> producto.prod_id (CASCADE)"
+        string  img_url         "Ruta local /static/... o URL CDN"
+        bool    img_principal   "Imagen destacada en tarjeta"
+        string  img_tipo        "producto | banner | usuario"
+    }
+
+    %% ============================================================
+    %% PEDIDOS Y PAGOS
+    %% ============================================================
+    pedido {
+        int      ped_id         PK
+        int      cli_id         "FK -> clientes.cli_id"
+        datetime ped_fecha_emision
+        string   ped_codigo_qr
+        string   ped_direccion
+        string   ped_estado     "PENDIENTE | CONFIRMADO | ENTREGADO"
+        float    ped_total
+        bool     ped_pagado
+    }
+
+    pedido_detalle {
+        int     det_id          PK
+        int     ped_id          "FK -> pedido.ped_id (CASCADE)"
+        int     prod_id         "FK -> producto.prod_id"
+        int     var_id          "FK -> producto_variante.var_id (SET NULL, opcional)"
+        int     pd_cantidad     "default 1"
+        float   pd_precio       "Snapshot precio al momento del checkout"
+    }
+
+    pago {
+        int      pago_id        PK
+        int      ped_id         "FK -> pedido.ped_id NOT NULL"
+        float    pago_monto     "NOT NULL"
+        datetime pago_fecha     "NOT NULL"
+        string   pago_metodo    "Efectivo | Transferencia | MP"
+        string   pago_referencia
+    }
+
+    %% ============================================================
+    %% LOGISTICA: CAJAS DE DEPOSITO
+    %% ============================================================
+    caja {
+        int      caja_id        PK
+        string   caja_codigo    "UNIQUE - genera QR"
+        string   caja_nombre    "Etiqueta descriptiva"
+        string   direccion      "Ubicacion fisica"
+        string   deposito_referencia
+        string   contacto_nombre
+        string   contacto_telefono
+        string   estado         "DISPONIBLE | EN_TRANSITO | LLENA"
+        datetime created_at
+    }
+
+    caja_item {
+        int     item_id         PK
+        int     caja_id         "FK -> caja.caja_id (CASCADE)"
+        int     prod_id         "FK -> producto.prod_id"
+        int     var_id          "FK -> producto_variante.var_id (opcional)"
+        int     cantidad        "default 1"
+    }
+
+    %% ============================================================
+    %% RELACIONES
+    %% ============================================================
+
+    %% Identidad
+    usuarios    ||--o| clientes       : "extiende 1:1"
+    usuarios    ||--o| funcionarios   : "extiende 1:1"
+
+    %% Catalogo
+    categoria   ||--o{ producto       : "clasifica"
+    producto    ||--o{ producto_subcategoria : "categoriza"
+    subcategoria||--o{ producto_subcategoria : "agrupa"
+    producto    ||--o{ producto_variante    : "tiene variantes"
+    color       ||--o{ producto_variante    : "colorea"
+    producto    ||--o{ imagen_url           : "tiene imagenes"
+
+    %% Pedidos
+    clientes    ||--o{ pedido         : "realiza"
+    pedido      ||--o{ pedido_detalle : "contiene lineas"
+    producto    ||--o{ pedido_detalle : "incluido en"
+    producto_variante ||--o{ pedido_detalle : "variante vendida"
+    pedido      ||--o{ pago           : "tiene pagos"
+
+    %% Logistica
+    caja        ||--o{ caja_item      : "almacena items"
+    producto    ||--o{ caja_item      : "guardado en"
+    producto_variante ||--o{ caja_item : "variante guardada"
+```
+
+---
+
+## 📋 Resumen de Tablas
+
+| Tabla | Descripcion | Filas clave |
+|---|---|---|
+| `usuarios` | Identidad y autenticacion RBAC | `usu_id`, `usu_rol`, `usu_activo` |
+| `clientes` | Extension 1:1 de usuario comprador | `cli_id → usu_id`, `cli_deuda` |
+| `funcionarios` | Extension 1:1 de usuario empleado | `fun_id → usu_id`, `fun_cargo` |
+| `categoria` | Clasificacion principal del catalogo | `cat_id`, `cat_nombre` |
+| `subcategoria` | Clasificacion secundaria con iconos | `subc_id`, `subc_icono` |
+| `producto_subcategoria` | Tabla pivote M:N producto↔subcategoria | `prod_id + subc_id` PK compuesta |
+| `producto` | Entidad maestra del catalogo | `prod_id`, `prod_precio`, `prod_stock` |
+| `color` | Paleta de colores normalizada | `col_id`, `col_hex` |
+| `producto_variante` | SKU fisico vendible (talle/volumen/color) | `var_id`, `var_stock`, `var_precio_adicional` |
+| `imagen_url` | Galeria multimedia por producto | `img_id`, `img_principal` |
+| `pedido` | Cabecera transaccional de compra | `ped_id`, `ped_estado`, `ped_total` |
+| `pedido_detalle` | Linea de pedido con snapshot de precio | `det_id`, `pd_precio` (congelado) |
+| `pago` | Registro de transacciones de cobro | `pago_id`, `pago_metodo` |
+| `caja` | Contenedor fisico de deposito | `caja_id`, `caja_codigo` (QR) |
+| `caja_item` | Producto/variante asignado a una caja | `item_id`, `cantidad` |
+
+<!> Este si hay que actualizarlo ase rato no lo toco y se que he modificado amenots minimamente la estructura de la base de datos 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <!-- api-backend/docs/architecture/diagram_modalidadFutura_Auto.md -->
+
+
+
+
+
+### 1. El Diagnóstico Conceptual: Retail vs. Automotor
+
+En una tienda de ropa o veterinaria vendes **artículos fungibles** (cualquier remera talle M roja es idéntica a otra remera talle M roja). 
+
+En una automotora vendes **bienes identificables únicos (Unidades Serializadas)**:
+- Dos autos pueden ser el mismo modelo exacto (*Toyota Hilux 2024 Blanca 4x4*).
+- Pero **NO son el mismo producto físico**: cada uno tiene un **VIN / Número de Chasis único**, un **Padrón / Matrícula**, un **Kilometraje**, un estado mecánico particular y está estacionado en una **Sucursal física** específica (ej: Sucursal Centro vs. Sucursal Este).
+
+---
+
+### 2. El Patrón Arquitectural: "Core Product + Vertical Extension"
+
+No necesitas reescribir el backend ni crear una base de datos nueva. La arquitectura limpia de VetCore resuelve esto con el patrón de **Extensión Polimórfica (Tabla de Dominio 1 a 1)**:
+
+1. **`ProductoModel` (Padre Core):** Sigue existiendo. Guarda lo común a cualquier tienda: Marca/Modelo (`prod_nombre`), Fotos generales (`rel_imagenes`), Categoría (`cat_id = "Camionetas"`), Precio base y flags de visibilidad.
+2. **`VehiculoDetalleModel` (Extensión Vertical):** Una tabla que se conecta 1 a 1 con el producto si el `TENANT_TYPE == "AUTOMOTIVE"`. Aquí viven los datos puros de un auto: Chasis (VIN), Motor, Año, Kilometraje, Combustible, Transmisión y Sucursal.
+3. **¿Y las Sucursales?** ¡Ya tienes la base! Lo que hoy llamamos **`CajaModel` (Depósito)**, en el dominio de autos es conceptualmente una **`Sucursal / Salón de Ventas`** (Nombre, Dirección, Contacto, Localidad).
+
+---
+
+### 3. Diagrama de Arquitectura Conceptual (Mermaid)
+
+
+```mermaid
+classDiagram
+    %% CLASE PRINCIPAL DEL CATÁLOGO
+    class ProductoModel {
+        +int prod_id
+        +string prod_nombre "Toyota Hilux SRX"
+        +float prod_precio "55000.00"
+        +string prod_descripcion
+        +bool prod_visible
+        +bool prod_activo
+        +int cat_id "Pickups"
+    }
+
+    %% EXTENSIÓN ESPECÍFICA PARA AUTOMOTORA (1 a 1)
+    class VehiculoDetalleModel {
+        +int veh_id
+        +int prod_id FK
+        +string vin_chasis "8AJHA42G..." (ÚNICO)
+        +string matricula "ABC-1234"
+        +int anio "2024"
+        +int kilometraje "0 km"
+        +string combustible "Diesel"
+        +string transmision "Automática"
+        +string traccion "4x4"
+        +string estado "Nuevo | Usado | Consignación"
+        +int sucursal_id FK
+    }
+
+    %% ENTIDAD DE UBICACIÓN FÍSICA (Reutiliza el concepto de Caja/Depósito)
+    class SucursalModel {
+        +int sucursal_id
+        +string nombre "Sucursal Central Pocitos"
+        +string direccion "Av. Brasil 2450"
+        +string telefono_contacto "+598 99 123 456"
+        +string responsable "Carlos Méndez"
+        +string qr_ubicacion "QR-SUC-01"
+    }
+
+    %% VARIANTES VISUALES O EXTRAS DEL VEHÍCULO
+    class ProductoVarianteModel {
+        +int var_id
+        +int prod_id FK
+        +string var_tipo "Color de Carrocería | Equipamiento"
+        +string var_nombre "Blanco Perlado | Tapizado Cuero"
+        +float var_precio_adicional "800.00"
+        +int var_stock "1"
+        +int col_id FK
+    }
+
+    class ColorModel {
+        +int col_id
+        +string col_nombre "Blanco Perlado"
+        +string col_hex "#F8F9FA"
+    }
+
+    %% RELACIONES
+    ProductoModel "1" -- "0..1" VehiculoDetalleModel : Extensión por Tenant (1:1)
+    SucursalModel "1" -- "0..*" VehiculoDetalleModel : Ubicación Física (1:N)
+    ProductoModel "1" -- "0..*" ProductoVarianteModel : Opciones y Colores (1:N)
+    ColorModel "1" -- "0..*" ProductoVarianteModel : Mapeo Visual
+```
+
+---
+
+### 4. Cómo Resuelve los Escenarios del Negocio
+
+#### Escenario A: "Tengo 2 autos del mismo modelo, pero son dos unidades distintas (mismo color, distinto chasis/sucursal)"
+- Tienes dos filas en `ProductoModel` (ej: *Toyota Yaris 1.5 XS - Unidad #1* y *Unidad #2*).
+- Cada fila tiene su propio `VehiculoDetalleModel`:
+  - **Auto A:** VIN `...1234`, Kilometraje `0 km`, Ubicación: `Sucursal Centro`.
+  - **Auto B:** VIN `...5678`, Kilometraje `0 km`, Ubicación: `Sucursal Car One`.
+- Al vender el Auto A, se marca `prod_activo = False`. El Auto B sigue publicado en la web.
+
+#### Escenario B: "Tengo una tarjeta de un auto 0KM y el cliente elige el color en la web"
+- Creas **un único producto padre**: `prod_nombre: "Peugeot 208 0km"`.
+- Creas variantes en `ProductoVarianteModel`:
+  - Opción 1: Color `Gris Artense` (Stock: 2).
+  - Opción 2: Color `Rojo Elixir` (Precio adicional: +USD 300, Stock: 1).
+- El usuario en la web ve **una sola tarjeta**, cambia de color con tus círculos `#HEX` ya implementados y ve el precio actualizado.
+
+---
+
+### 5. Cómo se Activa en tu Código con Cero Acoplamiento
+
+En el archivo de configuración del nuevo cliente (`.env.automotora`):
+```env
+TENANT_TYPE=AUTOMOTIVE
+ENABLE_VEHICLE_MODULE=true
+```
+
+En `app/main.py`:
+```python
+# Carga condicional del módulo automotor (Feature Flag)
+if settings.ENABLE_VEHICLE_MODULE:
+    from app.router import vehiculo_router
+    app.include_router(vehiculo_router.router, prefix="/api/vehiculos", tags=["Automotora"])
+```
+
+### Conclusión Arquitectural:
+Tu diseño actual es sólido y flexible. Pasar de vender ropa o medicamentos a vender autos **no requiere reescribir nada**. Solo implicará:
+1. Crear una tabla satélite `VehiculoDetalleModel` con clave foránea a `prod_id`.
+2. Reutilizar la lógica de depósitos/cajas bajo el concepto de "Sucursales de exhibición".
+3. Tu buscador, filtros por categoría, subcategorías con íconos vectoriales y el carrito seguirán funcionando exactamente igual.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- api-backend/docs/architecture/diagrama_arquitectura_backend.md -->
+
+# 🏛️ Topología de Infraestructura del Sistema (VetCore / NorthCode)
+
+> 📌 **Nota de Organización:** Este diagrama de topología global y orquestación de contenedores Docker ha sido trasladado al directorio de infraestructura del proyecto:
+> 👉 **[infrastructure/README.md](file:///home/ary/Documentos/proyect/app/vet-core/infrastructure/README.md)** | **[infrastructure/diagrama_arquitectura.md](file:///home/ary/Documentos/proyect/app/vet-core/infrastructure/diagrama_arquitectura.md)**
+
+Para la documentación de la arquitectura interna de código del backend (FastAPI, Routers, Schemas, Repositories, Models y ciclo de peticiones), consulta el archivo principal:
+👉 **[api-backend/README.md](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/README.md)**
+
+---
+
+```mermaid
+graph TD
+    %% ==========================================
+    %% CAPA: CLIENTES Y FRONTENDS
+    %% ==========================================
+    subgraph layer_clients ["🌐 Capa de Clientes / Frontends Web (Vite + Nginx)"]
+        F1["Frontend: Veterinaria Beltramelli<br/><code>veterinaria-beltramelli.com</code>"]
+        F2["Frontend: Vestimenta Flor de Loto<br/><code>flordeloto-moda.northcode-uy.com</code>"]
+        FN["Frontend: Tenant N - Escalabilidad<br/><code>cliente-n.com</code>"]
+    end
+
+    %% ==========================================
+    %% CAPA: DOCKER NETWORK (AISLAMIENTO PRIVADO)
+    %% ==========================================
+    subgraph docker_network ["🐳 Red Privada Docker: northcode-net"]
+
+        %% Contenedores Backend Independientes
+        subgraph backend_containers ["🚀 Contenedores Backend - FastAPI / Mismo Artefacto Docker"]
+            BV["Container: backend_vet_beltramelli<br/><b>Puerto Host: 8001</b><br/>TENANT_TYPE=VET | AGENDA=true"]
+            BF["Container: backend_vestimenta_flordeloto<br/><b>Puerto Host: 8002</b><br/>TENANT_TYPE=RETAIL | AGENDA=false"]
+            BN["Container: backend_tenant_n<br/><b>Puerto Host: 800X</b><br/>Configuracion Dinamica"]
+        end
+
+        %% Contenedor Unico de Base de Datos
+        subgraph db_container ["🐘 Cluster PostgreSQL 15 - vet_db_bel:5432"]
+            PG_ENGINE[("Motor PostgreSQL Server")]
+
+            subgraph isolated_databases ["Bases de Datos Logicas Aisladas"]
+                DB1[("vet_beltramelli_db<br/>Dueno: usr_veterinaria")]
+                DB2[("flor_de_loto_db<br/>Dueno: usr_flordeloto")]
+                DBN[("tenant_n_db<br/>Dueno: usr_tenant_n")]
+            end
+
+            PG_ENGINE --- DB1
+            PG_ENGINE --- DB2
+            PG_ENGINE --- DBN
+        end
+    end
+
+    %% ==========================================
+    %% CAPA: ALMACENAMIENTO DE OBJETOS EXTERNO
+    %% ==========================================
+    subgraph cloudflare_r2 ["☁️ Almacenamiento de Objetos: Cloudflare R2 - Stateless"]
+        R2_1[("Bucket: vetcore-media<br/>media.veterinaria-beltramelli.com")]
+        R2_2[("Bucket: flordeloto-media<br/>media.flordeloto.com")]
+        R2_N[("Bucket: tenant-n-media<br/>media.tenant-n.com")]
+    end
+
+    %% ==========================================
+    %% FLUJO DE CONEXIONES Y DEPENDENCIAS
+    %% ==========================================
+    F1 -->|HTTP Proxy / REST| BV
+    F2 -->|HTTP Proxy / REST| BF
+    FN -->|HTTP Proxy / REST| BN
+
+    BV -->|Conexion Aislada| DB1
+    BF -->|Conexion Aislada| DB2
+    BN -->|Conexion Aislada| DBN
+
+    BV -.->|S3 API Boto3| R2_1
+    BF -.->|S3 API Boto3| R2_2
+    BN -.->|S3 API Boto3| R2_N
+
+    %% ==========================================
+    %% ESTILOS VISUALES
+    %% ==========================================
+    classDef clientStyle fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#fff;
+    classDef backendStyle fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#fff;
+    classDef dbStyle fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#fff;
+    classDef r2Style fill:#431407,stroke:#f97316,stroke-width:2px,color:#fff;
+
+    class F1,F2,FN clientStyle;
+    class BV,BF,BN backendStyle;
+    class PG_ENGINE,DB1,DB2,DBN dbStyle;
+    class R2_1,R2_2,R2_N r2Style;
+```
+
+
+
+
+este esta bin parami no hay qu alterarlo 
+
+
+
+
+--!>
+
+
+
+
 ## 🧭 Navegación Rápida
 
 - 📦 [Estructura del Proyecto y Accesos Directos](#-estructura-del-proyecto-y-accesos-directos)

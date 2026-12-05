@@ -1,3 +1,9 @@
+ <!-- api-backend/docs/architecture/diagram_modalidadFutura_Auto.md -->
+
+
+
+
+
 ### 1. El Diagnóstico Conceptual: Retail vs. Automotor
 
 En una tienda de ropa o veterinaria vendes **artículos fungibles** (cualquier remera talle M roja es idéntica a otra remera talle M roja). 

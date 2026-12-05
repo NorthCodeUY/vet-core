@@ -6,15 +6,59 @@ CONTROLADOR HTTP: ASISTENTE IA PARA CATÁLOGO (PROTOTIPO $0 / GEMINI FREE TIER)
 Protegido por RBAC administrativo (require_funcionario).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.concurrency import run_in_threadpool
 
 from app.models.user_model import UserModel
 from app.schemas.ia_schema import ProductSuggestRequest, ProductSuggestResponse
 from app.security import require_funcionario
-from app.services.ia_service import sugerir_producto_gemini
+from app.services.ia_service import sugerir_producto_gemini, buscar_imagenes_web
+
+
+
 
 router = APIRouter(prefix="/ia", tags=["Asistente IA"])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# api-backend/app/router/ia_route.py
+
+
+@router.get(
+    "/buscar-imagenes",
+    response_model=list[str],
+    status_code=status.HTTP_200_OK,
+    summary="Buscar URLs de imágenes de producto en la web",
+)
+async def buscar_imagenes(
+    q: str = Query(..., min_length=2, max_length=150, description="Nombre o término del producto"),
+    limit: int = Query(default=15, ge=1, le=30),
+    _: UserModel = Depends(require_funcionario),
+):
+    return await run_in_threadpool(buscar_imagenes_web, q, limit)
+
+
+
+
+
+
+
+
+
 
 @router.post(
     "/sugerir-producto",

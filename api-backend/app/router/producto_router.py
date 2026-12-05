@@ -3,11 +3,12 @@
 =============================================================================
 CONTROLADOR HTTP: CATÁLOGO DE PRODUCTOS (PÚBLICO, ADMIN, STORAGE Y QR)
 =============================================================================
-Capa de entrada HTTP pura (cero lógica de negocio o queries ORM):
-- Vitrina pública: catálogo agrupado y buscador multi-campo.
-- Portal Admin: listado paginado, buscador irrestricto, CRUD y vitrina.
+Capa HTTP pura:
+- Vitrina pública: agrupado por categoría y buscador multi-campo.
+- Portal Admin: listado paginado (y alias /admin_todos), buscador irrestricto,
+  borrado seguro (baja lógica / físico con control de pedidos) y vitrina.
 - Multimedia: subida binaria a Cloudflare R2 / fallback local.
-- Códigos QR: metadatos (vitrina carrito React / interno) y PNG imprimible.
+- Códigos QR: metadatos (carrito React / interno) y PNG imprimible.
 """
 
 from typing import Literal, Optional
@@ -18,7 +19,6 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-
 from app.repositories.product_repo import (
     add_imagen_producto,
     create_producto,
@@ -28,11 +28,9 @@ from app.repositories.product_repo import (
     get_productos_admin_filtrados,
     get_productos_agrupados,
     get_productos_filtrados,
-    soft_delete_producto,
     toggle_vitrina_producto,
     update_producto,
 )
-
 from app.schemas.producto_schema import (
     ImagenResponseSchema,
     ImagenUploadResponseSchema,
@@ -45,7 +43,6 @@ from app.schemas.producto_schema import (
     ProductoUpdateSchema,
     ToggleVitrinaSchema,
 )
-
 from app.services.qr_generator import (
     construir_metadata_qr_producto,
     generar_qr_producto_png,
@@ -66,7 +63,7 @@ router = APIRouter(prefix="/productos", tags=["Catálogo de Productos"])
     summary="Catálogo agrupado por categorías",
 )
 def listar_agrupados(db: Session = Depends(get_db)):
-    """Retorna categorías activas con sus productos visibles para la Landing Page."""
+    """Retorna categorías activas ordenadas con sus productos visibles."""
     return get_productos_agrupados(db)
 
 
@@ -81,7 +78,7 @@ def listar_productos(
     search: Optional[str] = Query(default=None, description="Texto libre multi-campo"),
     db: Session = Depends(get_db),
 ):
-    """Filtra productos públicos (activos, visibles y disponibles) por categoría y texto."""
+    """Filtra productos públicos (activos, visibles y disponibles)."""
     return get_productos_filtrados(db, cat_id=cat_id, search=search)
 
 
@@ -95,6 +92,13 @@ def listar_productos(
     status_code=status.HTTP_200_OK,
     summary="Listado administrativo paginado (con filtros opcionales)",
 )
+@router.get(
+    "/admin_todos",
+    response_model=list[ProductoAdminResponseSchema],
+    status_code=status.HTTP_200_OK,
+    summary="Alias legacy de /admin/listado",
+    deprecated=True,
+)
 def listar_productos_admin(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
@@ -104,26 +108,6 @@ def listar_productos_admin(
 ):
     """Lista productos administrativos incluyendo puede_eliminarse y motivo_no_eliminable."""
     return get_all_products_admin(db, cat_id=cat_id, search=search)[skip : skip + limit]
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 @router.get(
@@ -139,20 +123,6 @@ def listar_productos_admin_filtrados(
 ):
     """Busca productos administrativos devolviendo elegibilidad de eliminación física."""
     return get_productos_admin_filtrados(db, cat_id=cat_id, search=search)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 @router.post(
@@ -332,11 +302,6 @@ def modificar_producto(
     return producto_actualizado
 
 
-
-
-
-
-# api-backend/app/router/producto_router.py
 @router.delete(
     "/{prod_id}",
     response_model=ProductoAccionResponseSchema,
@@ -374,44 +339,6 @@ def dar_de_baja_o_eliminar_producto(
         prod_disponible=False,
         eliminacion_fisica=False,
     )
-
-
-
-
-
-
-
-# @router.delete(
-#     "/{prod_id}",
-#     response_model=ProductoAccionResponseSchema,
-#     status_code=status.HTTP_200_OK,
-#     summary="Baja lógica de producto",
-# )
-# def dar_de_baja_producto(prod_id: int, db: Session = Depends(get_db)):
-#     if not soft_delete_producto(db, prod_id=prod_id):
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND,
-#             detail=f"El producto con ID {prod_id} no fue encontrado.",
-#         )
-#     return ProductoAccionResponseSchema(
-#         message=f"Producto {prod_id} dado de baja.",
-#         prod_id=prod_id,
-#         prod_activo=False,
-#         prod_visible=False,
-#     )
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 @router.patch(

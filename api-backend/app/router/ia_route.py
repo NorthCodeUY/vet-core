@@ -16,7 +16,6 @@ from app.services.ia_service import sugerir_producto_gemini, buscar_imagenes_web
 
 
 
-
 router = APIRouter(prefix="/ia", tags=["Asistente IA"])
 
 

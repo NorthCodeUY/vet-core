@@ -108,6 +108,25 @@ services:
 # -----------------------------------------------------------------------------
 # DEFINICIONES GLOBALES DE INFRAESTRUCTURA
 # -----------------------------------------------------------------------------
+  # ---------------------------------------------------------------------------
+  # TENANT: CEBOLLA-CLUB
+  # Consume variables exclusivamente de .env.cebolla-club
+  # ---------------------------------------------------------------------------
+  backend-cebolla-club:
+    build: .
+    container_name: backend_cebolla-club
+    restart: always
+    env_file:
+      - .env.cebolla-club
+    depends_on:
+      - db-vet_bel
+    volumes:
+      - ./app:/app/app
+      - ./static/cebolla-club:/app/static
+    networks:
+      - northcode-net
+
+
 networks:
   northcode-net:
     external: true

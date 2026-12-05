@@ -6,7 +6,7 @@
  * @fileoverview Modal / Bottom Sheet: Visualizador flotante de detalle de producto con galería interactiva.
  * 
  * Gestiona la visualización inmersiva de producto sobre la Landing Page sin alterar el scroll
- * ni reiniciar el estado del catálogo. Soporta selección de variantes, control de inventario
+ * ni reiniciar el eclearstado del catálogo. Soporta selección de variantes, control de inventario
  * y checkout directo vía carrito global o WhatsApp.
  * 
  * @module pages/productodetalle/ProductoDetallePage

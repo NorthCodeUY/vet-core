@@ -1,4 +1,3 @@
-// tools/vetcore-cli/main.go:
 // Package main es el punto de entrada para vetcore-cli.
 package main
 
@@ -9,7 +8,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"vetcore-cli/internal/config"
+	"vetcore-cli/internal/infra"
 	"vetcore-cli/internal/preflight"
+	"vetcore-cli/internal/scaffold"
 	"vetcore-cli/internal/security"
 )
 
@@ -20,54 +22,94 @@ type Config struct {
 	HasAdmin    bool
 	DryRun      bool
 	ProjectRoot string
+	CLIRoot     string
 }
 
 func main() {
 	cfg := parseFlags()
 
+	// 1. Cargar configuración local de tools/vetcore-cli/.env
+	localEnv, err := config.LoadLocalEnv(cfg.CLIRoot)
+	if err != nil {
+		fmt.Printf("⚠️  Aviso: No se pudo leer .env local, usando valores por defecto: %v\n", err)
+	}
+
 	fmt.Println("🚀 [vetcore-cli] Iniciando aprovisionamiento...")
-	fmt.Printf("📦 Tenant: %s (Backend: %t, Admin: %t, DryRun: %t)\n", cfg.Slug, cfg.HasBackend, cfg.HasAdmin, cfg.DryRun)
+	fmt.Printf("📦 Tenant: %s (DB User: %s, Container: %s)\n", cfg.Slug, localEnv.DBUser, localEnv.DBContainer)
 
 	checker := preflight.NewPreflightChecker(cfg.ProjectRoot)
 
-	// 1. Validar formato del slug
+	// 2. Validaciones de pre-vuelo
 	if err := checker.ValidateSlug(cfg.Slug); err != nil {
 		fmt.Printf("❌ Error de validación: %v\n", err)
 		os.Exit(1)
 	}
 
-	// 2. Verificar que no existan conflictos de archivos
 	if err := checker.CheckConflicts(cfg.Slug); err != nil {
 		fmt.Printf("❌ Conflicto detectado: %v\n", err)
 		os.Exit(1)
 	}
 
-	// 3. Validar estado de la infraestructura Docker
 	ctx := context.Background()
 	if err := checker.CheckDockerEnvironment(ctx); err != nil {
 		fmt.Printf("❌ Error de infraestructura: %v\n", err)
 		os.Exit(1)
 	}
 
-	fmt.Println("✅ Validaciones de pre-vuelo completadas con éxito.")
-
-	// Prueba de generación de clave segura
+	// 3. Generación de clave criptográfica única
 	secretKey, err := security.GenerateSecretKey()
 	if err != nil {
 		fmt.Printf("❌ Error criptográfico: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("🔑 Clave criptográfica para .env generada: %s...\n", secretKey[:8])
 
-	// TODO: Los siguientes pasos implementarán el copiado de templates y el alta de base de datos
+	// 4. Scaffolding (copia de plantilla y generación de .env.<slug>)
+	scaffolder := scaffold.NewScaffolder(cfg.ProjectRoot)
+	if err := scaffolder.ProvisionClient(cfg.Slug, secretKey, cfg.HasBackend, cfg.DryRun); err != nil {
+		fmt.Printf("❌ Error durante scaffolding: %v\n", err)
+		os.Exit(1)
+	}
+
+	// 5. Infraestructura: Base de datos, docker-compose y seeds
+	if cfg.HasBackend && !cfg.DryRun {
+		dockerMgr := infra.NewDockerManager(cfg.ProjectRoot)
+
+		// Usamos el usuario cargado desde tools/vetcore-cli/.env
+		if err := dockerMgr.CreateDatabaseIfNotExists(ctx, cfg.Slug, localEnv.DBUser); err != nil {
+			fmt.Printf("❌ Error al crear BD: %v\n", err)
+			os.Exit(1)
+		}
+
+		if err := dockerMgr.EnsureStaticDir(cfg.Slug); err != nil {
+			fmt.Printf("❌ Error en carpetas estáticas: %v\n", err)
+			os.Exit(1)
+		}
+
+		if err := dockerMgr.AppendBackendService(cfg.Slug); err != nil {
+			fmt.Printf("❌ Error al actualizar docker-compose: %v\n", err)
+			os.Exit(1)
+		}
+
+		if err := dockerMgr.UpBackendService(ctx, cfg.Slug); err != nil {
+			fmt.Printf("❌ Error al levantar contenedor backend: %v\n", err)
+			os.Exit(1)
+		}
+
+		if err := dockerMgr.RunInitialSeeds(ctx, cfg.Slug); err != nil {
+			fmt.Printf("❌ Error al ejecutar seeds: %v\n", err)
+			os.Exit(1)
+		}
+	}
+
+	fmt.Printf("\n✨ ¡Aprovisionamiento completo de '%s' finalizado con éxito!\n", cfg.Slug)
 }
 
 // parseFlags interpreta los argumentos pasados por consola.
 func parseFlags() Config {
-	slug := flag.String("slug", "", "Identificador único del comercio (solo minúsculas y guiones, ej: mi-tienda)")
-	hasBackend := flag.Bool("backend", true, "Indica si se aprovisiona PostgreSQL, FastAPI y Cloudflare R2")
-	hasAdmin := flag.Bool("admin", true, "Indica si se aprovisiona el contenedor para Portal Admin Flutter")
-	dryRun := flag.Bool("dry-run", false, "Simula las operaciones sin aplicar cambios en disco ni en Docker")
+	slug := flag.String("slug", "", "Identificador único del comercio (ej: mi-tienda)")
+	hasBackend := flag.Bool("backend", true, "Aprovisiona base de datos y backend FastAPI")
+	hasAdmin := flag.Bool("admin", true, "Aprovisiona portal administrativo")
+	dryRun := flag.Bool("dry-run", false, "Simulación sin aplicar cambios")
 
 	flag.Parse()
 
@@ -77,17 +119,18 @@ func parseFlags() Config {
 		os.Exit(1)
 	}
 
-	// Calculamos la raíz del proyecto asumiendo que el CLI se ejecuta desde la raíz o dentro de tools/
 	wd, err := os.Getwd()
 	if err != nil {
-		fmt.Printf("❌ No se pudo determinar el directorio actual: %v\n", err)
+		fmt.Printf("❌ Error al obtener directorio de trabajo: %v\n", err)
 		os.Exit(1)
 	}
 
-	// Si se ejecuta desde tools/vetcore-cli, subimos dos niveles
 	rootDir := wd
+	cliDir := wd
 	if filepath.Base(wd) == "vetcore-cli" {
 		rootDir = filepath.Join(wd, "..", "..")
+	} else {
+		cliDir = filepath.Join(wd, "tools", "vetcore-cli")
 	}
 
 	return Config{
@@ -96,5 +139,6 @@ func parseFlags() Config {
 		HasAdmin:    *hasAdmin,
 		DryRun:      *dryRun,
 		ProjectRoot: rootDir,
+		CLIRoot:     cliDir,
 	}
 }

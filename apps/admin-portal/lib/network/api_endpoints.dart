@@ -30,6 +30,100 @@ abstract final class ApiEndpoints {
   static const String aiSuggestProduct = '/api/ia/sugerir-producto';
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// lib/network/api_endpoints.dart
+
+
+  ApiEndpoints._();
+
+  static const String login = '/api/auth/token';
+  static const String refresh = '/api/auth/refresh';
+
+  // <!> Nuevos endpoints de perfil, credenciales y administración de usuarios
+  static const String authMe = '/api/auth/me';
+  static const String authMeCredentials = '/api/auth/me/credenciales';
+  static const String authUsers = '/api/auth/usuarios';
+  static String authUserCredentials(int userId) => '/api/auth/usuarios/$userId/credenciales';
+
+  // Catálogo y Productos
+  static const String adminProducts = '/api/productos/admin_todos';
+  static const String toggleProductActive = '/api/productos';
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   static const String categorias = '/api/categorias';
 
   // <!> Endpoints de detalle y reordenamiento masivo de categorías

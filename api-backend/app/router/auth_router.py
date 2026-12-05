@@ -17,14 +17,193 @@ from app.database import get_db
 from app.config import settings
 from app.models.user_model import UserModel
 from app.models.cliente_model import ClienteModel
-from app.security import verify_password, get_password_hash, create_access_token
+
+
 from app.schemas.user_schema import (
     UserRegisterSchema, 
     LoginRequestSchema, 
-    TokenResponseSchema
+    TokenResponseSchema,
+    AdminActualizarCredencialesSchema,
+    CambiarMisCredencialesSchema,
+    UserAdminResponseSchema,
 )
 
+
+
+
+
+
+
+
+
+
+# (Agregar a los imports existentes)
+from app.repositories.user_repo import (
+    get_user_by_id,
+    list_admin_users,
+    update_user_credentials,
+)
+
+from app.security import (
+    get_password_hash,
+    create_access_token,
+    get_current_user
+    require_funcionario,
+    verify_password,
+)
+
+
+
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# api-backend/app/router/auth_router.py
+# =============================================================================
+# 5. GESTIÓN DE CREDENCIALES DESDE EL PORTAL ADMINISTRATIVO
+# =============================================================================
+
+@router.get(
+    "/me",
+    response_model=UserAdminResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Perfil del usuario autenticado actual",
+)
+def obtener_mi_perfil(current_user: UserModel = Depends(get_current_user)):
+    return current_user
+
+
+@router.patch(
+    "/me/credenciales",
+    response_model=TokenResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Cambiar propio usuario/email y/o contraseña (re-emite JWT)",
+)
+def cambiar_mis_credenciales(
+    payload: CambiarMisCredencialesSchema,
+    current_user: UserModel = Depends(require_funcionario),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.password_actual, current_user.usu_password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La contraseña actual es incorrecta.",
+        )
+
+    if not any(
+        [
+            payload.nuevo_email,
+            payload.nueva_password,
+            payload.nuevo_nombre,
+            payload.nuevo_nombre_mostrar,
+        ]
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes enviar al menos un dato nuevo a modificar.",
+        )
+
+    try:
+        actualizado = update_user_credentials(
+            db=db,
+            usuario=current_user,
+            nuevo_email=payload.nuevo_email,
+            nueva_password=payload.nueva_password,
+            nuevo_nombre=payload.nuevo_nombre,
+            nuevo_nombre_mostrar=payload.nuevo_nombre_mostrar,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    token_claims = {
+        "sub": str(actualizado.usu_id),
+        "email": actualizado.usu_email,
+        "rol": actualizado.usu_rol,
+        "tenant_type": settings.TENANT_TYPE,
+    }
+    return {
+        "access_token": create_access_token(token_claims),
+        "token_type": "bearer",
+        "usu_id": actualizado.usu_id,
+        "usu_email": actualizado.usu_email,
+        "usu_nombre": actualizado.usu_nombre,
+        "usu_rol": actualizado.usu_rol,
+        "tenant_type": settings.TENANT_TYPE,
+    }
+
+
+@router.get(
+    "/usuarios",
+    response_model=list[UserAdminResponseSchema],
+    status_code=status.HTTP_200_OK,
+    summary="Listar cuentas administrativas del tenant",
+)
+def listar_usuarios_admin(
+    _: UserModel = Depends(require_funcionario),
+    db: Session = Depends(get_db),
+):
+    return list_admin_users(db)
+
+
+@router.patch(
+    "/usuarios/{user_id}/credenciales",
+    response_model=UserAdminResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Actualizar usuario/contraseña de una cuenta desde el panel Admin",
+)
+def admin_actualizar_credenciales(
+    user_id: int,
+    payload: AdminActualizarCredencialesSchema,
+    current_user: UserModel = Depends(require_funcionario),
+    db: Session = Depends(get_db),
+):
+    objetivo = get_user_by_id(db, user_id)
+    if not objetivo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Usuario {user_id} no encontrado.",
+        )
+
+    rol_actual = (current_user.usu_rol or "").upper()
+    rol_objetivo = (objetivo.usu_rol or "").upper()
+    if rol_objetivo in {"ADMIN", "SUPERADMIN"} and rol_actual not in {"ADMIN", "SUPERADMIN"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo un ADMIN puede modificar credenciales de otra cuenta ADMIN.",
+        )
+
+    try:
+        return update_user_credentials(
+            db=db,
+            usuario=objetivo,
+            nuevo_email=payload.nuevo_email,
+            nueva_password=payload.nueva_password,
+            nuevo_nombre=payload.nuevo_nombre,
+            nuevo_nombre_mostrar=payload.nuevo_nombre_mostrar,
+            usu_activo=payload.usu_activo,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
 
 
 # =============================================================================
@@ -82,6 +261,44 @@ def login_for_access_token(
         "usu_rol": usuario.usu_rol,
         "tenant_type": settings.TENANT_TYPE
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 # =============================================================================

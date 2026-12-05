@@ -164,6 +164,10 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
 
 
 # (Agregar esta función al final del archivo)
+
+# <!> aca dego arreglar en cadode que no busque en goge como quiero y comentamelo mejor a este metodo para entenderlo 
+
+
 def buscar_imagenes_web(query: str, max_results: int = 15) -> list[str]:
     """
     Busca URLs directas de imágenes en la web para autocompletar catálogo.

@@ -37,7 +37,7 @@ router = APIRouter(prefix="/ia", tags=["Asistente IA"])
 
 # api-backend/app/router/ia_route.py
 
-
+# <!> aca no enteindo bien om trabajo con el buscado de googke aver que onda que s eso loqu euqiro 
 @router.get(
     "/buscar-imagenes",
     response_model=list[str],
@@ -50,14 +50,6 @@ async def buscar_imagenes(
     _: UserModel = Depends(require_funcionario),
 ):
     return await run_in_threadpool(buscar_imagenes_web, q, limit)
-
-
-
-
-
-
-
-
 
 
 @router.post(

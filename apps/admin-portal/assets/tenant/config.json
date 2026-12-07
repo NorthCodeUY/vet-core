@@ -24,5 +24,10 @@
     "requires_stock": true,
     "requires_images": true,
     "max_images_per_product": 5
+  },
+  "features": {
+    "has_ai_assistant": true,
+    "has_products_catalog": true,
+    "has_stock_control": true
   }
 }

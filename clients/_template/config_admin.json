@@ -1,38 +1,77 @@
-// clientes/_template/config_admin.json
+// clients/_template/config_admin.json
+// Propósito: Esquema maestro agnóstico para clonar nuevos comercios SaaS en el Portal Administrativo.
 
 {
+  // Control semántico de versión del esquema de administración
   "_version": "1.0.0",
-  "tenant_id": "valeria_beltramelli",
-  "business_name": "Veterinaria Beltramelli - Panel de Control",
+
+  // Slug o identificador canónico del silo en base de datos y Docker
+  "tenant_id": "_template_tenant",
+
+  // Título oficial desplegado en el Header, barra de tareas y reportes
+  "business_name": "Nombre del Comercio - Panel de Control",
   
-  // Tipo de negocio para determinar qué formulario de producto renderizar
-  "business_type": "veterinary", // Opciones: "standard", "clothing", "automotive", "veterinary"
+  // Segmento comercial que orquesta dinámicamente las vistas del formulario de producto
+  // Opciones válidas: "standard" | "clothing" | "automotive" | "veterinary"
+  "business_type": "veterinary",
 
-  // Paleta de colores tomada del tema principal
+  // ===========================================================================
+  // 🎨 PALETA DE IDENTIDAD VISUAL (Material 3 Dynamic Theme)
+  // Valores hexadecimales estrictos (#RRGGBB).
+  // ===========================================================================
   "theme": {
-    "primary": "#275D9E",
-    "secondary": "#daebd4",
-    "dark": "#004D40",
-    "surface": "#FFFFFF",
-    "error": "#DC2626"
+    "primary": "#275D9E",    // Botones principales, acentos y llamadas a la acción
+    "secondary": "#DAEBD4",  // Badges, chips seleccionados y contenedores tonales
+    "dark": "#004D40",       // Fondo estructural contrastante
+    "surface": "#FFFFFF",    // Superficie de tarjetas, inputs y modales
+    "error": "#DC2626"       // Acciones destructivas (eliminar producto, alertas)
   },
 
-  // Módulos que aparecen en la barra lateral del Administrador
+  // ===========================================================================
+  // 🖼️ IDENTIDAD DE MARCA (Branding Assets)
+  // ===========================================================================
+  "branding": {
+    "logo_url": "assets/tenant/logo.png", // Isotipo cargado en la barra superior
+    "favicon_url": "favicon.png"
+  },
+
+  // ===========================================================================
+  // 🚀 BANDERAS DE FUNCIONALIDAD MAESTRAS (Features Flags)
+  // Leídas por TenantConfig.dart y consumidas por el backend FastAPI.
+  // ===========================================================================
+  "features": {
+    "has_ai_assistant": true,        // ✨ Activa sugerencias de catálogo y OCR de etiquetas
+    "has_products_catalog": true,    // 📦 Habilita módulo maestro de inventario y vitrina
+    "has_stock_control": true,       // 📊 Si es false, oculta stock para venta bajo demanda/servicios
+    "has_medical_records": true,     // 🩺 Historias clínicas y fichas de pacientes (veterinaria)
+    "has_appointments_agenda": true, // 📅 Agenda de turnos, quirófano y calendario
+    "has_orders_monitoring": true,   // 🛍️ Monitoreo de pedidos entrantes de la web
+    "has_business_settings": true    // ⚙️ Ajustes operativos, cuentas bancarias y horarios
+  },
+
+  // ===========================================================================
+  // 📌 MÓDULOS DE NAVEGACIÓN LATERAL (Compatibilidad Legacy)
+  // Mapea la visibilidad de los accesos directos en el menú de navegación.
+  // ===========================================================================
   "admin_modules": {
-    "has_products_catalog": true,   // Gestión de vitrina / productos
-    "has_ai_assistant": true,       // activa asistete ia 
-    "has_medical_records": true,    // Historias clínicas (solo veterinaria)
-    "has_appointments_agenda": true,// Agenda de turnos
-    "has_orders_monitoring": true,  // Monitoreo de pedidos de la web
-    "has_business_settings": true   // Datos de contacto, horarios, bancos
+    "has_products_catalog": true,
+    "has_ai_assistant": true,
+    "has_stock_control": true,
+    "has_medical_records": true,
+    "has_appointments_agenda": true,
+    "has_orders_monitoring": true,
+    "has_business_settings": true
   },
 
-  // Esquema dinámico para las variantes de producto
+  // ===========================================================================
+  // 📐 ESQUEMA Y REGLAS DE VALIDACIÓN DEL CATÁLOGO (Product Schema)
+  // Modela el comportamiento de los inputs en ProductFormScreen.
+  // ===========================================================================
   "product_schema": {
-    "supports_variants": false,     // En ropa será true (talles), en autos false
-    "requires_brand": true,
-    "requires_stock": true,
-    "requires_images": true,
-    "max_images_per_product": 5
+    "supports_variants": true,        // 🎨 Habilita variantes de color, talle, peso o medida
+    "requires_brand": true,           // Exige selección de fabricante/marca comercial
+    "requires_stock": true,           // Exige cantidad mínima de inventario físico
+    "requires_images": true,          // Exige al menos una imagen para publicar en vitrina
+    "max_images_per_product": 5       // Límite de fotos por producto para control de storage R2
   }
 }

@@ -50,3 +50,12 @@ boto3==1.34.140
 # --- Generación de Códigos QR (Caja y Tickets) ---
 qrcode==8.2
 pypng==0.20220715.0
+
+
+
+# Instalado por mi 
+
+# por lo que entendi es para el buscador de imagens algo asi 
+duckduckgo_search>=6.0.0
+
+

@@ -1,4 +1,5 @@
 // apps/admin-portal/lib/screens/product_form/widgets/product_ai_suggest_sheet.dart
+
 // Propósito: Modal táctil para previsualizar, ajustar y aplicar en 1 toque
 // nombres comerciales corregidos y descripciones sugeridas por IA.
 

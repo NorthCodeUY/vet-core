@@ -3,135 +3,154 @@
 =============================================================================
 CONFIGURACIÓN CENTRALIZADA MULTI-TENANT (PYDANTIC SETTINGS V2)
 =============================================================================
-Gestiona la carga de variables de entorno de forma dinámica por Tenant:
-- Prioriza variables del sistema operativo (Docker env_file).
-- Si existe la variable ENV_FILE, carga ese archivo específico (.env.veterinaria).
-- Ensambla conexión PostgreSQL, CORS, rutas Cloudflare R2 y Storefront URL.
+Orquesta la inyección de variables de entorno y derivación de contratos de infraestructura:
+- Resuelve aislamiento multi-tenant por contenedor/base de datos.
+- Sincroniza configuraciones de red, CORS y Object Storage (Cloudflare R2).
+- Garantiza fallback resiliente de servicios externos (Google Gemini).
 """
 
 import os
 import socket
-from typing import List
-# <!>Import "pydantic" could not be resolved
 from pydantic import Field
-#<!> Import "pydantic_settings" could not be resolved
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 def obtener_ip_local() -> str:
-    """Detecta la IP privada del Host en la red local (WiFi/Ethernet)."""
+    """Detecta la interfaz IP privada del host local para desarrollo en red."""
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
     except Exception:
         return "127.0.0.1"
 
 
-# Archivo .env activo (inyectado por run_desarollo.py o Docker env_file)
-TARGET_ENV_FILE = os.getenv("ENV_FILE", ".env")
+# Archivo .env activo inyectado por runtime (Docker env_file o run_desarollo.py)
+TARGET_ENV_FILE: str = os.getenv("ENV_FILE", ".env")
 
 
 class Settings(BaseSettings):
-    """Contrato de configuración fuertemente tipado para cada Tenant."""
+    """Contrato fuertemente tipado para el aprovisionamiento del nodo tenant."""
 
     # -------------------------------------------------------------------------
-    # IDENTIFICACIÓN Y MODO DE EJECUCIÓN
+    # IDENTIFICACIÓN Y ENTORNO
     # -------------------------------------------------------------------------
-    PROJECT_NAME: str = Field(default="VetCore Engine API", description="Nombre del tenant")
-    ENV_MODE: str = Field(default="development", description="development | production")
-    IS_DOCKER: bool = Field(default=False, description="True si corre dentro de Docker")
-
-    # Feature Flags Multi-Tenant
-    TENANT_ID: str = Field(
-        default="",
-        description="Slug del tenant para prefijos R2 (ej: veterinaria)",
+    PROJECT_NAME: str = Field(
+        default="VetCore Engine API",
+        description="Identificador visual para logs y documentación OpenAPI"
     )
-    TENANT_TYPE: str = Field(default="GENERAL", description="VET | RETAIL | SERVICES")
-    ENABLE_AGENDA: bool = Field(default=False, description="Habilita módulo de turnos/citas")
+    ENV_MODE: str = Field(
+        default="development",
+        description="Entorno de ejecución: development | production"
+    )
+    IS_DOCKER: bool = Field(
+        default=False,
+        description="Flag indicador de ejecución encapsulada en contenedor"
+    )
+
+    # Multi-Tenant Metadata & Feature Flags
+    TENANT_ID: str = Field(
+        default="default",
+        description="Identificador único del tenant para aislamiento en Storage R2"
+    )
+    TENANT_TYPE: str = Field(
+        default="VET",
+        description="Vertical de negocio: VET | RETAIL | SERVICES"
+    )
+    ENABLE_AGENDA: bool = Field(
+        default=False,
+        description="Habilitación del subsistema de citas médicas y turnos"
+    )
 
     # -------------------------------------------------------------------------
-    # PERSISTENCIA (POSTGRESQL)
+    # PERSISTENCIA (POSTGRESQL MULTI-DATABASE)
     # -------------------------------------------------------------------------
-    DB_USER: str = "postgres"
-    DB_PASSWORD: str = ""
-    DB_HOST: str = "localhost"
-    DB_PORT: str = "5432"
-    DB_NAME: str = "default_db"
+    DB_USER: str = Field(default="postgres")
+    DB_PASSWORD: str = Field(default="")
+    DB_HOST: str = Field(default="localhost")
+    DB_PORT: int = Field(default=5432)
+    DB_NAME: str = Field(default="vetcore_db")
 
     # -------------------------------------------------------------------------
-    # RED Y SERVIDOR ASGI (leídos automáticamente desde .env / entorno)
+    # SERVIDOR ASGI, RED Y CORS
     # -------------------------------------------------------------------------
-    APP_PORT: int = 8000
-    BASE_URL: str = ""
+    APP_PORT: int = Field(default=8000)
+    BASE_URL: str = Field(default="")
     STOREFRONT_URL: str = Field(
         default="",
-        description="URL pública de la tienda React para QR (ej: https://veterinaria-beltramelli.com)",
+        description="URL canónica del frontend para ensamblado de enlaces QR"
     )
     FRONTEND_URL: str = Field(
         default="",
-        description="Alias opcional de STOREFRONT_URL leído desde .env",
+        description="Alias de retrocompatibilidad para STOREFRONT_URL"
     )
-    ALLOWED_ORIGINS: str = ""
+    ALLOWED_ORIGINS: str = Field(
+        default="",
+        description="Cadena CSV con orígenes HTTP autorizados"
+    )
 
     # -------------------------------------------------------------------------
-    # SEGURIDAD Y TOKENS JWT
+    # SEGURIDAD Y CONTROL DE ACCESO (JWT / RBAC)
     # -------------------------------------------------------------------------
     SECRET_KEY: str = Field(
         default="insecure_secret_key_change_me_in_production_32b",
-        min_length=16,
+        min_length=16
     )
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    ALGORITHM: str = Field(default="HS256")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=480)
 
     # -------------------------------------------------------------------------
-    # CLOUDFLARE R2 / OBJECT STORAGE
+    # STORAGE DE OBJETOS: CLOUDFLARE R2 (S3 API COMPATIBLE)
     # -------------------------------------------------------------------------
-    R2_ACCOUNT_ID: str = ""
-    R2_ACCESS_KEY_ID: str = ""
-    R2_SECRET_ACCESS_KEY: str = ""
-    R2_ENDPOINT_URL: str = ""
-    R2_BUCKET_NAME: str = "vetcore-media"
-    R2_PUBLIC_URL: str = ""
-
-
-    # -------------------------------------------------------------------------
-    # ASISTENTE IA (GEMINI / PROVEEDOR EXTERNO POR TENANT)
-    # -------------------------------------------------------------------------
-    AI_ASSISTANT_ENABLED: bool = False
-    AI_PROVIDER: str = "gemini"
-    AI_MODEL: str = "gemini-3.5-flash-lite"
-    AI_API_KEY: str = ""
-
+    R2_ACCOUNT_ID: str | None = Field(default=None)
+    R2_ACCESS_KEY_ID: str | None = Field(default=None)
+    R2_SECRET_ACCESS_KEY: str | None = Field(default=None)
+    R2_ENDPOINT_URL: str | None = Field(default=None)
+    R2_BUCKET_NAME: str = Field(default="vetcore-media")
+    R2_PUBLIC_URL: str | None = Field(default=None)
 
     # -------------------------------------------------------------------------
-    # CONFIGURACIÓN DEL LOADER DE PYDANTIC V2
+    # INTELIGENCIA ARTIFICIAL: GOOGLE GEMINI API
+    # -------------------------------------------------------------------------
+    AI_ASSISTANT_ENABLED: bool = Field(default=False)
+    AI_PROVIDER: str = Field(default="gemini")
+    AI_MODEL: str = Field(
+        default="gemini-1.5-flash",
+        description="Modelo productivo estable de baja latencia"
+    )
+    AI_API_KEY: str | None = Field(default=None)
+
+    # -------------------------------------------------------------------------
+    # CONFIGURACIÓN DEL PARSER PYDANTIC V2
     # -------------------------------------------------------------------------
     model_config = SettingsConfigDict(
         env_file=TARGET_ENV_FILE,
-        extra="ignore",
         env_file_encoding="utf-8",
+        extra="ignore"
     )
 
     # -------------------------------------------------------------------------
-    # PROPIEDADES DERIVADAS (BUSINESS & INFRASTRUCTURE LOGIC)
+    # PROPIEDADES DERIVADAS (ARQUITECTURA DE INFRAESTRUCTURA)
     # -------------------------------------------------------------------------
     @property
     def DATABASE_URL(self) -> str:
-        """Construye dinámicamente la URL de conexión para SQLAlchemy."""
+        """DSN formal compatible con el dialecto psycopg2 de SQLAlchemy 2.0."""
         return (
-            f"postgresql://{self.DB_USER}:{self.DB_PASSWORD}"
+            f"postgresql+psycopg2://{self.DB_USER}:{self.DB_PASSWORD}"
             f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
     @property
-    def CORS_ORIGINS(self) -> List[str]:
-        """Calcula los orígenes permitidos según el modo de ejecución."""
-        if self.ENV_MODE == "development":
+    def database_url(self) -> str:
+        """Alias en minúsculas para compatibilidad entre módulos."""
+        return self.DATABASE_URL
+
+    @property
+    def CORS_ORIGINS(self) -> list[str]:
+        """Calcula orígenes autorizados evitando comodines inseguros con credenciales."""
+        if self.ENV_MODE == "development" and not self.ALLOWED_ORIGINS.strip():
             return ["*"]
-        if self.ALLOWED_ORIGINS:
+        if self.ALLOWED_ORIGINS.strip():
             return [
                 origin.strip()
                 for origin in self.ALLOWED_ORIGINS.split(",")
@@ -140,22 +159,27 @@ class Settings(BaseSettings):
         return []
 
     @property
+    def cors_origins(self) -> list[str]:
+        """Alias para middleware ASGI."""
+        return self.CORS_ORIGINS
+
+    @property
     def CORS_ALLOW_CREDENTIALS(self) -> bool:
-        """Si se usa '*' en desarrollo, las credenciales deben ser False por estándar HTTP."""
-        return self.ENV_MODE != "development"
+        """Protege la política CORS según especificación W3C (disallow credentials if '*')."""
+        return "*" not in self.CORS_ORIGINS
 
     @property
     def RESOLVED_BASE_URL(self) -> str:
-        """Determina la URL pública del backend para construir enlaces a recursos."""
-        if self.BASE_URL:
-            return self.BASE_URL
+        """Calcula el endpoint base del servidor según el contexto de red."""
+        if self.BASE_URL.strip():
+            return self.BASE_URL.strip().rstrip("/")
         host = "localhost" if self.IS_DOCKER else obtener_ip_local()
         return f"http://{host}:{self.APP_PORT}"
 
     @property
     def RESOLVED_TENANT_ID(self) -> str:
-        """Resuelve el identificador de tenant para prefijos R2 (ej: veterinaria)."""
-        if self.TENANT_ID.strip():
+        """Resuelve el namespace de aislamiento para almacenamiento de archivos."""
+        if self.TENANT_ID.strip() and self.TENANT_ID.strip() != "default":
             return self.TENANT_ID.strip().lower()
         if ".env." in TARGET_ENV_FILE:
             return TARGET_ENV_FILE.split(".env.")[-1].strip().lower()
@@ -163,14 +187,7 @@ class Settings(BaseSettings):
 
     @property
     def RESOLVED_STOREFRONT_URL(self) -> str:
-        """
-        Resuelve la URL pública de la tienda React para generar QR de carrito.
-        Prioridad:
-        1) STOREFRONT_URL (desde .env)
-        2) FRONTEND_URL (desde .env)
-        3) ALLOWED_ORIGINS (https:// en producción; localhost en desarrollo)
-        4) Fallback http://localhost:5173
-        """
+        """Determina la URL pública para la redirección de pagos y códigos QR."""
         explicit = (self.STOREFRONT_URL or self.FRONTEND_URL).strip().rstrip("/")
         if explicit:
             return explicit
@@ -193,30 +210,12 @@ class Settings(BaseSettings):
 
         return origins[0] if origins else "http://localhost:5173"
 
-    # -------------------------------------------------------------------------
-    # ALIASES DE COMPATIBILIDAD HACIA ATRÁS (MINÚSCULAS)
-    # -------------------------------------------------------------------------
-    @property
-    def db_user(self) -> str: return self.DB_USER
-    @property
-    def db_password(self) -> str: return self.DB_PASSWORD
-    @property
-    def db_host(self) -> str: return self.DB_HOST
-    @property
-    def db_port(self) -> str: return self.DB_PORT
-    @property
-    def db_name(self) -> str: return self.DB_NAME
-    @property
-    def env_mode(self) -> str: return self.ENV_MODE
-    @property
-    def app_port(self) -> int: return self.APP_PORT
-    @property
-    def base_url(self) -> str: return self.BASE_URL
-    @property
-    def allowed_origins(self) -> str: return self.ALLOWED_ORIGINS
 
-
+# -------------------------------------------------------------------------
+# INSTANCIA SINGLETON Y ALIASES GLOBALES DE COMPATIBILIDAD
+# -------------------------------------------------------------------------
 settings = Settings()
 
-origins_list = settings.CORS_ORIGINS
-allow_credentials = settings.CORS_ALLOW_CREDENTIALS
+# Compatibilidad para app/main.py
+origins_list: list[str] = settings.CORS_ORIGINS
+allow_credentials: bool = settings.CORS_ALLOW_CREDENTIALS

@@ -58,4 +58,6 @@ pypng==0.20220715.0
 # por lo que entendi es para el buscador de imagens algo asi 
 duckduckgo_search>=6.0.0
 
-
+# <!> lo acabo de agregar 
+# --- Buscador web de imágenes ---
+ddgs>=8.0.0

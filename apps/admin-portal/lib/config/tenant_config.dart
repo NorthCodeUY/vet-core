@@ -44,13 +44,6 @@ class TenantConfig {
   // ---------------------------------------------------------------------------
 
   /// Crea una instancia inmutable de [TenantConfig].
-  ///
-  /// [@param id] Identificador alfanumérico único del tenant.
-  /// [@param businessName] Nombre oficial de la empresa.
-  /// [@param businessType] Segmento comercial ("veterinary", "standard", etc.).
-  /// [@param theme] Tokens semánticos de color corporativo.
-  /// [@param features] Mapa de banderas de funcionalidad activas.
-  /// [@param logoUrl] Ruta del archivo de imagen del logotipo.
   const TenantConfig({
     required this.id,
     required this.businessName,
@@ -61,28 +54,37 @@ class TenantConfig {
   });
 
   // ---------------------------------------------------------------------------
-  // 3. CARGADOR EN RUNTIME (Asset Loader)
+  // 3. CARGADOR EN RUNTIME CON SANITIZADOR JSONC (Asset Loader)
   // ---------------------------------------------------------------------------
 
   /// Carga y deserializa de forma asíncrona el archivo de configuración del tenant.
   ///
   /// Lee el archivo `assets/tenant/config.json` montado en el contenedor o empaquetado
-  /// en el bundle. Si el archivo no existe o está corrupto, captura la excepción y
-  /// retorna una configuración por defecto mediante [TenantConfig.fallback].
-  ///
-  /// [@return] Una instancia válida y segura de [TenantConfig].
+  /// en el bundle. Implementa un **sanitizador nativo de comentarios (JSONC -> JSON)**
+  /// para permitir comentarios (`//` y `/\* *\/\`) en los archivos de configuración
+  /// sin comprometer la estabilidad del parser en producción.
   static Future<TenantConfig> loadFromAssets() async {
     try {
       // 1. Lee el archivo físico montado en caliente como un String crudo.
       final jsonString = await rootBundle.loadString('assets/tenant/config.json');
 
-      // 2. Transforma el String JSON en un Map dinámico de Dart.
-      final Map<String, dynamic> data = json.decode(jsonString);
+      // 2. SANITIZADOR INTELIGENTE DE COMENTARIOS (JSONC -> JSON Estricto):
+      // Elimina comentarios de una línea (//) y de bloque (/* */) preservando los strings válidos.
+      final cleanJsonString = jsonString.replaceAllMapped(
+        RegExp(r'"([^"\\]|\\.)*"|(/\*[\s\S]*?\*/|//[^\r\n]*)'),
+        (match) {
+          // Si el match es un string entre comillas, lo deja intacto. Si es un comentario, lo vacía.
+          return match.group(1) != null ? match.group(0)! : '';
+        },
+      );
 
-      // 3. Construye el modelo fuertemente tipado.
+      // 3. Transforma el String JSON ya limpio en un Map dinámico de Dart.
+      final Map<String, dynamic> data = json.decode(cleanJsonString);
+
+      // 4. Construye el modelo fuertemente tipado.
       return TenantConfig.fromJson(data);
     } catch (e) {
-      // Registro defensivo: evita que la pantalla quede en blanco ante errores de montaje.
+      // Registro defensivo: evita que la pantalla quede en blanco ante errores de montaje o sintaxis.
       debugPrint('⚠️ [TenantConfig] No se pudo cargar config.json, usando fallback: $e');
       return TenantConfig.fallback();
     }
@@ -96,11 +98,7 @@ class TenantConfig {
   ///
   /// Aplica una estrategia de **fusión defensiva**:
   /// Soporta indistintamente JSONs provenientes de la tienda pública (`features`)
-  /// o del panel administrativo legacy (`admin_modules`), combinando ambas fuentes
-  /// para que ninguna bandera de funcionalidad quede en falso por error de clave.
-  ///
-  /// [@param json] Mapa deserializado del archivo `config.json` o `config_admin.json`.
-  /// [@return] Instancia tipada de [TenantConfig].
+  /// o del panel administrativo legacy (`admin_modules`), combinando ambas fuentes.
   factory TenantConfig.fromJson(Map<String, dynamic> json) {
     // Unificación de módulos: si el JSON usa 'features' o 'admin_modules', fusiona ambos.
     final mergedFeatures = <String, dynamic>{
@@ -111,7 +109,6 @@ class TenantConfig {
     };
 
     return TenantConfig(
-      // Soporta tanto 'id' como 'tenant_id' para garantizar interoperabilidad.
       id: json['id'] ?? json['tenant_id'] ?? 'default_tenant',
       businessName: json['business_name'] ?? 'Portal Administrativo',
       businessType: json['business_type'] ?? 'standard',
@@ -128,9 +125,7 @@ class TenantConfig {
   /// Genera una configuración neutra segura de emergencia.
   ///
   /// Se ejecuta automáticamente si el archivo de configuración del cliente está ausente,
-  /// permitiendo que el portal administrativo arranque con colores base institucionales.
-  ///
-  /// [@return] [TenantConfig] predeterminado con valores por defecto.
+  /// corrupto o presenta errores de sintaxis críticos.
   factory TenantConfig.fallback() {
     return const TenantConfig(
       id: 'default',
@@ -148,7 +143,7 @@ class TenantConfig {
         hasServices: true,
         hasAppointments: false,
         hasHealthPlans: false,
-        hasAiAssistant: false,
+        hasAiAssistant: true, // <!> Respaldo seguro con IA activa por defecto
         hasStockControl: true,
       ),
       logoUrl: 'assets/tenant/logo.png',
@@ -186,8 +181,6 @@ class TenantTheme {
   });
 
   /// Parsea la sección `"theme"` del JSON transformando Strings hexadecimales en objetos [Color].
-  ///
-  /// [@param json] Mapa con los valores hexadecimales (ej: `{"primary": "#275D9E"}`).
   factory TenantTheme.fromJson(Map<String, dynamic> json) {
     return TenantTheme(
       primary: _hexToColor(json['primary'], const Color(0xFF275D9E)),
@@ -199,29 +192,18 @@ class TenantTheme {
   }
 
   /// Convierte una cadena Hexadecimal (`#RRGGBB` o `#AARRGGBB`) a un [Color] nativo de Flutter.
-  ///
-  /// Si el String es nulo, inválido o está vacío, devuelve inmediatamente el [fallback].
-  ///
-  /// [@param hexString] Cadena recibida del JSON (ej: "#275D9E" o "275D9E").
-  /// [@param fallback] Color de respaldo obligatorio ante fallos de formato.
-  /// [@return] Instancia de [Color] lista para usar en el árbol de widgets.
   static Color _hexToColor(String? hexString, Color fallback) {
     if (hexString == null || hexString.isEmpty) return fallback;
 
-    // 1. Elimina el símbolo numeral (#) y espacios en blanco accidentales.
     final cleanHex = hexString.replaceAll('#', '').trim();
 
     try {
-      // 2. Si tiene 6 caracteres (RRGGBB), antepone 'FF' para fijar opacidad al 100% (AARRGGBB).
       if (cleanHex.length == 6) {
         return Color(int.parse('FF$cleanHex', radix: 16));
-      }
-      // 3. Si ya incluye canal Alfa de 8 caracteres (AARRGGBB), parsea directo en base 16.
-      else if (cleanHex.length == 8) {
+      } else if (cleanHex.length == 8) {
         return Color(int.parse(cleanHex, radix: 16));
       }
     } catch (_) {
-      // Si el formato hexadecimal es inválido, devuelve el color de respaldo sin romper la app.
       return fallback;
     }
 
@@ -247,10 +229,10 @@ class TenantFeatures {
   /// Habilita suscripciones, paquetes promocionales y planes de salud.
   final bool hasHealthPlans;
 
-  /// Habilita las acciones asistidas por Inteligencia Artificial (Autocompletar fichas y visión). <!>
+  /// Habilita las acciones asistidas por Inteligencia Artificial (Autocompletar fichas y visión).
   final bool hasAiAssistant;
 
-  /// Determina si el comercio controla stock físico o vende sin inventario (servicios/a pedido). <!>
+  /// Determina si el comercio controla stock físico o vende sin inventario.
   final bool hasStockControl;
 
   const TenantFeatures({
@@ -258,26 +240,24 @@ class TenantFeatures {
     required this.hasServices,
     required this.hasAppointments,
     required this.hasHealthPlans,
-    this.hasAiAssistant = false,
+    this.hasAiAssistant = true,
     this.hasStockControl = true,
   });
 
   /// Parsea el mapa de características con tolerancia a claves sinónimas entre Backend y Frontend.
-  ///
-  /// [@param json] Mapa unificado de características.
   factory TenantFeatures.fromJson(Map<String, dynamic> json) {
     return TenantFeatures(
-      // Evalúa 'has_products' de la tienda o 'has_products_catalog' del panel admin
       hasProducts:
           json['has_products'] ?? json['has_products_catalog'] ?? false,
       hasServices: json['has_services'] ?? false,
-      // Evalúa 'has_appointments' o 'has_appointments_agenda'
       hasAppointments:
           json['has_appointments'] ?? json['has_appointments_agenda'] ?? false,
       hasHealthPlans: json['has_health_plans'] ?? false,
-      // Bandera de Asistente de IA (OpenAI / Gemini)
-      hasAiAssistant: json['has_ai_assistant'] ?? false,
-      // Bandera de control de inventario (por defecto true si no está especificado)
+      
+      // <!> DEFENSIVO SaaS: Si la clave no existe en el JSON, se asume 'true' por defecto
+      // para evitar que características clave como la IA se oculten inesperadamente.
+      hasAiAssistant: json['has_ai_assistant'] ?? json['ai_enabled'] ?? json['aiEnabled'] ?? true,
+      
       hasStockControl: json['has_stock_control'] ?? json['requires_stock'] ?? true,
     );
   }

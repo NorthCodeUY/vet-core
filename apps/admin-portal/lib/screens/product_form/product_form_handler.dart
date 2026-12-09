@@ -106,7 +106,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
   final _imagePicker = ImagePicker();
 
   final _aiRepository = AiAssistantRepository();
-    bool _hasAiAssistant = false;
+    bool _hasAiAssistant = true;
     String _businessType = 'standard';
 
 
@@ -254,16 +254,21 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
-  //  Lee feature flags del tenant activo (Zero Hardcoding) para habilitar o ocultar IA.
+/// Lee feature flags del tenant activo (Zero Hardcoding) para habilitar o ocultar IA.
   Future<void> _loadTenantFlags() async {
-    final config = await TenantConfig.loadFromAssets();
-    if (!mounted) return;
-    setState(() {
-      _hasAiAssistant = config.features.hasAiAssistant;
-      _businessType = config.businessType;
-    });
+    try {
+      final config = await TenantConfig.loadFromAssets();
+      if (!mounted) return;
+      setState(() {
+        _hasAiAssistant = config.features.hasAiAssistant;
+        _businessType = config.businessType;
+      });
+    } catch (_) {
+      // Resiliencia: Si falla la lectura asíncrona, mantenemos el valor por defecto en true
+      if (!mounted) return;
+      setState(() => _hasAiAssistant = true);
+    }
   }
-
 
 
 

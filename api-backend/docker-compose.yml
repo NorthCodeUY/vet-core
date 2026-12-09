@@ -1,10 +1,20 @@
-# api-backend/docker-compose.yml
+# api-backend/docker-compose.ymlç
+
+# =============================================================================
+# VET-CORE SAAS - ORQUESTADOR MULTI-TENANT DE BACKENDS (DOCKER COMPOSE)
+# =============================================================================
+# Arquitectura: Silo Container-per-Tenant sobre infraestructura compartida.
+# Cada servicio representa un comercio aislado que se conecta al clúster 
+# PostgreSQL central y consume su propio archivo de entorno (.env.<tenant>).
+# =============================================================================
 
 services:
 
   # ---------------------------------------------------------------------------
   # MOTOR POSTGRESQL (CLÚSTER CENTRALIZADO)
-  # Consume variables desde el archivo .env raíz
+  # ---------------------------------------------------------------------------
+  # Instancia única de base de datos compartida por todos los tenants.
+  # El aislamiento de datos se garantiza a nivel de base de datos relacional.
   # ---------------------------------------------------------------------------
   db-vet_bel:
     image: postgres:15
@@ -15,7 +25,6 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
     ports:
-      # Expuesto al host local para desarrollo (comentar en VPS de producción)
       - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data_vet_bel:/var/lib/postgresql/data
@@ -24,32 +33,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # TENANT 1: BACKEND VETERINARIA BELTRAMELLI
-  # Consume variables exclusivamente de .env.veterinaria
   # ---------------------------------------------------------------------------
-
-
-  # backend-veterinaria:
-  #   build: .
-  #   container_name: backend_vet_beltramelli
-  #   restart: always
-  #   # Puertos no expuestos al host: la comunicación se hace vía DNS Docker (northcode-net)
-  #   # ports:
-  #   #   - "8001:8001"
-  #   env_file:
-  #     - .env.veterinaria
-  #   environment:
-  #     - ENV_FILE=.env.veterinaria
-  #     - PYTHONUNBUFFERED=1
-  #   depends_on:
-  #     - db-vet_bel
-  #   volumes:
-  #     - ./app:/app/app
-  #     - ./static/veterinaria:/app/static
-  #   networks:
-  #     - northcode-net
-
-
-# <!> probar esto y si funciona meterlo en los otros contenedores 
   backend-veterinaria:
     build: .
     container_name: backend_vet_beltramelli
@@ -57,7 +41,9 @@ services:
     env_file:
       - .env.veterinaria
     environment:
+      # ENV_FILE: Indica a pydantic-settings exactamente qué archivo leer en runtime.
       - ENV_FILE=.env.veterinaria
+      # PYTHONUNBUFFERED=1: Desactiva el buffering de Python para ver logs en tiempo real.
       - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
@@ -67,22 +53,18 @@ services:
     networks:
       - northcode-net
 
-
-
-
-
   # ---------------------------------------------------------------------------
   # TENANT 2: BACKEND VESTIMENTA FLOR DE LOTO
-  # Consume variables exclusivamente de .env.flordeloto
   # ---------------------------------------------------------------------------
   backend-flordeloto:
     build: .
     container_name: backend_vestimenta_flordeloto
     restart: always
-    # ports:
-    #   - "8002:8002"
     env_file:
       - .env.flordeloto
+    environment:
+      - ENV_FILE=.env.flordeloto
+      - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
     volumes:
@@ -92,17 +74,17 @@ services:
       - northcode-net
 
   # ---------------------------------------------------------------------------
-  # TENANT 3: BACKEND VESTIMENTA FLOR DE LOTO
-  # Consume variables exclusivamente de .env.ecopercha
+  # TENANT 3: BACKEND ECOPERCHA
   # ---------------------------------------------------------------------------
   backend-ecopercha:
     build: .
     container_name: backend_ecopercha
     restart: always
-    # ports:
-    #   - "8003:8003"
     env_file:
       - .env.ecopercha
+    environment:
+      - ENV_FILE=.env.ecopercha
+      - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
     volumes:
@@ -112,17 +94,18 @@ services:
       - northcode-net
 
   # ---------------------------------------------------------------------------
-  # TENANT 4: BACKEND VESTIMENTA FLOR DE LOTO
-  # Consume variables exclusivamente de .env.apjoya
+  # TENANT 4: BACKEND APJOYA
   # ---------------------------------------------------------------------------
   backend-apjoya:
     build: .
     container_name: backend_apjoya
     restart: always
-    # ports:
-    #   - "8003:8003"
     env_file:
-      - .env.ecopercha
+      - .env.apjoya
+    environment:
+      # CORRECCIÓN: Apuntaba erróneamente a .env.ecopercha; corregido a .env.apjoya
+      - ENV_FILE=.env.apjoya
+      - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
     volumes:
@@ -131,14 +114,8 @@ services:
     networks:
       - northcode-net
 
-
-
-# -----------------------------------------------------------------------------
-# DEFINICIONES GLOBALES DE INFRAESTRUCTURA
-# -----------------------------------------------------------------------------
   # ---------------------------------------------------------------------------
-  # TENANT: CEBOLLA-CLUB
-  # Consume variables exclusivamente de .env.cebolla-club
+  # TENANT 5: BACKEND CEBOLLA CLUB
   # ---------------------------------------------------------------------------
   backend-cebolla-club:
     build: .
@@ -146,6 +123,9 @@ services:
     restart: always
     env_file:
       - .env.cebolla-club
+    environment:
+      - ENV_FILE=.env.cebolla-club
+      - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
     volumes:
@@ -154,13 +134,14 @@ services:
     networks:
       - northcode-net
 
-
+# =============================================================================
+# DEFINICIONES GLOBALES DE REDES Y VOLÚMENES
+# =============================================================================
 networks:
   northcode-net:
     external: true
 
 volumes:
   postgres_data_vet_bel:
-    # Vincula con el volumen ya existente en tu Docker daemon
     external: true
     name: api-backend_postgres_data_vet_bel

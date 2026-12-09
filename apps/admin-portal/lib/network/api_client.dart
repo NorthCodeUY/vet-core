@@ -1,51 +1,51 @@
 // apps/admin-portal/lib/network/api_client.dart
+// Corrección Quirúrgica: Manejo absoluto para producción NGINX (`/api`) y desarrollo local (`http://localhost:8001/api`).
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:admin_portal/config/app_environment.dart';
 import 'interceptors/auth_interceptor.dart';
 
-/// Cliente HTTP centralizado para la comunicación con el silo FastAPI.
-///
-/// Implementa una envoltura sobre [Dio] que garantiza:
-/// 1. Inyección inteligente de `baseUrl` (manejo automático de `/api` y rutas relativas).
-/// 2. Configuración uniforme de cabeceras (`Content-Type`, `Accept`).
-/// 3. Inyección automática del token JWT mediante [AuthInterceptor].
-/// 4. Tiempos de espera (timeouts) estrictos para evitar bloqueos de interfaz.
-/// 5. Registro estructurado de logs en modo depuración (Debug Mode).
 class ApiClient {
-  /// Instancia configurada de Dio para ejecutar peticiones HTTP.
   late final Dio dio;
 
-  /// Constructor que inicializa las opciones globales de red.
   ApiClient() {
-    // 1. Resolución y sanitización de la URL base del backend
     String resolvedBaseUrl = AppEnvironment.apiUrl.trim();
 
     if (kIsWeb) {
-      // DETECCIÓN DE ENTORNO EN TIEMPO DE EJECUCIÓN WEB:
-      // - Si estamos corriendo el script local (puerto 5050), el servidor de desarrollo 
-      //   de Flutter no tiene NGINX, por lo que debemos apuntar directo al puerto 8001 de FastAPI.
-      // - Si estamos en producción (Docker), resolvedBaseUrl estará vacío o usará '/api',
-      //   permitiendo que tu 'nginx.conf.template' maneje el proxy inverso hacia '${BACKEND_HOST}'.
-      if (resolvedBaseUrl.isEmpty || resolvedBaseUrl.startsWith('http://localhost:5050')) {
-        resolvedBaseUrl = 'http://localhost:8001/api';
+      // <!> CORRECCIÓN CRÍTICA DE PRODUCCIÓN:
+      // Si estamos en producción (Docker con NGINX), AppEnvironment.apiUrl suele venir vacío
+      // o apuntando a localhost. Para que NGINX capture las peticiones mediante el bloque
+      // 'location /api/', la baseUrl de Dio DEBE ser exactamente '/api'.
+      if (resolvedBaseUrl.isEmpty || 
+          resolvedBaseUrl.startsWith('http://localhost') || 
+          resolvedBaseUrl.startsWith('https://localhost')) {
+        
+        // Verificamos si estamos en desarrollo local exacto (ej: flutter run en puerto 5050)
+        // Usamos Uri.base.port para saber si el navegador está en el entorno de desarrollo de Flutter.
+        final currentPort = Uri.base.port;
+        if (currentPort == 5050 || currentPort == 3000) {
+          resolvedBaseUrl = 'http://localhost:8001/api';
+        } else {
+          // En producción (ej: administracion.veterinaria-beltramelli.com), usamos ruta relativa '/api'.
+          // De esta forma NGINX hace el proxy pass limpio hacia http://${BACKEND_HOST}/api/.
+          resolvedBaseUrl = '/api';
+        }
       }
     }
 
-    // <!> 2. GARANTÍA DE TERMINACIÓN EN '/api':
-    // Si se especificó una URL absoluta externa (ej: https://api.midominio.com), 
-    // nos aseguramos de que termine en '/api' para que coincida con FastAPI.
-    if (resolvedBaseUrl.isNotEmpty && !resolvedBaseUrl.endsWith('/api')) {
+    // Si se especificó una URL externa absoluta, garantizamos que termine en '/api'
+    if (resolvedBaseUrl.isNotEmpty && 
+        resolvedBaseUrl != '/api' && 
+        !resolvedBaseUrl.endsWith('/api')) {
       resolvedBaseUrl = resolvedBaseUrl.endsWith('/') 
           ? '${resolvedBaseUrl}api' 
           : '$resolvedBaseUrl/api';
     }
 
-    // 3. Inicialización del cliente Dio con la URL y timeouts de producción
     dio = Dio(
       BaseOptions(
-        baseUrl: resolvedBaseUrl, // Ej: 'http://localhost:8001/api' o 'https://api.dominio.com/api'
+        baseUrl: resolvedBaseUrl, // Resultado en producción: '/api' -> NGINX lo redirige a FastAPI
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 15),
         sendTimeout: const Duration(seconds: 15),
@@ -56,16 +56,12 @@ class ApiClient {
       ),
     );
 
-    // 4. Registro de interceptores de seguridad y diagnóstico
     _setupInterceptors();
   }
 
-  /// Registra los interceptores de seguridad y diagnóstico.
   void _setupInterceptors() {
-    // Interceptor de seguridad: Inyecta Bearer Token y captura errores 401
     dio.interceptors.add(AuthInterceptor());
 
-    // Interceptor de logging: Activo exclusivamente en entorno de desarrollo local
     if (kDebugMode) {
       dio.interceptors.add(
         LogInterceptor(
@@ -81,80 +77,18 @@ class ApiClient {
     }
   }
 
-  // ===========================================================================
-  // MÉTODOS DE CONVENIENCIA HTTP (CRUD BÁSICO)
-  // ===========================================================================
+  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? queryParameters, Options? options}) async =>
+      await dio.get<T>(path, queryParameters: queryParameters, options: options);
 
-  /// Petición HTTP GET.
-  Future<Response<T>> get<T>(
-    String path, {
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
-    return await dio.get<T>(
-      path,
-      queryParameters: queryParameters,
-      options: options,
-    );
-  }
+  Future<Response<T>> post<T>(String path, {dynamic data, Map<String, dynamic>? queryParameters, Options? options}) async =>
+      await dio.post<T>(path, data: data, queryParameters: queryParameters, options: options);
 
-  /// Petición HTTP POST.
-  Future<Response<T>> post<T>(
-    String path, {
-    dynamic data,
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
-    return await dio.post<T>(
-      path,
-      data: data,
-      queryParameters: queryParameters,
-      options: options,
-    );
-  }
+  Future<Response<T>> put<T>(String path, {dynamic data, Map<String, dynamic>? queryParameters, Options? options}) async =>
+      await dio.put<T>(path, data: data, queryParameters: queryParameters, options: options);
 
-  /// Petición HTTP PUT.
-  Future<Response<T>> put<T>(
-    String path, {
-    dynamic data,
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
-    return await dio.put<T>(
-      path,
-      data: data,
-      queryParameters: queryParameters,
-      options: options,
-    );
-  }
+  Future<Response<T>> patch<T>(String path, {dynamic data, Map<String, dynamic>? queryParameters, Options? options}) async =>
+      await dio.patch<T>(path, data: data, queryParameters: queryParameters, options: options);
 
-  /// Petición HTTP PATCH.
-  Future<Response<T>> patch<T>(
-    String path, {
-    dynamic data,
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
-    return await dio.patch<T>(
-      path,
-      data: data,
-      queryParameters: queryParameters,
-      options: options,
-    );
-  }
-
-  /// Petición HTTP DELETE.
-  Future<Response<T>> delete<T>(
-    String path, {
-    dynamic data,
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
-    return await dio.delete<T>(
-      path,
-      data: data,
-      queryParameters: queryParameters,
-      options: options,
-    );
-  }
+  Future<Response<T>> delete<T>(String path, {dynamic data, Map<String, dynamic>? queryParameters, Options? options}) async =>
+      await dio.delete<T>(path, data: data, queryParameters: queryParameters, options: options);
 }

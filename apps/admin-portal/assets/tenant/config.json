@@ -19,7 +19,7 @@
     "has_business_settings": true
   },
   "product_schema": {
-    "supports_variants": false,
+    "supports_variants": true,
     "requires_brand": true,
     "requires_stock": true,
     "requires_images": true,

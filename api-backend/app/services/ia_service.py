@@ -1,10 +1,10 @@
 # api-backend/app/services/ia_service.py
 """
 =============================================================================
-SERVICIO: ASISTENTE IA (GEMINI CON FALLBACK LOCAL DETERMINÍSTICO $0)
+SERVICIO: ASISTENTE IA (GEMINI 3.5-FLASH-LITE + FALLBACK DETERMINÍSTICO)
 =============================================================================
-Corrección del error de sintaxis en f-strings de Python (reemplazo de || por or)
-y activación del motor local de respaldo ante latencias o timeouts.
+Configurado de manera óptima para priorizar el modelo estable 'gemini-3.5-flash-lite'
+y conmutar de forma transparente al motor local ante cualquier latencia o timeout.
 """
 
 import html
@@ -21,11 +21,10 @@ from app.schemas.ia_schema import ProductSuggestRequest, ProductSuggestResponse
 
 logger = logging.getLogger("uvicorn.error")
 
-# Modelos oficiales vigentes y de menor fricción en Google AI Studio
+# Modelo prioritario único y estable confirmado en pruebas reales
 MODELOS_PRIORITARIOS: list[str] = [
-    "gemini-3.8-flash",
-    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
+    "gemini-1.5-flash",
 ]
 
 
@@ -60,8 +59,8 @@ def _generar_sugerencia_local_fallback(payload: ProductSuggestRequest) -> Produc
 
 def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestResponse:
     """
-    Consulta Gemini generateContent con fallback automático a motor local ($0)
-    ante cualquier timeout o error de red externo.
+    Consulta Gemini generateContent utilizando por defecto gemini-3.5-flash-lite.
+    Si ocurre timeout o saturación, conmuta automáticamente al generador local.
     """
     if not settings.AI_ASSISTANT_ENABLED:
         raise HTTPException(
@@ -74,7 +73,7 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
         logger.warning("AI_API_KEY ausente. Activando generador local de respaldo.")
         return _generar_sugerencia_local_fallback(payload)
 
-    modelo_configurado = (settings.AI_MODEL or "gemini-1.5-flash").strip().strip('"').strip("'").removeprefix("models/")
+    modelo_configurado = (settings.AI_MODEL or "gemini-3.5-flash-lite").strip().strip('"').strip("'").removeprefix("models/")
     candidatos = list(dict.fromkeys([modelo_configurado] + MODELOS_PRIORITARIOS))
 
     nombre_borrador = payload.nombre_parcial.strip() or "Sin nombre previo"
@@ -82,7 +81,7 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
     tipo_negocio_val = payload.tipo_negocio or "tienda online"
     categoria_val = payload.categoria or "General"
 
-    # Corrección estricta: reemplazo de operador lógico JavaScript '||' por el operador Python 'or'
+    # Corrección sintáctica de f-string en Python (operador 'or' en lugar de '||')
     prompt = (
         "Eres un asistente de redacción para catálogos e-commerce en español.\n"
         f"Rubro: {tipo_negocio_val}.\n"
@@ -128,7 +127,8 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
+            # Timeout defensivo de 6.0s para dar margen a gemini-3.5-flash-lite
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))
 
             text_json = raw["candidates"][0]["content"]["parts"][0]["text"]
@@ -145,11 +145,11 @@ def sugerir_producto_gemini(payload: ProductSuggestRequest) -> ProductSuggestRes
             )
 
         except Exception as exc:
-            logger.warning("Fallo o Timeout con modelo Gemini '%s' (%s). Probando siguiente...", modelo, exc)
+            logger.warning("Fallo o Timeout con modelo Gemini '%s' (%s). Probando siguiente o fallback local...", modelo, exc)
             continue
 
-    # Respaldo automático sin costo ($0) si todos los modelos externos fallan por red o saturación
-    logger.info("Conmutando a motor de sugerencias local de respaldo por latencia externa.")
+    # Respaldo automático sin costo ($0) si hay latencia o caídas en la red externa
+    logger.info("Conmutando a motor de sugerencias local de respaldo por alta latencia externa.")
     return _generar_sugerencia_local_fallback(payload)
 
 
@@ -199,8 +199,8 @@ def _buscar_imagenes_bing(termino: str, max_results: int = 15) -> list[str]:
 
 
 def buscar_imagenes_web(query: str, max_results: int = 15) -> list[str]:
-    termino = query.types() if hasattr(query, 'types') else query.strip()
-    if not isinstance(termino, str) or len(termino) < 2:
+    termino = query.strip() if isinstance(query, str) else ""
+    if len(termino) < 2:
         return []
 
     try:

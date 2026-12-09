@@ -3,13 +3,6 @@
 /**
  * @fileoverview Pie de Página Colapsable del Carrito y Orquestador de Checkout (PedidoFooterCollapsible)
  * 
- * 
- * 
- * 
- * <!> al ael boton de replegar esta dando error y no vuelve a contraer el menu 
- * 
- * 
- * 
  * Centraliza la selección de medios de pago, la logística de entrega/retiro,
  * el cálculo de totales y la construcción del mensaje estructurado para WhatsApp.
  * Implementa un selector interactivo enriquecido con iconografía dinámica.
@@ -43,7 +36,7 @@ import type { BankAccountItem } from '../../types/tenant_types';
 
 /**
  * Identificadores inmutables de métodos de pago para evitar strings mágicos.
- * <!> Se reemplazan comparaciones duras de texto por constantes tipadas.
+ * Se reemplazan comparaciones duras de texto por constantes tipadas.
  */
 export const PAYMENT_METHOD_IDS = {
   EFECTIVO: 'efectivo',
@@ -109,7 +102,14 @@ const PAYMENT_METHODS: PaymentStrategy[] = [
 /* =============================================================================
    SUB-COMPONENTE: SELECTOR ENRIQUECIDO DE MÉTODO DE PAGO
    ============================================================================= */
-
+/**
+ * Propiedades del sub-componente PaymentSelector.
+ * 
+ * @interface PaymentSelectorProps
+ * @property {string} selectedMethod - Identificador de la estrategia de pago activa.
+ * @property {(method: string) => void} setSelectedMethod - Despachador de cambio de método.
+ * @property {BankAccountItem} [bankInfo] - Información de la cuenta bancaria del comercio.
+ */
 interface PaymentSelectorProps {
   selectedMethod: string;
   setSelectedMethod: (method: string) => void;
@@ -117,10 +117,13 @@ interface PaymentSelectorProps {
 }
 
 /**
- * Selector desplegable con iconografía personalizada para métodos de pago (`PaymentSelector`).
- * <!> Se reemplaza el select nativo por un menú interactivo con íconos vectoriales visibles en cada ítem.
- * 
+ * Selector tipo Combobox integrado en el flujo natural del DOM (`PaymentSelector`).
+ * Resuelve el solapamiento visual eliminando el posicionamiento flotante absoluto
+ * e incorporando un scrollbar interno para soportar múltiples pasarelas.
+ *
  * @component
+ * @param {PaymentSelectorProps} props - Propiedades de control y datos bancarios.
+ * @returns {JSX.Element} Control interactivo con feedback visual.
  */
 const PaymentSelector: React.FC<PaymentSelectorProps> = ({ 
   selectedMethod, 
@@ -131,240 +134,354 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
   const currentPayment = PAYMENT_METHODS.find(m => m.id === selectedMethod) || PAYMENT_METHODS[0];
   const CurrentIcon = currentPayment.icon;
 
+
+
   return (
-    <div className={`
-      /* --- Posición --- */
-      flex
-      flex-col
-      relative
-
-      /* --- Dimensiones --- */
-      gap-1.5
-    `}>
-      <label className={`
+    /* <!> INICIO INYECCIÓN: Combobox en flujo con scroll interno */
+    <div
+      className={`
         /* --- Posición --- */
-        ml-1
+        flex                         /* Contenedor vertical flexible */
+        flex-col                     /* Dirección en columna */
+        relative                     /* Contexto de apilamiento */
 
-        /* --- Colores --- */
-        text-vete-text-muted
+        /* --- Dimensiones --- */
+        w-full                       /* Ocupa el ancho completo */
+        gap-2                        /* Separación uniforme de 0.5rem */
+      `}
+    >
+      <label
+        className={`
+          /* --- Posición --- */
+          ml-1                         /* Margen izquierdo para alinear con borde */
 
-        /* --- Texto --- */
-        text-[10px]
-        font-black
-        uppercase
-        tracking-widest
-      `}>
+          /* --- Colores --- */
+          text-vete-muted              /* Color semántico atenuado */
+
+          /* --- Texto --- */
+          text-[10px]                  /* Tamaño de etiqueta compacta */
+          font-black                   /* Peso ultra negrita */
+          uppercase                    /* Forzado a mayúsculas */
+          tracking-widest              /* Separación amplia entre letras */
+        `}
+      >
         Método de Pago
       </label>
 
-      {/* Botón Disparador del Menú Desplegable Enriquecido */}
+      {/* 1. Botón Disparador del Combobox */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsOpen(!isOpen);
+        }}
         className={`
           /* --- Posición --- */
-          flex
-          items-center
-          justify-between
-          relative
+          flex                         /* Fila interactiva */
+          items-center                 /* Centrado vertical */
+          justify-between              /* Distribución a los extremos */
+          cursor-pointer               /* Indicador táctil y de cursor */
 
           /* --- Dimensiones --- */
-          w-full
-          py-2.5
-          px-3.5
+          w-full                       /* Ancho completo */
+          py-2.5                       /* Padding vertical de 0.625rem */
+          px-3.5                       /* Padding horizontal de 0.875rem */
+          rounded-xl                   /* Bordes curvos institucionales */
 
           /* --- Colores --- */
-          bg-vete-dark
-          border
-          border-vete-border-subtle/40
-          text-vete-text-base
-
-          /* --- Estilo --- */
-          rounded-xl
-          outline-none
-          cursor-pointer
+          bg-vete-dark                 /* Fondo base oscuro o neutro según tema */
+          border                       /* Habilita línea perimetral */
+          border-vete-subtle/50        /* Borde sutil institucional */
+          text-vete-base               /* Color de lectura principal */
 
           /* --- Animación --- */
-          transition-colors
-          duration-150
-          hover:border-vete-primary/60
-          focus:border-vete-primary
+          transition-colors            /* Suavizado en cambio de bordes */
+          duration-150                 /* Respuesta inmediata de 150ms */
+          hover:border-vete-primary/60 /* Resalte de borde al pasar el cursor */
+          focus:border-vete-primary    /* Borde activo en foco */
         `}
       >
-        <div className={`
-          /* --- Posición --- */
-          flex
-          items-center
-          gap-2.5
-        `}>
-          <CurrentIcon size={16} className="text-vete-primary shrink-0" />
-          <span className={`
-            /* --- Texto --- */
-            text-xs
-            font-bold
-            uppercase
-            tracking-wide
-          `}>
-            {currentPayment.label} — <span className="text-[11px] font-normal text-vete-text-muted lowercase">{currentPayment.description}</span>
+        <div
+          className={`
+            /* --- Posición --- */
+            flex                         /* Layout de icono y texto */
+            items-center                 /* Centrado vertical */
+            truncate                     /* Recorte seguro ante textos extensos */
+
+            /* --- Dimensiones --- */
+            gap-2.5                      /* Separación de 0.625rem */
+          `}
+        >
+          <CurrentIcon
+            size={16}
+            className={`
+              /* --- Posición --- */
+              shrink-0                     /* Evita deformación del icono vectorial */
+
+              /* --- Colores --- */
+              text-vete-primary            /* Glifo en color de marca principal */
+            `}
+          />
+          <span
+            className={`
+              /* --- Posición --- */
+              truncate                     /* Truncado de etiqueta */
+
+              /* --- Texto --- */
+              text-xs                      /* Tamaño de fuente legible */
+              font-bold                    /* Grosor destacado */
+              uppercase                    /* Mayúsculas institucionales */
+              tracking-wide                /* Espaciado ligero */
+            `}
+          >
+            {currentPayment.label} —{' '}
+            <span
+              className={`
+                /* --- Colores --- */
+                text-vete-muted              /* Color secundario atenuado */
+
+                /* --- Texto --- */
+                text-[11px]                  /* Tamaño auxiliar menor */
+                font-normal                  /* Grosor regular */
+                lowercase                    /* Descripción en minúsculas */
+              `}
+            >
+              {currentPayment.description}
+            </span>
           </span>
         </div>
 
         <ChevronDown 
           size={14} 
           className={`
+            /* --- Posición --- */
+            shrink-0                     /* Previene reducción de tamaño */
+
             /* --- Colores --- */
-            text-vete-text-muted
+            text-vete-muted              /* Color neutro pasivo */
 
             /* --- Animación --- */
-            transition-transform
-            duration-200
-            ${isOpen ? 'rotate-180' : ''}
+            transition-transform         /* Rotación fluida */
+            duration-200                 /* Tiempo sincronizado */
+            ${isOpen ? 'rotate-180' : 'rotate-0'} /* Invierte ángulo si está abierto */
           `}
         />
       </button>
 
-      {/* Menú Desplegable con Iconos Visibles en Cada Opción */}
+      {/* 2. Lista Desplegable Combobox con Scroll Interno (In-Flow, sin 'absolute') */}
       {isOpen && (
-        <div className={`
-          /* --- Posición --- */
-          absolute
-          top-full
-          left-0
-          z-50
+        <div
+          className={`
+            /* --- Posición --- */
+            flex                         /* Contenedor flexible de opciones */
+            flex-col                     /* Apilado vertical estricto */
 
-          /* --- Dimensiones --- */
-          w-full
-          mt-1
-          p-1.5
+            /* --- Dimensiones --- */
+            w-full                       /* Ancho completo del bloque */
+            max-h-48                     /* Altura máxima con scroll interno */
+            overflow-y-auto              /* Habilita scroll vertical */
+            p-1.5                        /* Padding perimetral */
+            gap-1                        /* Separación entre tarjetas de método */
+            rounded-2xl                  /* Borde curvado de contenedor */
 
-          /* --- Colores --- */
-          bg-vete-surface
-          border
-          border-vete-border-subtle
-          shadow-2xl
+            /* --- Colores --- */
+            bg-vete-surface              /* Fondo de superficie destacado */
+            border                       /* Borde perimetral */
+            border-vete-subtle           /* Borde separador */
+            shadow-inner                 /* Sombra interna para sensación de cavidad */
 
-          /* --- Estilo --- */
-          rounded-2xl
-
-          /* --- Animación --- */
-          animate-in
-          fade-in
-          zoom-in-95
-          duration-150
-        `}>
+            /* --- Animación --- */
+            transition-all               /* Transición fluida */
+            duration-200                 /* 200ms */
+          `}
+        >
           {PAYMENT_METHODS.map((pm) => {
             const Icon = pm.icon;
             const isSelected = pm.id === selectedMethod;
 
             return (
-              <div
+              <button
                 key={pm.id}
-                onClick={() => {
+                type="button"
+                onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   setSelectedMethod(pm.id);
                   setIsOpen(false);
                 }}
                 className={`
                   /* --- Posición --- */
-                  flex
-                  items-center
-                  justify-between
-                  cursor-pointer
+                  flex                         /* Fila centrada */
+                  items-center                 /* Centrado vertical */
+                  justify-between              /* Extremos alineados */
+                  cursor-pointer               /* Puntero interactivo */
 
                   /* --- Dimensiones --- */
-                  p-2.5
-                  rounded-xl
+                  w-full                       /* Ancho total de la fila */
+                  p-2.5                        /* Espaciado interno */
+                  rounded-xl                   /* Esquinas redondeadas individuales */
 
                   /* --- Colores --- */
-                  ${isSelected ? 'bg-vete-primary/10 text-vete-primary' : 'text-vete-text-base hover:bg-vete-dark/5'}
+                  ${isSelected 
+                    ? 'bg-vete-primary/10 border border-vete-primary/30 text-vete-primary' 
+                    : 'bg-transparent border border-transparent text-vete-base hover:bg-vete-dark/5'
+                  }
 
                   /* --- Animación --- */
-                  transition-colors
-                  duration-150
+                  transition-colors            /* Transición suave */
+                  duration-150                 /* 150ms */
+                  active:scale-[0.99]          /* Micro-interacción táctil */
                 `}
               >
-                <div className={`
-                  /* --- Posición --- */
-                  flex
-                  items-center
-                  gap-2.5
-                `}>
-                  <div className={`
+                <div
+                  className={`
                     /* --- Posición --- */
-                    p-1.5
-                    rounded-lg
+                    flex                         /* Alineación de ícono y texto */
+                    items-center                 /* Centrado vertical */
 
-                    /* --- Colores --- */
-                    ${isSelected ? 'bg-vete-primary text-white' : 'bg-vete-dark/5 text-vete-primary'}
-                  `}>
+                    /* --- Dimensiones --- */
+                    gap-2.5                      /* Separación de 0.625rem */
+                  `}
+                >
+                  <div
+                    className={`
+                      /* --- Posición --- */
+                      flex                         /* Centrado del glifo */
+                      items-center                 /* Centrado vertical */
+                      justify-center              /* Centrado horizontal */
+
+                      /* --- Dimensiones --- */
+                      p-2                          /* Padding interno del contenedor de ícono */
+                      rounded-lg                   /* Esquinas suavizadas */
+
+                      /* --- Colores --- */
+                      ${isSelected 
+                        ? 'bg-vete-primary text-vete-surface' 
+                        : 'bg-vete-dark/10 text-vete-primary'
+                      }
+                    `}
+                  >
                     <Icon size={14} />
                   </div>
-                  <div className="flex flex-col leading-tight">
-                    <span className="text-xs font-bold uppercase">{pm.label}</span>
-                    <span className="text-[10px] text-vete-text-muted">{pm.description}</span>
+
+                  <div
+                    className={`
+                      /* --- Posición --- */
+                      flex                         /* Bloque tipográfico */
+                      flex-col                     /* Columna título / descripción */
+                      text-left                    /* Alineación a la izquierda */
+
+                      /* --- Dimensiones --- */
+                      leading-tight                /* Altura de línea compacta */
+                    `}
+                  >
+                    <span
+                      className={`
+                        /* --- Texto --- */
+                        text-xs                      /* Fuente compacta */
+                        font-bold                    /* Grosor semibold */
+                        uppercase                    /* Mayúsculas */
+                      `}
+                    >
+                      {pm.label}
+                    </span>
+                    <span
+                      className={`
+                        /* --- Colores --- */
+                        text-vete-muted              /* Color secundario */
+
+                        /* --- Texto --- */
+                        text-[10px]                  /* Tamaño auxiliar */
+                      `}
+                    >
+                      {pm.description}
+                    </span>
                   </div>
                 </div>
 
-                {isSelected && <Check size={14} className="text-vete-primary" />}
-              </div>
+                {isSelected && (
+                  <Check
+                    size={16}
+                    className={`
+                      /* --- Posición --- */
+                      shrink-0                     /* Evita deformación */
+
+                      /* --- Colores --- */
+                      text-vete-primary            /* Tinte de selección */
+                    `}
+                  />
+                )}
+              </button>
             );
           })}
         </div>
       )}
 
-      {/* Panel Informativo Condicional para Transferencias Bancarias */}
+      {/* 3. Panel Informativo Condicional para Transferencias Bancarias (Se posiciona SIEMPRE debajo) */}
       {selectedMethod === PAYMENT_METHOD_IDS.TRANSFERENCIA && bankInfo && (
-        <div className={`
-          /* --- Posición --- */
-          flex
-          flex-col
+        <div
+          className={`
+            /* --- Posición --- */
+            flex                         /* Bloque vertical */
+            flex-col                     /* Dirección en columna */
 
-          /* --- Dimensiones --- */
-          p-3
-          gap-1
+            /* --- Dimensiones --- */
+            w-full                       /* Ancho completo */
+            p-3.5                        /* Padding interno */
+            gap-1.5                      /* Separación interna */
+            rounded-xl                   /* Esquinas redondeadas */
 
-          /* --- Colores --- */
-          bg-vete-primary/10
-          border
-          border-dashed
-          border-vete-primary/40
-
-          /* --- Estilo --- */
-          rounded-xl
-
-          /* --- Animación --- */
-          animate-in
-          fade-in
-          duration-200
-        `}>
-          <span className={`
             /* --- Colores --- */
-            text-vete-primary
+            bg-vete-primary/10           /* Fondo translúcido con tinte de marca */
+            border                       /* Borde contenedor */
+            border-dashed                /* Estilo discontinuo */
+            border-vete-primary/40       /* Color de acento de marca */
 
-            /* --- Texto --- */
-            text-[11px]
-            font-black
-            uppercase
-            tracking-wider
-          `}>
+            /* --- Animación --- */
+            transition-all               /* Entrada suave */
+            duration-200                 /* 200ms */
+          `}
+        >
+          <span
+            className={`
+              /* --- Colores --- */
+              text-vete-primary            /* Título institucional en color principal */
+
+              /* --- Texto --- */
+              text-[11px]                  /* Tamaño compacto */
+              font-black                   /* Grosor extra bold */
+              uppercase                    /* Mayúsculas */
+              tracking-wider               /* Espaciado */
+            `}
+          >
             Datos Bancarios del Comercio
           </span>
-          <p className={`
-            /* --- Colores --- */
-            text-vete-text-base
 
-            /* --- Texto --- */
-            text-xs
-            font-medium
-            leading-relaxed
-          `}>
+          <p
+            className={`
+              /* --- Colores --- */
+              text-vete-base               /* Texto principal legible */
+
+              /* --- Texto --- */
+              text-xs                      /* Tamaño estándar */
+              font-medium                  /* Peso medio */
+              leading-relaxed              /* Interlineado cómodo */
+            `}
+          >
             <strong>Entidad:</strong> {bankInfo.bank_name}<br />
             <strong>N° Cuenta:</strong> {bankInfo.account_number} ({bankInfo.currency})<br />
-            <strong>Titular:</strong> {bankInfo.beneficiary}
+            <strong>Titular:</strong> {bankInfo.beneficiary}<br />
           </p>
         </div>
       )}
     </div>
+    /* <!> FIN INYECCIÓN */
   );
+
+
+
+
 };
 
 /* =============================================================================
@@ -569,7 +686,7 @@ const DeliveryAddressSection: React.FC<DeliveryAddressSectionProps> = ({
         </a>
       </div>
 
-      {/* <!> Selector Binario Agnóstico: Eliminación de clases fijas bg-slate-* por tokens semánticos */}
+      {/*  Selector Binario Agnóstico: Eliminación de clases fijas bg-slate-* por tokens semánticos */}
       <div className={`
         /* --- Posición --- */
         grid
@@ -801,67 +918,134 @@ export const PedidoFooterCollapsible: React.FC<PedidoFooterCollapsibleProps> = (
           onExpand={() => setIsExpanded(true)}
         />
       ) : (
-        <div className="flex justify-center w-full py-0.5">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      /*  INICIO INYECCIÓN: Botón Plegar con aislamiento de eventos y tokens estandarizados */
+
+       <div
+          className={`
+            /* --- Posición --- */
+            flex                         /* Contenedor flexible */
+            justify-center              /* Centrado horizontal */
+
+            /* --- Dimensiones --- */
+            w-full                       /* Ancho completo */
+            py-1                         /* Padding vertical de 0.25rem */
+          `}
+        >
           <button
             type="button"
-            onClick={() => setIsExpanded(false)}
-            title="Plegar menú"
-            aria-label="Plegar menú"
+            /*  Aislamiento obligatorio para evitar que el clic reactive el Drawer */
+            onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsExpanded(false);
+            }}
+            title="Plegar menú de opciones"
+            aria-label="Plegar menú de opciones"
             className={`
               /* --- Posición --- */
-              flex
-              items-center
-              justify-center
+              flex                         /* Distribución en fila */
+              items-center                 /* Centrado vertical */
+              justify-center              /* Centrado horizontal */
+              cursor-pointer               /* Indicador de clic interactivo */
 
               /* --- Dimensiones --- */
-              px-4
-              py-1
-              gap-1
+              px-4                         /* Padding horizontal de 1rem */
+              py-1                         /* Padding vertical de 0.25rem */
+              gap-1.5                      /* Espacio entre texto e ícono */
+              rounded-full                 /* Contorno en píldora */
 
               /* --- Colores --- */
-              bg-vete-dark/50
-              text-vete-text-muted
-              border
-              border-vete-border-subtle/30
-              hover:text-vete-primary
-              hover:bg-vete-dark
+              bg-vete-dark/60              /* Fondo oscuro translúcido */
+              border                       /* Aplica borde */
+              border-vete-subtle/40        /* Borde atenuado institucional */
+              text-vete-muted              /* Color secundario corregido */
+              hover:text-vete-primary      /* Resaltado de texto en hover */
+              hover:bg-vete-dark           /* Fondo oscuro pleno en hover */
+              hover:border-vete-primary/50 /* Acento perimetral de marca */
 
               /* --- Texto --- */
-              text-[9px]
-              font-bold
-              uppercase
-              tracking-wider
-
-              /* --- Estilo --- */
-              rounded-full
+              text-[10px]                  /* Tipografía compacta */
+              font-bold                    /* Grosor destacado */
+              uppercase                    /* Mayúsculas sostenidas */
+              tracking-widest              /* Espaciado de tracking */
 
               /* --- Animación --- */
-              transition-all
-              duration-150
-              hover:scale-105
+              transition-all               /* Transición fluida */
+              duration-200                 /* Tiempo de respuesta de 200ms */
+              hover:scale-105              /* Escala sutil al pasar el cursor */
+              active:scale-95              /* Contracción háptica al hacer clic */
             `}
           >
+            
             <span>Plegar</span>
-            <ChevronDown size={13} className="rotate-180 transition-transform" />
+            
+            <ChevronDown
+              size={13}
+              className={`
+                /* --- Posición --- */
+                shrink-0                     /* Evita deformación del icono */
+
+                /* --- Animación --- */
+                rotate-180                   /* Flecha apuntando hacia arriba */
+                transition-transform         /* Suavizado */
+                duration-200                 /* Sincronizado en 200ms */
+              `}
+            />
           </button>
         </div>
       )}
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       {/* 2. Contenedor Colapsable */}
-      <div className={`
-        /* --- Posición --- */
-        flex
-        flex-col
-        overflow-hidden
+      <div
+        className={`
+          /* --- Posición --- */
+          flex                         /* Contenedor flexible */
+          flex-col                     /* Dirección en columna */
+          overflow-hidden              /* Oculta contenido al colapsar */
 
-        /* --- Dimensiones --- */
-        gap-4
+          /* --- Dimensiones --- */
+          gap-4                        /* Separación entre selectores */
 
-        /* --- Animación --- */
-        transition-all
-        duration-300
-        ${isExpanded ? 'max-h-[500px] opacity-100 pt-1' : 'max-h-0 opacity-0 pointer-events-none'}
-      `}>
+          /* --- Animación --- */
+          transition-all               /* Transición suave de max-height y opacidad */
+          duration-300                 /* Duración de 300ms acorde al ticket */
+          ease-in-out                  /* Curva de aceleración continua */
+          ${isExpanded ? 'max-h-[900px] opacity-100 pt-1' : 'max-h-0 opacity-0 pointer-events-none'}
+        `}
+      >
+
         <PaymentSelector 
           selectedMethod={selectedMethod}
           setSelectedMethod={setSelectedMethod}

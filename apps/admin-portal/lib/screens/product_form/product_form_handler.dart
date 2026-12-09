@@ -301,7 +301,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
  
  
  
- // <!> Envía tanto el nombre borrador como la descripción/detalle ya tipeados
+ //  Envía tanto el nombre borrador como la descripción/detalle ya tipeados
   Future<void> _openAiSuggestSheet() async {
     final selectedCategoryName = _categories
         .where((c) => c.id == _selectedCategoryId)

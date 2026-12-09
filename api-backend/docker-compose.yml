@@ -26,15 +26,39 @@ services:
   # TENANT 1: BACKEND VETERINARIA BELTRAMELLI
   # Consume variables exclusivamente de .env.veterinaria
   # ---------------------------------------------------------------------------
+
+
+  # backend-veterinaria:
+  #   build: .
+  #   container_name: backend_vet_beltramelli
+  #   restart: always
+  #   # Puertos no expuestos al host: la comunicación se hace vía DNS Docker (northcode-net)
+  #   # ports:
+  #   #   - "8001:8001"
+  #   env_file:
+  #     - .env.veterinaria
+  #   environment:
+  #     - ENV_FILE=.env.veterinaria
+  #     - PYTHONUNBUFFERED=1
+  #   depends_on:
+  #     - db-vet_bel
+  #   volumes:
+  #     - ./app:/app/app
+  #     - ./static/veterinaria:/app/static
+  #   networks:
+  #     - northcode-net
+
+
+# <!> probar esto y si funciona meterlo en los otros contenedores 
   backend-veterinaria:
     build: .
     container_name: backend_vet_beltramelli
     restart: always
-    # Puertos no expuestos al host: la comunicación se hace vía DNS Docker (northcode-net)
-    # ports:
-    #   - "8001:8001"
     env_file:
       - .env.veterinaria
+    environment:
+      - ENV_FILE=.env.veterinaria
+      - PYTHONUNBUFFERED=1
     depends_on:
       - db-vet_bel
     volumes:
@@ -42,6 +66,10 @@ services:
       - ./static/veterinaria:/app/static
     networks:
       - northcode-net
+
+
+
+
 
   # ---------------------------------------------------------------------------
   # TENANT 2: BACKEND VESTIMENTA FLOR DE LOTO

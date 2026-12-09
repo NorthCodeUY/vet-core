@@ -16,6 +16,7 @@ class ProductAiSuggestion {
   });
 
   factory ProductAiSuggestion.fromJson(Map<String, dynamic> json) {
+    // Extracción defensiva de nombres sugeridos con sanitización
     final rawNames = json['nombres_sugeridos'] as List<dynamic>? ?? const [];
     return ProductAiSuggestion(
       suggestedNames: rawNames
@@ -35,41 +36,10 @@ class AiAssistantRepository {
   AiAssistantRepository({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  /// Solicita a FastAPI 3 nombres comerciales corregidos y 1 descripción sugerida.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// <!> Agregado 'draftDescription' para enviar detalles preliminares tipeados por el usuario
+  /// Solicita a FastAPI nombres comerciales corregidos y descripción optimizada para SEO.
+  ///
+  /// Envía el borrador actual, la descripción previa, categoría y contexto comercial 
+  /// para que la IA genere un resultado preciso ajustado al tenant activo.
   Future<ProductAiSuggestion> suggestProduct({
     required String partialName,
     String? draftDescription,
@@ -117,25 +87,4 @@ class AiAssistantRepository {
       });
     }
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

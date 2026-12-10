@@ -103,12 +103,8 @@
     "address": "Showroom / Envíos a todo el país",
     "google_maps_url": "",
     "google_maps_direct_url": "",
-    "schedule": {
-      "weekdays": "Atención online: Lunes a Sábados 10:00 – 19:00",
-      "saturdays": "Sábados: 10:00 – 14:00"
-    },
     "social_networks": {
-      "instagram": "https://instagram.com/ecopercha",
+      "instagram": "",
       "facebook": "",
       "tiktok": ""
     }
@@ -121,14 +117,8 @@
     {
       "bank_name": "Prex",
       "currency": "UYU",
-      "account_number": "12345678",
-      "beneficiary": "EcoPercha"
-    },
-    {
-      "bank_name": "BROU",
-      "currency": "UYU",
-      "account_number": "0001234-00001",
-      "beneficiary": "EcoPercha"
+      "account_number": "19513183",
+      "beneficiary": "Ary Gimenez"
     }
   ],
 
@@ -139,7 +129,7 @@
     "efectivo": true,
     "transferencia": true,
     "tarjeta": false,
-    "mercadopago": true
+    "mercadopago": false
   },
 
   // ===========================================================================

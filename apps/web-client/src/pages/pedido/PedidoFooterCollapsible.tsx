@@ -102,42 +102,58 @@ const PAYMENT_METHODS: PaymentStrategy[] = [
 /* =============================================================================
    SUB-COMPONENTE: SELECTOR ENRIQUECIDO DE MÉTODO DE PAGO
    ============================================================================= */
+
+
+
 /**
  * Propiedades del sub-componente PaymentSelector.
- * 
+
  * @interface PaymentSelectorProps
  * @property {string} selectedMethod - Identificador de la estrategia de pago activa.
  * @property {(method: string) => void} setSelectedMethod - Despachador de cambio de método.
  * @property {BankAccountItem} [bankInfo] - Información de la cuenta bancaria del comercio.
+ * @property {Record<string, boolean | undefined> | any} [enabledMethods] - Toggles de métodos de pago desde config.json.
  */
 interface PaymentSelectorProps {
   selectedMethod: string;
   setSelectedMethod: (method: string) => void;
   bankInfo?: BankAccountItem;
+  enabledMethods?: Record<string, boolean | undefined> | any;
 }
+
 
 /**
  * Selector tipo Combobox integrado en el flujo natural del DOM (`PaymentSelector`).
- * Resuelve el solapamiento visual eliminando el posicionamiento flotante absoluto
- * e incorporando un scrollbar interno para soportar múltiples pasarelas.
+ * Filtra las opciones de cobro respetando estrictamente los toggles de `payment_methods` en `config.json`.
  *
  * @component
- * @param {PaymentSelectorProps} props - Propiedades de control y datos bancarios.
- * @returns {JSX.Element} Control interactivo con feedback visual.
+ * @param {PaymentSelectorProps} props - Propiedades de control, datos bancarios y permisos.
+ * @returns {JSX.Element | null} Control interactivo filtrado o null si no hay métodos.
  */
 const PaymentSelector: React.FC<PaymentSelectorProps> = ({ 
   selectedMethod, 
   setSelectedMethod,
-  bankInfo 
+  bankInfo,
+  enabledMethods 
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const currentPayment = PAYMENT_METHODS.find(m => m.id === selectedMethod) || PAYMENT_METHODS[0];
+
+  /*  INICIO INYECCIÓN: Filtrado estricto basado en payment_methods del config.json */
+  const activePaymentMethods = PAYMENT_METHODS.filter((pm) => {
+    // Si enabledMethods no está definido, por defecto permitimos efectivo y transferencia por seguridad
+    if (!enabledMethods) return pm.id === 'efectivo' || pm.id === 'transferencia';
+    // Evalúa el booleano configurado para el ID del método (ej. "tarjeta": false)
+    return enabledMethods[pm.id] === true;
+  });
+
+  // Si por alguna razón la lista filtrada queda vacía, previene errores de render
+  const currentPayment = activePaymentMethods.find(m => m.id === selectedMethod) || activePaymentMethods[0] || PAYMENT_METHODS[0];
   const CurrentIcon = currentPayment.icon;
 
-
+  if (activePaymentMethods.length === 0) return null;
+  /*  FIN INYECCIÓN */
 
   return (
-    /* <!> INICIO INYECCIÓN: Combobox en flujo con scroll interno */
     <div
       className={`
         /* --- Posición --- */
@@ -269,7 +285,7 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
         />
       </button>
 
-      {/* 2. Lista Desplegable Combobox con Scroll Interno (In-Flow, sin 'absolute') */}
+      {/* 2. Lista Desplegable Combobox con Scroll Interno (In-Flow) */}
       {isOpen && (
         <div
           className={`
@@ -296,7 +312,8 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
             duration-200                 /* 200ms */
           `}
         >
-          {PAYMENT_METHODS.map((pm) => {
+          {/*  INICIO INYECCIÓN: Mapeo sobre la lista filtrada activePaymentMethods */}
+          {activePaymentMethods.map((pm) => {
             const Icon = pm.icon;
             const isSelected = pm.id === selectedMethod;
 
@@ -415,10 +432,11 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
               </button>
             );
           })}
+          
         </div>
       )}
 
-      {/* 3. Panel Informativo Condicional para Transferencias Bancarias (Se posiciona SIEMPRE debajo) */}
+      {/* 3. Panel Informativo Condicional para Transferencias Bancarias */}
       {selectedMethod === PAYMENT_METHOD_IDS.TRANSFERENCIA && bankInfo && (
         <div
           className={`
@@ -452,7 +470,7 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
               text-[11px]                  /* Tamaño compacto */
               font-black                   /* Grosor extra bold */
               uppercase                    /* Mayúsculas */
-              tracking-wider               /* Espaciado */
+              tracking-wider               /* Espacio */
             `}
           >
             Datos Bancarios del Comercio
@@ -471,18 +489,15 @@ const PaymentSelector: React.FC<PaymentSelectorProps> = ({
           >
             <strong>Entidad:</strong> {bankInfo.bank_name}<br />
             <strong>N° Cuenta:</strong> {bankInfo.account_number} ({bankInfo.currency})<br />
-            <strong>Titular:</strong> {bankInfo.beneficiary}<br />
+            <strong>Titular:</strong> {bankInfo.beneficiary}
           </p>
         </div>
       )}
     </div>
-    /* <!> FIN INYECCIÓN */
   );
-
-
-
-
 };
+
+
 
 /* =============================================================================
    SUB-COMPONENTE: BARRA RESUMEN COMPACTA (CheckoutSummaryBar)
@@ -1046,10 +1061,16 @@ export const PedidoFooterCollapsible: React.FC<PedidoFooterCollapsibleProps> = (
         `}
       >
 
+
+        {/* <!>  Error: Type 'PaymentMethodsConfig | undefined' is not assignable to type 'Record<string, boolean> | undefined'.
+  Type 'PaymentMethodsConfig' is not assignable to type 'Record<string, boolean>'.
+    Index signature for type 'string' is missing in type 'PaymentMethodsConfig'.
+PedidoFooterCollapsible.tsx(120, 3): The expected type comes from property 'enabledMethods' which is declared here on type 'IntrinsicAttributes & PaymentSelectorProps'*/}
         <PaymentSelector 
           selectedMethod={selectedMethod}
           setSelectedMethod={setSelectedMethod}
           bankInfo={config?.bank_accounts?.[0]}
+          enabledMethods={config?.payment_methods}
         />
 
         <DeliveryAddressSection 

@@ -11,6 +11,8 @@
     "dev:malandrobarber": "node scripts/switch-tenant.js malandrobarber && vite --host 0.0.0.0",
     "dev:flordeloto": "node scripts/switch-tenant.js flordeloto && vite --host 0.0.0.0",
     "dev:ecopercha": "node scripts/switch-tenant.js ecopercha && vite --host 0.0.0.0",
+    "dev:apjoyas": "node scripts/switch-tenant.js apjoyas && vite --host 0.0.0.0",
+    
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

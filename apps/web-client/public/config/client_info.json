@@ -11,35 +11,30 @@
   },
 
   // ===========================================================================
-  // PALETA CROMÁTICA OFICIAL (EcoPercha: Moda Sostenible)
-  // Verde Bosque / Botánico (#13492D) + Verde Hoja / Menta (#52A447)
-  // Alto contraste accesible (WCAG AA), fondos limpios y cero mezclas residuales
+  // PALETA CROMÁTICA EXTRAÍDA DEL LOGOTIPO (EcoPercha)
+  // Verde Hoja (#6CB33F) + Azul Petróleo / Teal (#1E5B6A)
   // ===========================================================================
-
-
-"theme": {
+  "theme": {
     // 1. MARCA & ACCIONES PRINCIPALES
-    "primary": "#13492d",          // Verde bosque característico (Botón "Comprar", "Agregar al Carrito" y precios)
-    "primary_hover": "#330000",    // Rojo oscuro / borravino profundo al pasar el cursor (Hover)
-    "secondary": "#e6bcb7",        // Rosa pastel suave para badges secundarios, chips y detalles sutiles
-    "tertiary": "#25D366",         // Canal WhatsApp oficial (Verde Meta)
-
+    "primary": "#1E5B6A",          // Azul petróleo corporativo (Percha)
+    "primary_hover": "#164551",    // Estado hover profundo
+    "secondary": "#6CB33F",        // Verde ecológico de acento (Hoja y 'Eco')
+    "tertiary": "#25D366",         // Canal WhatsApp oficial
+    
     // 2. FONDOS & ESTRUCTURA
-    "dark": "#ffd6d6",             // Rosa claro cálido para bloques estructurales y fondos destacados
-    "surface": "#ffffff",          // Blanco puro para tarjetas de prendas, modales e inputs
-    "soft": "#13492d",             // Verde bosque de soporte visual para componentes pasivos
-    "overlay": "#000000",          // Oscurecimiento de fondo (Backdrop) para modales y carrito
-
+    "dark": "#0E2930",             // Fondo oscuro institucional
+    "surface": "#FFFFFF",          // Fondo blanco de tarjetas de prendas e inputs
+    "soft": "#F0F7ED",             // Tinte suave verde ecológico para contraste
+    "overlay": "#000000",          // Backdrop para modales y drawer de pedidos
+    
     // 3. JERARQUÍA TIPOGRÁFICA
-    "text_base": "#000000",        // Negro sólido para títulos principales y texto de lectura
-    "text_muted": "#000000",       // Negro para subtítulos, descripciones y precios de lista
-
+    "text_base": "#132328",        // Tipografía principal de alto contraste
+    "text_muted": "#5C737A",       // Subtítulos, descripciones y talles
+    
     // 4. BORDES & ESTADOS
-    "border_subtle": "#D5E3E6",    // Gris azulado suave para bordes de tarjeta y líneas divisorias
-    "error": "#E53E3E"             // Rojo alerta para productos agotados y vaciar carrito
+    "border_subtle": "#D5E3E6",    // Líneas divisorias y bordes de tarjeta
+    "error": "#E53E3E"             // Vaciar carrito y alertas
   },
-
-
 
   // ===========================================================================
   // IDENTIDAD GRÁFICA & RECURSOS
@@ -62,23 +57,26 @@
   },
 
   // ===========================================================================
-  // FEATURE FLAGS (CONFIGURACIÓN MÍNIMA: SOLO HERO + CATÁLOGO + CARRITO) <!> agregame lso cometarios queiro saber que es 
+  // FEATURE FLAGS (CONFIGURACIÓN MÍNIMA: SOLO HERO + CATÁLOGO + CARRITO)
   // ===========================================================================
   "features": {
     "is_maintenance": false,        // Web activa en producción
     "has_cart": true,              // 🛒 Carrito de compras y checkout por WhatsApp
     "has_products": true,          // 📦 Catálogo de ropa con buscador integrado
     "has_hero": true,              // ✨ Portada principal de bienvenida
+
+
+    
     
     // Módulos apagados para mantener la interfaz minimalista
     
-    "has_floating_bottom_bar": false,   // 📱 Barra flotante inferior para acceso rápido al carrito
-    "has_services": false,              // Desactivado (no aplica a tienda de ropa)
-    "has_health_plans": false,          // Desactivado
-    "has_appointments": false,          // Desactivado
-    "has_emergency_button": false,      // Desactivado
-    "has_locations": false,             // Desactivado (solo envíos o retiro coordinado)
-    "has_dividers": false,               // Diseño plano moderno sin ondas vectorialesç
+    "has_floating_bottom_bar": false, // 📱 Barra flotante inferior para acceso rápido al carrito
+    "has_services": false,         // Desactivado (no aplica a tienda de ropa)
+    "has_health_plans": false,     // Desactivado
+    "has_appointments": false,     // Desactivado
+    "has_emergency_button": false, // Desactivado
+    "has_locations": false,        // Desactivado (solo envíos o retiro coordinado)
+    "has_dividers": false,          // Diseño plano moderno sin ondas vectoriales
     "has_about": false                  // ✅ true: muestra la sección Sobre Nosotros | ❌ false: la oculta del DOM
   },
 
@@ -96,15 +94,19 @@
   // CONTACTO Y CANAL DE ATENCIÓN DIRECTA
   // ===========================================================================
   "contact": {
-    "admin_phone": "096368021",
+    "admin_phone": "099123456",
     "emergency_phone": "",
     "whatsapp_country_code": "598",
     "email": "contacto@ecopercha.uy",
     "address": "Showroom / Envíos a todo el país",
     "google_maps_url": "",
     "google_maps_direct_url": "",
+    "schedule": {
+      "weekdays": "Atención online: Lunes a Sábados 10:00 – 19:00",
+      "saturdays": "Sábados: 10:00 – 14:00"
+    },
     "social_networks": {
-      "instagram": "",
+      "instagram": "https://instagram.com/ecopercha",
       "facebook": "",
       "tiktok": ""
     }
@@ -117,8 +119,14 @@
     {
       "bank_name": "Prex",
       "currency": "UYU",
-      "account_number": "19513183",
-      "beneficiary": "Ary Gimenez"
+      "account_number": "12345678",
+      "beneficiary": "EcoPercha"
+    },
+    {
+      "bank_name": "BROU",
+      "currency": "UYU",
+      "account_number": "0001234-00001",
+      "beneficiary": "EcoPercha"
     }
   ],
 
@@ -129,7 +137,7 @@
     "efectivo": true,
     "transferencia": true,
     "tarjeta": false,
-    "mercadopago": false
+    "mercadopago": true
   },
 
   // ===========================================================================

@@ -124,15 +124,15 @@ services:
   # ===========================================================================
   # Puerto Host: 8085 -> Enrutado por Proxy Reverso hacia 'https://apjoyas.northcode-uy.com/'
   # Perfil: Catálogo de prendas y checkout de pedidos directos a WhatsApp.
-  front-apjoya:
+  front-apjoyas:
     <<: *frontend-build
-    container_name: nc-web-apjoya 
+    container_name: nc-web-apjoyas
     restart: unless-stopped
     ports:
-      - "8085:80"
+      - "8086:80"
     environment:
       # Host loopback seguro: Pedidos procesados en cliente vía WhatsApp
-      - BACKEND_HOST=127.0.0.1:80
+      - BACKEND_HOST=backend_apjoyas:8001
       - DOMAIN_NAME=apjoyas.northcode-uy.com
     volumes:
       # Inyección de configuración temática rosa pastel / magenta

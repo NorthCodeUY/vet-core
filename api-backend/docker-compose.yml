@@ -96,12 +96,12 @@ services:
   # ---------------------------------------------------------------------------
   # TENANT 4: BACKEND APJOYA
   # ---------------------------------------------------------------------------
-  backend-apjoya:
+  backend-apjoyas:
     build: .
-    container_name: backend_apjoya
+    container_name: backend_apjoyas
     restart: always
     env_file:
-      - .env.apjoya
+      - .env.apjoyas
     environment:
       # CORRECCIÓN: Apuntaba erróneamente a .env.ecopercha; corregido a .env.apjoya
       - ENV_FILE=.env.apjoya

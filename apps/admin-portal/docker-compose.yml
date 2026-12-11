@@ -105,7 +105,6 @@ services:
     # Mapeo de puerto para acceso directo desde el navegador
     ports:
       - "8093:80"
-
     environment:
       # ========================================================================
       # RESOLUCIÓN DE BACKEND POR DNS INTERNO DE DOCKER (ZERO HARDCODING) 

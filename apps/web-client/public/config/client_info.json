@@ -1,44 +1,45 @@
-//clietes/ecopercah/config.json
+// clients/ap_joyas/config.json
 
 {
   "_version": "1.0.0",
-  "id": "ecopercha",
-  "business_name": "EcoPercha",
+  "id": "ap_joyas",
+  "business_name": "AP Joyas",
   "slogan": {
-    "prefix": "Moda sustentable y",
-    "highlight": "Prendas Únicas",
-    "suffix": "con estilo"
+    "prefix": "Elegancia eterna y",
+    "highlight": "Piezas Únicas",
+    "suffix": "en cada detalle"
   },
 
   // ===========================================================================
-  // PALETA CROMÁTICA EXTRAÍDA DEL LOGOTIPO (EcoPercha)
-  // Verde Hoja (#6CB33F) + Azul Petróleo / Teal (#1E5B6A)
+  // PALETA CROMÁTICA ORIENTADA A JOYERÍA (AP Joyas)
+  // Dorado / Champagne (#C59B27) + Azul Profundo / Carbón Elegante (#16242B)
   // ===========================================================================
   "theme": {
     // 1. MARCA & ACCIONES PRINCIPALES
-    "primary": "#1E5B6A",          // Azul petróleo corporativo (Percha)
-    "primary_hover": "#164551",    // Estado hover profundo
-    "secondary": "#6CB33F",        // Verde ecológico de acento (Hoja y 'Eco')
+    "primary": "#3c310c",          // Tono oscuro elegante para encabezados y acciones clave
+    "primary_hover": "#0D161B",    // Estado hover profundo
+    "secondary": "#C59B27",        // Dorado joyería de acento (detalles, highlights, CTA)
     "tertiary": "#25D366",         // Canal WhatsApp oficial
     
     // 2. FONDOS & ESTRUCTURA
-    "dark": "#0E2930",             // Fondo oscuro institucional
-    "surface": "#FFFFFF",          // Fondo blanco de tarjetas de prendas e inputs
-    "soft": "#F0F7ED",             // Tinte suave verde ecológico para contraste
+    "dark": "#c9cbb9",             // Fondo oscuro institucional de alto contraste
+    "surface": "#FFFFFF",          // Fondo blanco de tarjetas de joyas e inputs
+    "soft": "#FAF6EC",             // Tinte suave cálido / crema para contraste sutil
     "overlay": "#000000",          // Backdrop para modales y drawer de pedidos
     
     // 3. JERARQUÍA TIPOGRÁFICA
-    "text_base": "#132328",        // Tipografía principal de alto contraste
-    "text_muted": "#5C737A",       // Subtítulos, descripciones y talles
+    "text_base": "#131D22",        // Tipografía principal de alto contraste
+    "text_muted": "#000000",       // Subtítulos, descripciones, kilates o medidas
     
     // 4. BORDES & ESTADOS
-    "border_subtle": "#D5E3E6",    // Líneas divisorias y bordes de tarjeta
+    "border_subtle": "#E2DDD0",    // Líneas divisorias y bordes suaves de tarjeta
     "error": "#E53E3E"             // Vaciar carrito y alertas
   },
 
   // ===========================================================================
   // IDENTIDAD GRÁFICA & RECURSOS
-  // Los assets deben alojarse en clients/ecopercha/assets/
+  // Los assets deben alojarse en clients/ap_joyas/assets/
+  // <!> Verificar rutas finales del logo y animación/imagen del hero
   // ===========================================================================
   "branding": {
     "logo_url": "/tenant/logo.png",
@@ -51,7 +52,7 @@
   "ui_variants": {
     "header": "v1",
     "footer": "v1",
-    "product_card": "v2",          // Soporta talles (S, M, L) y estado único de prenda
+    "product_card": "v2",          // Compatible con variantes (talle/medida) y disponibilidad única
     "hero": "v1",
     "maintenance": "v1"
   },
@@ -62,43 +63,41 @@
   "features": {
     "is_maintenance": false,        // Web activa en producción
     "has_cart": true,              // 🛒 Carrito de compras y checkout por WhatsApp
-    "has_products": true,          // 📦 Catálogo de ropa con buscador integrado
+    "has_products": true,          // 💎 Catálogo de joyas con buscador integrado
     "has_hero": true,              // ✨ Portada principal de bienvenida
 
-
-    
-    
-    // Módulos apagados para mantener la interfaz minimalista
-    
+    // Módulos apagados para mantener la interfaz limpia y enfocada en catálogo
     "has_floating_bottom_bar": false, // 📱 Barra flotante inferior para acceso rápido al carrito
-    "has_services": false,         // Desactivado (no aplica a tienda de ropa)
+    "has_services": false,         // Desactivado (ej. reparaciones/grabados si no aplica)
     "has_health_plans": false,     // Desactivado
     "has_appointments": false,     // Desactivado
     "has_emergency_button": false, // Desactivado
-    "has_locations": false,        // Desactivado (solo envíos o retiro coordinado)
-    "has_dividers": false,          // Diseño plano moderno sin ondas vectoriales
-    "has_about": false                  // ✅ true: muestra la sección Sobre Nosotros | ❌ false: la oculta del DOM
+    "has_locations": false,        // Desactivado (envíos o retiro coordinado)
+    "has_dividers": false,         // Diseño limpio sin ondas vectoriales
+    "has_about": false             // ✅ true: muestra Sobre Nosotros | ❌ false: oculta del DOM
   },
 
   // ===========================================================================
   // PORTADA PRINCIPAL (Hero Section)
+  // <!> Ajustar texto y clase de color según la paleta de tu frontend
   // ===========================================================================
   "hero": {
     "title_image_url": null,
-    "title_html": "Renová tu placard con <span class='text-vete-secondary'>Moda Circular</span>",
-    "description": "Prendas seleccionadas de segunda mano en excelente estado. Calidad, estilo y consumo consciente al mejor precio.",
+    "title_html": "Descubrí piezas exclusivas en <span class='text-vete-secondary'>AP Joyas</span>",
+    "description": "Joyas seleccionadas con estilo y distinción para acompañar tus momentos especiales. Envíos y atención personalizada.",
     "has_section_dividers": false
   },
 
   // ===========================================================================
   // CONTACTO Y CANAL DE ATENCIÓN DIRECTA
+  // <!> Completar teléfono real, redes y ubicación antes de publicar
   // ===========================================================================
   "contact": {
     "admin_phone": "099123456",
     "emergency_phone": "",
     "whatsapp_country_code": "598",
-    "email": "contacto@ecopercha.uy",
-    "address": "Showroom / Envíos a todo el país",
+    "email": "contacto@apjoyas.uy",
+    "address": "Atención coordinada / Envíos a todo el país",
     "google_maps_url": "",
     "google_maps_direct_url": "",
     "schedule": {
@@ -106,27 +105,27 @@
       "saturdays": "Sábados: 10:00 – 14:00"
     },
     "social_networks": {
-      "instagram": "https://instagram.com/ecopercha",
+      "instagram": "https://instagram.com/apjoyas",
       "facebook": "",
       "tiktok": ""
     }
   },
 
   // ===========================================================================
-  // CUENTAS BANCARIAS PARA TRANSFERENCIA  <!> Aca tengo que cambiar 
+  // CUENTAS BANCARIAS PARA TRANSFERENCIA  <!> Actualizar datos reales de cobro
   // ===========================================================================
   "bank_accounts": [
     {
       "bank_name": "Prex",
       "currency": "UYU",
       "account_number": "12345678",
-      "beneficiary": "EcoPercha"
+      "beneficiary": "AP Joyas"
     },
     {
       "bank_name": "BROU",
       "currency": "UYU",
       "account_number": "0001234-00001",
-      "beneficiary": "EcoPercha"
+      "beneficiary": "AP Joyas"
     }
   ],
 
@@ -141,15 +140,15 @@
   },
 
   // ===========================================================================
-  // MENSAJES PREDEFINIDOS PARA WHATSAPP
+  // MENSAJES PREDEFINIDOS PARA WHATSAPP Y ESTADOS DE PRODUCTO
   // ===========================================================================
   "custom_messages": {
     "whatsapp_contact_label": "Consultar",
-    "whatsapp_order_prefix": "PEDIDO ECOPERCHA",
-    "product_unavailable_label": "Vendida",
-    "product_unavailable_btn": "Prenda no disponible",
+    "whatsapp_order_prefix": "PEDIDO AP JOYAS",
+    "product_unavailable_label": "Agotada",
+    "product_unavailable_btn": "Pieza no disponible",
     "cash_payment_note": "Pago en efectivo al recibir",
     "pos_payment_note": "Pago con tarjeta",
     "transfer_note": "Adjuntaré comprobante de transferencia"
   }
-}
+} 

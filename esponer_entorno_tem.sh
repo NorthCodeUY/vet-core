@@ -1,4 +1,5 @@
-ç#!/bin/bash
+#!/bin/bash
+
 # ./exponer_entorno_tem.sh
 # Propósito: Exponer temporalmente vía Cloudflare Tunnel (HTTPS) el entorno local de VetCore:
 #   1. Backend FastAPI

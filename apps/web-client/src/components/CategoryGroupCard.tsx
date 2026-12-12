@@ -1,53 +1,48 @@
-/* --- apps/web-client/src/components/CategoryGroupCard.tsx --- */
+/* =============================================================================
+   CÓDIGO CORREGIDO Y COMPLETO: apps/web-client/src/components/CategoryGroupCard.tsx
+   ============================================================================= */
 
-
-import { ChevronDown, ChevronUp, ShoppingCart } from 'lucide-react';
+import { ChevronDown, ShoppingCart } from 'lucide-react';
 import { ProductCard } from './ProductCard/ProductCard';
 import { usePedidoStore } from '../context/pedido_context';
 import { useCategoryProducts } from '../hooks/useProducts';
 
-
-
 /**
  * Interfaz que define las props del componente CategoryGroupCard.
- * @param title - Nombre de la categoría
- * @param catId - ID de la categoría
- * @param initialData - Datos que vienen desde el backend
+ * 
+ * @interface CategoryGroupProps
+ * @property {string} title - Nombre de la categoría.
+ * @property {number} catId - ID de la categoría para solicitar productos.
+ * @property {any[]} initialData - Datos iniciales provistos desde el backend.
+ * @property {(producto: any) => void} [onOpenDetail] - Propagador opcional hacia el modal de detalle.
  */
 interface CategoryGroupProps {
-  title: string; // Nombre de la categoría
-  catId: number; // Agregamos el ID para poder pedir más datos 
-  initialData: any[]; // Datos que vienen desde el backend
-  onOpenDetail?: (producto: any) => void; // Propagador opcional hacia la tarjeta
+  title: string;
+  catId: number;
+  initialData: any[];
+  onOpenDetail?: (producto: any) => void;
 }
 
 /**
- * Componente que agrupa productos por categoría.
- * Adaptado para la estructura de datos del Backend (FastAPI) y 
- * siguiendo el estándar estricto de legibilidad de Tailwind.
- * @param title - Nombre de la categoría
- * @param catId - ID de la categoría
- * @param initialData - Datos que vienen desde el backend
- * @returns 
+ * Componente agrupador de productos por categoría (`CategoryGroupCard`).
+ * Renderiza el título, badge de selección, disparador de acordeón circular y la grilla de productos.
+ *
+ * @component
+ * @param {CategoryGroupProps} props - Propiedades de título, identificador y datos.
+ * @returns {JSX.Element} Sección modular de catálogo.
  */
 export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: CategoryGroupProps) => {
-
-  // Funcion para llevar derecho al producto seleccionado
-
-  // 1. Extraemos el ID directamente del link cuando entra el usuario
+  // Lógica para posicionar la vista directamente sobre un producto seleccionado vía Deep Linking
   const hash = window.location.hash; // Ej: "#prod-03"
 
-  // 2. Si la URL trae un hash de producto, esperas a que cargue la lista
   if (hash && hash.startsWith('#prod-')) {
-    const targetId = hash.replace('#', ''); // Guardas "prod-03" en una variable
-
-    // 3. Le das unos segundos a la app para que cargue los productos de la API
+    const targetId = hash.replace('#', ''); 
     setTimeout(() => {
       const el = document.getElementById(targetId);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 1500); // Espera 1.5 segundos antes de hacer el salto
+    }, 1500);
   }
 
   /* --- Fachada de Lógica (Hook) --- */
@@ -57,18 +52,12 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
     toggleExpand
   } = useCategoryProducts(catId, initialData, title);
 
-
-
   /* --- Fachada de Pedidos (Para el contador del título) --- */
   const { pedido } = usePedidoStore();
 
-
-  const cantidadComprada = (pedido || []) // Me da el total de cantidad de productos de esta categoria que estan en el pedido 
-    .filter(item => item?.producto?.cat_id === catId) // Me quedo con los productos de esta categoria (con acceso seguro ?.)
-    .reduce((acc, item) => acc + (item?.cantidad || 0), 0); // Me quedo con la cantidad de productos 
-
-
-
+  const cantidadComprada = (pedido || [])
+    .filter(item => item?.producto?.cat_id === catId)
+    .reduce((acc, item) => acc + (item?.cantidad || 0), 0);
 
   return (
     <div className={`
@@ -92,19 +81,17 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
         border-b                     /* Agrega borde en la parte inferior */
         border-vete-primary/30       /* Color verde marca con transparencia */
       `}>
-        {/* Bloque Izquierdo: Título + Badge (Con control de ancho) */}
-        
+        {/* Bloque Izquierdo: Título + Badge */}
         <div className={`
           /* --- Posición --- */
           flex                         /* Alineación horizontal */
-          items-center                 /* Centrado vertical <!> Esto no estoy seguro*/
+          items-center                 /* Centrado vertical */
           gap-3                        /* Espacio entre letras y badge */
           
           /* --- Dimensiones --- */
           min-w-0                      /* CRÍTICO: Permite que el hijo trunque */
           flex-1                       /* Toma el espacio disponible */
         `}>
-
           {/* Título de la categoría */}
           <h3 className={`
             /* --- Texto --- */
@@ -141,10 +128,6 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
               bg-vete-primary              /* Fondo verde */
               text-white                   /* Texto blanco */
               rounded-full                 /* Forma redondeada */
-              shadow-lg                    /* Sombra pronunciada */
-              
-              /* --- Estilo --- */
-              rounded-full                 /* Forma redondeada */
               shadow-md                    /* Sombra pronunciada */
             `}>
               <ShoppingCart size={18} />
@@ -159,39 +142,59 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
           )}
         </div>
 
-        {/* Botón de expandir/ocultar */}
+        {/* <!> INICIO DE BLOQUE MODIFICADO: Botón de expandir circular táctil con rotación */}
         <button
-          onClick={toggleExpand} /* funcion que dispara la espandir y ocultar de los productos */
+          type="button"
+          onClick={toggleExpand}
+          aria-expanded={isExpanded}
+          aria-label={`Alternar visualización de categoría ${title}`}
           className={`
             /* --- Posición --- */
-            flex                         /* Contenedor flexible para icono y texto */
-            items-center                 /* Centrado vertical */
-            gap-2                        /* Espacio entre texto e icono */
-            flex-shrink-0                /* Garantiza que el botón nunca desaparezca */
-            
-            /* --- Texto --- */
-            font-bold                    /* Peso de fuente negrita */
-            text-sm                      /* Tamaño de fuente pequeño <!> Probar sacarlo para ver como se ve */
-            
+            flex                         /* Layout flexible centrado */
+            items-center                 /* Centrado vertical del glifo */
+            justify-center              /* Centrado horizontal del glifo */
+            shrink-0                     /* Evita que se encoja en pantallas angostas */
+
+            /* --- Dimensiones --- */
+            w-10                         /* Ancho táctil óptimo de 40px (2.5rem) */
+            h-10                         /* Altura fija de 40px (2.5rem) */
+            rounded-full                 /* Enmarcado circular estricto */
+
             /* --- Colores --- */
-            text-vete-primary            /* Color verde principal */
+            bg-vete-surface              /* Superficie clara contrastante */
+            border                       /* Habilita línea perimetral */
+            border-vete-primary/25       /* Borde suave institucional */
+            shadow-sm                    /* Sombra sutil */
+
+            /* --- Texto --- */
+            text-vete-primary            /* Glifo entintado en color primario */
 
             /* --- Animación --- */
-            hover:underline              /* Subraya al pasar el mouse */
-            transition-all               /* Transición suave para cambios */
+            transition-all               /* Transición fluida */
+            duration-300                 /* Tiempo estándar de 300ms */
+            ease-in-out                  /* Curva suave */
+            hover:bg-vete-soft           /* Tinte suave en hover */
+            hover:border-vete-primary/50 /* Refuerzo perimetral */
+            active:scale-90              /* Micro-interacción táctil */
           `}
-
         >
-          <span className="hidden sm:inline">
-            {isExpanded ? 'Ver menos' : 'Ver más'}
-          </span>
-          {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <ChevronDown
+            size={20}
+            className={`
+              /* --- Dimensiones --- */
+              shrink-0                     /* Previene deformaciones */
+
+              /* --- Animación --- */
+              transition-transform         /* Anima la rotación angular */
+              duration-300                 /* 300ms */
+              ${isExpanded ? 'rotate-180' : 'rotate-0'} /* Invierte ángulo según estado */
+            `}
+          />
         </button>
+        {/* <!> FIN DE BLOQUE MODIFICADO */}
       </div>
 
-
-
-      {/*  Grid de productos adaptado con 3 columnas reales y visibilidad sincronizada para Tablet */}
+      {/* Grid de productos adaptado con columnas responsivas */}
       <div className={`
         /* --- Posición --- */
         grid                         /* Activa el sistema de grilla */
@@ -205,22 +208,11 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
         /* --- Dimensiones --- */
         gap-3                        /* Espaciado compacto en móvil (12px) */
         sm:gap-4                     /* Espaciado intermedio (16px) */
-        md:gap-4                     /* Espaciado controlado en tablet para 3 columnas fluidas */
+        md:gap-4                     /* Espaciado controlado en tablet */
         lg:gap-6                     /* Espaciado generoso en desktop */
         w-full                       /* Ocupa todo el ancho disponible */
       `}>
-
         {products.map((p, index) => {
-          /*
-          
-           <!> en 4 se ve bien pero no en 5 no paraese el 5 eso tengo que repararlo para pantalla mas grandes 
-           
-           Lógica de visibilidad sincronizada con la grilla:
-            - Mobile (<768px) no expandido: muestra 2 productos (índices 0 y 1).
-            - Tablet (md: 768px a 1023px) no expandido: muestra 3 productos completos para llenar la fila.
-            - Desktop (lg: >=1024px) no expandido: muestra hasta 5 productos.
-            - Al expandir (isExpanded = true): muestra todos los productos.
-          */
           const isHiddenMobile = !isExpanded && index >= 2;
           const isHiddenTablet = !isExpanded && index >= 3;
           const isHiddenDesktop = !isExpanded && index >= 5;
@@ -230,11 +222,11 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
               key={p.prod_id}
               className={`
                 /* --- Posición --- */
-                w-full                       /* Ocupa el 100% de la celda asignada */
+                w-full                       /* Ocupa el 100% de la celda */
                 min-w-0                      /* Previene desbordamiento horizontal */
-                flex-col                     /* Disposición interna vertical */
+                flex-col                     /* Disposición vertical */
 
-                /* --- Visibilidad según Breakpoints <!> --- */
+                /* --- Visibilidad según Breakpoints --- */
                 ${isHiddenMobile ? 'hidden' : 'flex'}
                 ${isHiddenTablet ? 'md:hidden' : 'md:flex'}
                 ${isHiddenDesktop ? 'lg:hidden' : 'lg:flex'}
@@ -245,39 +237,11 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
                 duration-300                 /* Duración de transición fluida */
               `}
             >
-              {/* Se pasa onOpenDetail para que la card abra el modal sin cambiar de URL */} 
               <ProductCard producto={p} onOpenDetail={onOpenDetail} />
             </div>
           );
         })}
       </div>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     </div>
   );
 };

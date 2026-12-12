@@ -1,25 +1,21 @@
-
-
-// apps/web-client/src/pages/productodetalle/ProductoDetallePage.tsx
+/* =============================================================================
+   CÓDIGO CORREGIDO Y COMPLETO: apps/web-client/src/pages/productodetalle/ProductoDetallePage.tsx
+   ============================================================================= */
 
 /**
  * @fileoverview Modal / Bottom Sheet: Visualizador flotante de detalle de producto con galería interactiva.
- * 
+ *
  * Gestiona la visualización inmersiva de producto sobre la Landing Page sin alterar el scroll
- * ni reiniciar el eclearstado del catálogo. Soporta selección de variantes, control de inventario
+ * ni reiniciar el estado del catálogo. Soporta selección de variantes, control de inventario
  * y checkout directo vía carrito global o WhatsApp.
- * 
+ *
  * @module pages/productodetalle/ProductoDetallePage
  */
 
-//  Importar createPortal desde react-dom
+// Importar createPortal desde react-dom
 import { createPortal } from 'react-dom';
 
-
-//  1. Agregado useMemo en las importaciones de React
 import React, { useState, useEffect, useMemo } from 'react';
-// --- Iconografía Lucide ---
-import { X, Share2 } from 'lucide-react';
 // --- Sub-sesiones Modulares ---
 import { DetalleGallerySession } from './sessions/DetalleGallerySession';
 import { DetalleInfoSession } from './sessions/DetalleInfoSession';
@@ -27,6 +23,8 @@ import { DetalleSubcategoriasSession } from './sessions/DetalleSubcategoriasSess
 import { DetalleVariantesSession } from './sessions/DetalleVariantesSession';
 import type { VarianteItem } from './sessions/DetalleVariantesSession';
 import { DetalleBottomBarSession } from './sessions/DetalleBottomBarSession';
+import { DetalleHeaderSession } from './sessions/DetalleHeaderSession';
+
 // --- Contextos Globales de SaaS ---
 import { useConfig } from '../../context/tenant_context';
 import { usePedidoStore } from '../../context/pedido_context';
@@ -36,7 +34,7 @@ import type { ApiProduct } from '../../types/product_types';
 
 /**
  * Propiedades del componente Modal `ProductoDetallePage`.
- * 
+ *
  * @interface ProductoDetalleModalProps
  * @property {ApiProduct | null} producto - Contrato de datos del producto activo tipado con ApiProduct.
  * @property {() => void} onClose - Despachador de cierre del modal disparado por botón 'X', tecla Escape o clic en el backdrop.
@@ -71,7 +69,6 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   /**
    * Sincroniza la primera variante activa disponible cada vez que cambia el producto inspeccionado.
    */
-  //  2. Resuelto: Acceso seguro a variantes de ApiProduct con fallback a rel_variantes
   useEffect(() => {
     const listadoVariantes = producto?.variantes || (producto as any)?.rel_variantes;
 
@@ -87,22 +84,109 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   }, [producto]);
 
   /* ===========================================================================
-     3. EFECTO: BLOQUEO DE SCROLL EN EL BODY Y ACCESIBILIDAD (Escape)
+     3. CÁLCULO DE CANTIDAD ACTUAL EN CARRITO (HOOKS)
+     =========================================================================== */
+  const itemsEnPedido = useMemo(() => {
+    if (!producto) return [];
+    return (pedidoStore.pedido || []).filter((item: any) => {
+      const mismoProducto = item.producto.prod_id === producto.prod_id;
+      const mismaVariante = selectedVariante
+        ? item.variante?.var_id === selectedVariante.var_id
+        : !item.variante;
+      return mismoProducto && mismaVariante;
+    });
+  }, [pedidoStore.pedido, producto, selectedVariante]);
+
+  const totalUnidadesEnPedido = itemsEnPedido.reduce((acc: number, item: any) => acc + item.cantidad, 0);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  //  apps/web-client/src/pages/productodetalle/ProductoDetallePage.tsx
+
+
+  /* --- 1. Acción de Restar de a Uno (-) utilizando removeFromPedido --- */
+  const handleDecreaseQuantity = () => {
+    if (!producto) return;
+    const variantId = selectedVariante ? selectedVariante.var_id : null;
+    
+    // El método removeFromPedido del store nativo ya resta 1 unidad o elimina si es <= 1
+    if (typeof pedidoStore.removeFromPedido === 'function') {
+      pedidoStore.removeFromPedido(producto.prod_id, variantId);
+    } else if (typeof pedidoStore.removeItem === 'function') {
+      // Fallback por si usan removeItem como alias
+      pedidoStore.removeItem(producto.prod_id, variantId);
+    }
+  };
+
+  /* --- 2. Acción de Eliminar Todo de un Solo Golpe (Basurero 🗑️) usando removAllPedido --- */
+  const handleRemoveAllFromCart = () => {
+    if (!producto) return;
+    const variantId = selectedVariante ? selectedVariante.var_id : null;
+
+    // El método removAllPedido elimina por completo la línea del producto y variantes del store
+    if (typeof pedidoStore.removAllPedido === 'function') {
+      pedidoStore.removAllPedido(producto.prod_id, variantId);
+    } else if (typeof pedidoStore.removeAllPedido === 'function') {
+      pedidoStore.removeAllPedido(producto.prod_id, variantId);
+    } else if (typeof pedidoStore.updateItemQuantity === 'function') {
+      // Fallback forzando la cantidad a 0 mediante la clave compuesta
+      const itemKey = selectedVariante ? `${producto.prod_id}_${selectedVariante.var_id}` : `${producto.prod_id}_base`;
+      pedidoStore.updateItemQuantity(itemKey, 0);
+    }
+  };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /* ===========================================================================
+     4. EFECTO: BLOQUEO DE SCROLL EN EL BODY Y ACCESIBILIDAD (Escape)
      =========================================================================== */
   useEffect(() => {
     if (!producto) return;
 
-    // 1. Bloquea el scroll del fondo (Landing Page) para evitar movimientos involuntarios
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // 2. Escucha la tecla Escape para cerrar el modal por teclado
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
 
-    // 3. Limpieza al desmontar: Restaura el scroll previo exactamente donde estaba el usuario
     return () => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
@@ -110,14 +194,13 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   }, [producto, onClose]);
 
   /* ===========================================================================
-     4. UNIFICACIÓN DE IMÁGENES (Principal + Secundarias)
+     5. UNIFICACIÓN DE IMÁGENES (Principal + Secundarias)
      =========================================================================== */
   const galleryImages = useMemo(() => {
     if (!producto) return [];
 
     const lista: Array<{ img_id?: number; img_url: string; img_principal?: boolean }> = [];
 
-    // 1. Inyecta la imagen principal al inicio si existe
     if (producto.imagen_principal_url?.img_url) {
       lista.push({
         img_id: producto.imagen_principal_url.img_id || 0,
@@ -126,12 +209,10 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
       });
     }
 
-    // 2. Extrae las imágenes secundarias (desde imagenes_secundarias_url o rel_imagenes)
     const secundarias = (producto as any).imagenes_secundarias_url || (producto as any).rel_imagenes || [];
 
     secundarias.forEach((img: any, idx: number) => {
       const url = typeof img === 'string' ? img : img?.img_url;
-      // Evita duplicar la imagen principal si ya fue agregada
       if (url && url !== producto.imagen_principal_url?.img_url) {
         lista.push({
           img_id: img?.img_id || idx + 1,
@@ -146,26 +227,6 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
 
   // Si no hay producto seleccionado, no renderiza nada en el DOM
   if (!producto) return null;
-
-
-
-
-
-  /* ===========================================================================
-     5. HANDLERS DE NEGOCIO Y CONVERSIÓN
-     =========================================================================== */
-
-  //   const url = `${window.location.origin}${window.location.pathname}#prod-${producto.prod_id}`;
-  //   const title = producto.prod_nombre || 'Producto';
-  //   if (navigator.share) {
-  //     navigator.share({ title, url }).catch(() => {});
-  //   } else {
-  //     navigator.clipboard.writeText(url);
-  //     alert('Enlace del producto copiado al portapapeles');
-  //   }
-  // };
-
-
 
   const handleShare = () => {
     const url = `${window.location.origin}/producto/${producto.prod_id}`;
@@ -183,16 +244,9 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
     }
   };
 
-  
-  
-
-
-
-
   const handleAddToCart = (cantidad: number = 1) => {
     if (!producto) return;
 
-    // Ejecuta la adición tantas veces como unidades haya seleccionado el usuario
     for (let i = 0; i < cantidad; i++) {
       if (typeof pedidoStore.addItem === 'function') {
         pedidoStore.addItem(producto, selectedVariante || undefined);
@@ -202,31 +256,12 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
     }
   };
 
-
-  // const handleAddToCart = () => {
-  //   if (!producto) return;
-
-  //   if (typeof pedidoStore.addItem === 'function') {
-  //     pedidoStore.addItem(producto, selectedVariante || undefined);
-  //   } else if (typeof pedidoStore.agregarAlPedido === 'function') {
-  //     pedidoStore.agregarAlPedido(producto, selectedVariante || undefined);
-  //   } else if (typeof pedidoStore.agregarProducto === 'function') {
-  //     pedidoStore.agregarProducto(producto, selectedVariante || undefined);
-  //   }
-  // };
-
-
-
-
-
-
-  //  2. handleWhatsApp ahora incluye el enlace canónico directo al producto
   const handleWhatsApp = () => {
     const rawPhone = config?.contact?.admin_phone || '';
     const countryCode = config?.contact?.whatsapp_country_code || '598';
     const cleanPhone = `${countryCode}${rawPhone.replace(/\D/g, '').replace(/^0/, '')}`;
     const prefix = config?.custom_messages?.whatsapp_order_prefix || 'Hola, quisiera consultar por:';
-    
+
     const variantInfo = selectedVariante ? ` (Opción: ${selectedVariante.var_nombre})` : '';
     const currentPrice = selectedVariante?.var_precio_venta || producto.prod_precio_venta;
     const productUrl = `${window.location.origin}/producto/${producto.prod_id}`;
@@ -236,34 +271,6 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
     );
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
   };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // const handleWhatsApp = () => {
-  //   const rawPhone = config?.contact?.admin_phone || '';
-  //   const countryCode = config?.contact?.whatsapp_country_code || '598';
-  //   const cleanPhone = `${countryCode}${rawPhone.replace(/\D/g, '').replace(/^0/, '')}`;
-  //   const prefix = config?.custom_messages?.whatsapp_order_prefix || 'Hola, quisiera consultar por:';
-    
-  //   const variantInfo = selectedVariante ? ` (Opción: ${selectedVariante.var_nombre})` : '';
-  //   const currentPrice = selectedVariante?.var_precio_venta || producto.prod_precio_venta;
-
-  //   const text = encodeURIComponent(
-  //     `${prefix} *${producto.prod_nombre}*${variantInfo} - *$${currentPrice.toLocaleString('es-UY')}*`
-  //   );
-  //   window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
-  // };
 
   /* ===========================================================================
      6. RENDERIZADO DEL MODAL (OVERLAY PATTERN)
@@ -311,7 +318,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           sm:rounded-3xl             /* Curvatura en las 4 esquinas en desktop */
 
           /* --- Colores --- */
-          bg-vete-surface            /* Fondo base del sistema de temas <!> supongo que este*/ 
+          bg-vete-surface            /* Fondo base del sistema de temas */
           border                     /* Habilita borde perimetral */
           border-vete-border-subtle/50 /* Borde sutil institucional */
           shadow-2xl                 /* Sombra profunda para destacar elevación */
@@ -322,92 +329,16 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           duration-300               /* Transición de 300ms */
         `}
       >
-        {/* Cabecera del Modal */}
-        <div className={`
-          /* --- Posición --- */
-          sticky                     /* Fijado en el tope interior */
-          top-0                      /* Anclado arriba */
-          z-20                       /* Nivel superior sobre el contenido */
-          flex                       /* Layout flexible */
-          items-center               /* Centrado vertical */
-          justify-between            /* Distribución a los extremos */
 
-          /* --- Dimensiones --- */
-          px-4                       /* Espaciado horizontal */
-          py-3                       /* Espaciado vertical táctil */
-
-          /* --- Colores --- */
-          bg-vete-surface            /* Fondo opaco del tema */
-          border-b                   /* Línea divisoria */
-          border-vete-border-subtle/30 /* Separador tenue */
-        `}>
-          {/* Botón Compartir */}
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Compartir este producto"
-            className={`
-              /* --- Posición --- */
-              flex                   /* Flexible */
-              items-center           /* Centrado vertical */
-              justify-center         /* Centrado horizontal */
-
-              /* --- Dimensiones --- */
-              w-10                   /* Ancho táctil cómodo */
-              h-10                   /* Alto táctil cómodo */
-              rounded-full           /* Forma circular */
-
-              /* --- Colores --- */
-              bg-vete-soft           /* Fondo semántico suave <!> este creo que tengo que cambiarlo yo lo veo negro  */
-              text-white             /* Color del icono adaptado al contraste <!> es aca que tengo que cambair a un balndo temporalmete voy a poner blanco pero tendria que pensar en mejorar la paleta de colores */
-
-              /* --- Animación --- */
-              transition-transform   /* Suavizado */
-              active:scale-95        /* Feedback al pulsar */
-            `}
-          >
-            <Share2 size={18} />
-          </button>
-
-          {/* Tirador decorativo central para gestos táctiles */}
-          <div className={`
-            /* --- Dimensiones --- */
-            w-12                     /* Ancho de la pastilla */
-            h-1.5                    /* Grosor del indicador */
-            rounded-full             /* Bordes circulares */
-
-            /* --- Colores --- */
-            bg-vete-border-subtle    /* Gris institucional de soporte */
-          `} />
-
-          {/* Botón Cerrar (X) */}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar detalle"
-            className={`
-              /* --- Posición --- */
-              flex                   /* Flexible */
-              items-center           /* Centrado vertical */
-              justify-center         /* Centrado horizontal */
-
-              /* --- Dimensiones --- */
-              w-10                   /* Ancho táctil cómodo */
-              h-10                   /* Alto táctil cómodo */
-              rounded-full           /* Forma circular */
-
-              /* --- Colores --- */
-              bg-vete-soft           /* Fondo semántico suave <!> Esto tengo que cambiarlo para que no quede en negor*/
-              text-white    /* Color del icono adaptado al contraste  <!> aca lo mismo tengo que vicularlo a la paleta de colores cuado la arregle */
-
-              /* --- Animación --- */
-              transition-transform   /* Suavizado */
-              active:scale-95        /* Feedback al pulsar */
-            `}
-          >
-            <X size={20} />
-          </button>
-        </div>
+        {/* Cabecera Modular unificada con Widget de Carrito Integrado */}
+        <DetalleHeaderSession
+          title={producto.prod_nombre}
+          onBack={onClose}
+          onShare={handleShare}
+          cantidadEnCarrito={totalUnidadesEnPedido}
+          onDecrease={handleDecreaseQuantity}
+          onClearAll={handleRemoveAllFromCart}
+        />
 
         {/* ===================================================================
            CUERPO PRINCIPAL DEL PRODUCTO (Scroll vertical fluido)
@@ -422,12 +353,10 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           /* --- Dimensiones --- */
           p-4                        /* Padding perimetral */
           pb-24                      /* Espacio de reserva inferior para no tapar contenido */
-        
-        
-          /* --- Estilo  Oculta la scrollbar gris antiestética --- */
-          [scrollbar-width:none]     /* Firefox */
-          [&::-webkit-scrollbar]:hidden /* Chrome, Safari, Edge */        
-        
+
+          /* --- Estilo --- */
+          [scrollbar-width:none]     /* Oculta scrollbar en Firefox */
+          [&::-webkit-scrollbar]:hidden /* Oculta scrollbar en Chrome, Safari, Edge */
         `}>
           {/* 1. Galería interactiva con miniaturas unificadas */}
           <DetalleGallerySession
@@ -435,7 +364,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
             productName={producto.prod_nombre}
           />
 
-          {/*  2. Bloque unificado: Título, Precio y Descripción con fallback para evitar null */}
+          {/* 2. Bloque unificado: Título, Precio y Descripción */}
           <DetalleInfoSession
             nombre={producto.prod_nombre}
             precio={selectedVariante?.var_precio_venta || producto.prod_precio_venta}
@@ -448,7 +377,7 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
             subcategorias={producto.subcategorias || (producto as any).rel_subcategoria || []}
           />
 
-          {/*  4. Variantes de talle o presentación usando variantes del contrato */}
+          {/* 4. Variantes de talle o presentación */}
           <DetalleVariantesSession
             variantes={producto.variantes || (producto as any).rel_variantes || []}
             selectedVariante={selectedVariante}
@@ -456,14 +385,11 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           />
         </div>
 
-
-
-
         {/* Barra Flotante Elevada (Despegada de la base) */}
         <div className={`
           /* --- Posición --- */
           sticky                     /* Fijada sobre el scroll */
-          bottom-2                   /* <!> Despegada del borde inferior */
+          bottom-2                   /* Despegada del borde inferior */
           sm:bottom-3                /* Mayor despegue en pantallas grandes */
           z-20                       /* Por encima del contenido */
           flex                       /* Flexible */
@@ -482,23 +408,6 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
             maxStock={selectedVariante?.var_stock ?? producto.prod_stock ?? undefined}
           />
         </div>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       </div>
     </div>,
     document.body

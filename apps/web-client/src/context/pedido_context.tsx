@@ -60,7 +60,7 @@ export const PedidoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   /**
-   * <!> RESOLUCIÓN DE PRECIO ABSOLUTO SIN NaN:
+   *  RESOLUCIÓN DE PRECIO ABSOLUTO SIN NaN:
    * Prioriza var_precio_venta sobre prod_precio_venta y usa fallbacks seguros.
    */
   const addToPedido = (product: ApiProduct, variant?: ProductoVariante | null): void => {
@@ -184,7 +184,7 @@ export const PedidoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   /* ===========================================================================
-     <!> OBSERVADORES BLINDADOS CONTRA NaN:
+      OBSERVADORES BLINDADOS CONTRA NaN:
      Aseguran que cualquier valor no numérico se convierta a 0.
      =========================================================================== */
   const total = useMemo(() => {

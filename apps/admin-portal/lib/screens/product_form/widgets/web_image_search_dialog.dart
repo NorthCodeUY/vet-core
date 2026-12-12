@@ -14,7 +14,7 @@ import '../../../../network/api_endpoints.dart';
 
 // =============================================================================
 // 1. WIDGET PÚBLICO: WebImageSearchDialog (StatefulWidget)
-// =============================================================================
+// ==========c===================================================================
 
 /// Modal estilo Hiopos para buscar fotos de productos en Internet sin salir del panel.
 ///
@@ -110,21 +110,47 @@ class _WebImageSearchDialogState extends State<WebImageSearchDialog> {
   // 4. LÓGICA DE RED Y RESOLUCIÓN DE CORS
   // ===========================================================================
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   /// Convierte una URL externa en una URL optimizada y libre de restricciones CORS.
   ///
   /// En Flutter Web, CanvasKit bloquea imágenes externas por políticas del navegador.
   /// Usamos 'wsrv.nl' (servicio de imágenes open-source sobre red Cloudflare)
   /// que inyecta 'Access-Control-Allow-Origin: *' y convierte la foto a formato WebP liviano.
+  
+  /// Añadimos '&errorredirect=...' o parámetros de bypass para que wsrv.nl 
+  /// devuelva un placeholder o maneje el error en el servidor en lugar de estallar en el cliente.
   /// Doc: https://wsrv.nl/docs/
+
+
+
   String _toCorsProxyUrl(String originalUrl) {
     // Si la imagen ya viene de nuestro servidor local o Cloudflare R2, no necesita proxy
+
+
     if (originalUrl.contains('localhost') || originalUrl.contains('r2.cloudflarestorage')) {
       return originalUrl;
     }
     // w=300&h=300: Redimensiona miniatura cuadrada
     // fit=contain: No corta el producto
     // output=webp: Máxima compresión y velocidad de carga
-    return 'https://wsrv.nl/?url=${Uri.encodeComponent(originalUrl)}&w=300&h=300&fit=contain&output=webp';
+    // il: Entrelazado para carga progresiva
+    return 'https://wsrv.nl/?url=${Uri.encodeComponent(originalUrl)}&w=300&h=300&fit=contain&output=webp&il';
+  
+    //<!> Version anterior 
+    // return 'https://wsrv.nl/?url=${Uri.encodeComponent(originalUrl)}&w=300&h=300&fit=contain&output=webp';
   }
 
   /// Consulta el endpoint FastAPI `GET /api/ia/buscar-imagenes?q=...`

@@ -1,11 +1,10 @@
-#!/bin/bash
+ç#!/bin/bash
 # ./exponer_entorno_tem.sh
 # Propósito: Exponer temporalmente vía Cloudflare Tunnel (HTTPS) el entorno local de VetCore:
 #   1. Backend FastAPI
 #   2. Frontend Tienda Pública (React / Vite)
 #   3. Portal Administrativo (Flutter Web local :5050 o Docker NGINX :8090)
 
-# Posiciona la ejecución en la raíz del proyecto donde vive este script.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
@@ -27,7 +26,6 @@ fi
 # ==============================================================================
 # 2. LECTURA DE PUERTOS DESDE .ENV Y AUTODETECCIÓN DE ADMIN PORTAL
 # ==============================================================================
-# Extrae una variable de un archivo .env ignorando comentarios inline (#) y espacios.
 get_env_var() {
   local var_name=$1
   local file_path=$2
@@ -41,15 +39,12 @@ ENV_WEB="apps/web-client/.env"
 PORT_BACKEND=$(get_env_var "VITE_BACKEND_PORT" "$ENV_WEB")
 PORT_BACKEND=${PORT_BACKEND:-8001}
 
-# Soporta tanto VITE_FRONTEND_PORT como el typo histórico VITE_FRONTEN_PORT con fallback 5173.
 PORT_FRONTEND=$(get_env_var "VITE_FRONTEND_PORT" "$ENV_WEB")
 if [ -z "$PORT_FRONTEND" ]; then
   PORT_FRONTEND=$(get_env_var "VITE_FRONTEN_PORT" "$ENV_WEB")
 fi
 PORT_FRONTEND=${PORT_FRONTEND:-5173}
 
-# Permite forzar el puerto admin como 1er argumento (ej: ./exponer_entorno_tem.sh 8090).
-# Si no se especifica, detecta automáticamente si corre Docker NGINX (8090) o run_admin.sh (5050).
 if [ -n "${1:-}" ]; then
   PORT_ADMIN="$1"
 elif lsof -i :8090 -sTCP:LISTEN >/dev/null 2>&1; then
@@ -64,7 +59,6 @@ echo "   • Tienda (Vite)     : http://localhost:$PORT_FRONTEND"
 echo "   • Admin (Flutter)   : http://localhost:$PORT_ADMIN"
 echo "------------------------------------------------------------------------------"
 
-# Alerta preventiva si algún servicio local aún no está encendido.
 for svc_port in "$PORT_BACKEND" "$PORT_FRONTEND" "$PORT_ADMIN"; do
   if ! lsof -i :"$svc_port" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "⚠️  Aviso: No hay ningún servicio escuchando en localhost:$svc_port en este momento."
@@ -72,7 +66,7 @@ for svc_port in "$PORT_BACKEND" "$PORT_FRONTEND" "$PORT_ADMIN"; do
 done
 
 # ==============================================================================
-# 3. ARRANQUE DE TÚNELES EN SEGUNDO PLANO Y LIMPIEZA SEGURA
+# 3. ARRANQUE ESCALONADO CON REINTENTOS Y LIMPIEZA SEGURA
 # ==============================================================================
 LOG_BACKEND=$(mktemp)
 LOG_FRONTEND=$(mktemp)
@@ -82,68 +76,103 @@ PID_BACKEND=""
 PID_FRONTEND=""
 PID_ADMIN=""
 
-# Garantiza el cierre de los 3 túneles y borrado de logs temporales al presionar Ctrl+C.
 cleanup() {
+  local exit_code=${1:-0}
   echo -e "\n🛑 Deteniendo túneles de Cloudflare..."
   kill $PID_BACKEND $PID_FRONTEND $PID_ADMIN 2>/dev/null || true
   wait $PID_BACKEND $PID_FRONTEND $PID_ADMIN 2>/dev/null || true
   rm -f "$LOG_BACKEND" "$LOG_FRONTEND" "$LOG_ADMIN"
   echo "✅ Entorno temporal cerrado con éxito."
-  exit 0
+  exit "$exit_code"
 }
-trap cleanup INT TERM
+trap 'cleanup 0' INT TERM
 
-echo "🚀 Iniciando túneles temporales..."
-cloudflared tunnel --url "http://localhost:$PORT_BACKEND"  > "$LOG_BACKEND"  2>&1 &
-PID_BACKEND=$!
+# Inicia un túnel con reintentos si trycloudflare rate-limitea (invalid UUID).
+# Setea variables globales LAST_PID y LAST_URL (sin subshell para no perder el PID).
+start_tunnel() {
+  local label="$1"
+  local port="$2"
+  local log_file="$3"
+  local metrics_port="$4"
+  local max_attempts=3
+  local attempt=1
 
-cloudflared tunnel --url "http://localhost:$PORT_FRONTEND" > "$LOG_FRONTEND" 2>&1 &
-PID_FRONTEND=$!
+  LAST_PID=""
+  LAST_URL=""
 
-cloudflared tunnel --url "http://localhost:$PORT_ADMIN"    > "$LOG_ADMIN"    2>&1 &
-PID_ADMIN=$!
+  while [ "$attempt" -le "$max_attempts" ]; do
+    : > "$log_file"
+    cloudflared tunnel --no-autoupdate --metrics "127.0.0.1:${metrics_port}" --url "http://localhost:${port}" > "$log_file" 2>&1 &
+    local pid=$!
+    local elapsed=0
 
-# ==============================================================================
-# 4. EXTRACCIÓN DE URLS PÚBLICAS ASIGNADAS POR CLOUDFLARE
-# ==============================================================================
-extract_url() {
-  local log_file=$1
-  local timeout=20
-  local count=0
-  local url=""
+    echo -n "⏳ [$label] Conectando (intento $attempt/$max_attempts)"
+    while [ "$elapsed" -lt 15 ]; do
+      # Si cloudflared ya murió (ej. invalid UUID length: 0), cortar espera al instante.
+      if ! kill -0 "$pid" 2>/dev/null; then
+        break
+      fi
 
-  while [ $count -lt $timeout ]; do
-    url=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "$log_file" | head -n 1)
-    if [ -n "$url" ]; then
-      echo "$url"
-      return 0
+      local url
+      url=$(grep -oE "https://[a-zA-Z0-9-]+\.trycloudflare\.com" "$log_file" | head -n 1)
+      if [ -n "$url" ]; then
+        echo " OK"
+        LAST_PID="$pid"
+        LAST_URL="$url"
+        return 0
+      fi
+
+      sleep 1
+      ((elapsed++))
+      echo -n "."
+    done
+
+    echo " falló"
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+
+    if [ "$attempt" -lt "$max_attempts" ]; then
+      sleep 3
     fi
-    sleep 1
-    ((count++))
-    echo -n "." >&2
+    ((attempt++))
   done
 
-  echo "ERROR_TIMEOUT"
   return 1
 }
 
-echo -n "⏳ Obteniendo enlaces HTTPS"
-URL_BACKEND=$(extract_url "$LOG_BACKEND")
-URL_FRONTEND=$(extract_url "$LOG_FRONTEND")
-URL_ADMIN=$(extract_url "$LOG_ADMIN")
-echo ""
+echo "🚀 Iniciando túneles temporales (escalonados para evitar rate-limit)..."
 
-# ==============================================================================
-# 5. REPORTE DE ENLACES ACTIVOS
-# ==============================================================================
-if [[ "$URL_BACKEND" == "ERROR_TIMEOUT" || "$URL_FRONTEND" == "ERROR_TIMEOUT" || "$URL_ADMIN" == "ERROR_TIMEOUT" ]]; then
-  echo "❌ Error: Uno o más túneles tardaron demasiado en responder."
-  echo "--- Log Backend  ---"; cat "$LOG_BACKEND"
-  echo "--- Log Frontend ---"; cat "$LOG_FRONTEND"
-  echo "--- Log Admin    ---"; cat "$LOG_ADMIN"
-  cleanup
+if ! start_tunnel "Backend" "$PORT_BACKEND" "$LOG_BACKEND" 20241; then
+  echo "❌ Error al iniciar túnel de Backend tras 3 intentos:"
+  cat "$LOG_BACKEND"
+  cleanup 1
 fi
+PID_BACKEND="$LAST_PID"
+URL_BACKEND="$LAST_URL"
 
+sleep 2
+
+if ! start_tunnel "Tienda" "$PORT_FRONTEND" "$LOG_FRONTEND" 20242; then
+  echo "❌ Error al iniciar túnel de Tienda tras 3 intentos:"
+  cat "$LOG_FRONTEND"
+  cleanup 1
+fi
+PID_FRONTEND="$LAST_PID"
+URL_FRONTEND="$LAST_URL"
+
+sleep 2
+
+if ! start_tunnel "Admin" "$PORT_ADMIN" "$LOG_ADMIN" 20243; then
+  echo "❌ Error al iniciar túnel de Admin tras 3 intentos:"
+  cat "$LOG_ADMIN"
+  cleanup 1
+fi
+PID_ADMIN="$LAST_PID"
+URL_ADMIN="$LAST_URL"
+
+# ==============================================================================
+# 4. REPORTE DE ENLACES ACTIVOS
+# ==============================================================================
 echo "=============================================================================="
 echo "⚡ TÚNELES HTTPS ACTIVOS (Entorno Temporal)"
 echo "=============================================================================="
@@ -160,5 +189,4 @@ else
 fi
 echo "Presiona Ctrl+C para detener todos los túneles..."
 
-# Mantiene el proceso padre bloqueado hasta recibir Ctrl+C.
 wait

@@ -782,6 +782,9 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
   /// Sube en paralelo cada imagen local nueva a `/api/productos/upload-imagen`,
   /// conserva el orden de las URLs existentes y despacha `POST` o `PUT`.
+
+// Modificación Quirúrgica: Protección de navegación post-creación y post-edición para evitar pantalla en blanco.
+
   Future<void> _submitProduct() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
 
@@ -809,17 +812,93 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       final existing = widget.productToEdit;
       final productPayload = _buildProductPayload(existing, resolvedUrls);
 
+
+
+
+
+
+
+
+
+// apps/admin-portal/lib/screens/product_form/product_form_handler.dart
+// Modificación Quirúrgica: Si es alta (nuevo producto), limpia el formulario y permite cargar otro sin salir de la vista.
+
       if (existing != null) {
+        // Modo Edición: Guarda y regresa al listado anterior
         await _productRepository.updateProduct(
           productId: existing.id,
           product: productPayload,
         );
+        if (!mounted) return;
+        if (Navigator.canPop(context)) {
+          Navigator.of(context).pop(true);
+        } else {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        }
       } else {
+        // <!> Modo Alta (Nuevo Producto): Persiste, notifica éxito y limpia el formulario para un nuevo registro
         await _productRepository.createProduct(product: productPayload);
+        
+        if (!mounted) return;
+
+        // 1. Resetea validadores y campos de texto del formulario
+        _formKey.currentState?.reset();
+        _nameController.clear();
+        _barcodeController.clear();
+        _descriptionController.clear();
+        _salePriceController.clear();
+        _costPriceController.clear();
+        _stockController.text = '1';
+        _minStockController.text = '5';
+
+        // 2. Limpia galería, variantes temporales y subcategorías seleccionadas
+        setState(() {
+          _galleryEntries.clear();
+          _variants.clear();
+          _selectedSubcategoryIds.clear();
+          _isSubmitting = false;
+        });
+
+        // 3. Muestra feedback visual de éxito sin abandonar la vista
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('¡Producto creado con éxito! Puedes cargar otro.'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
 
-      if (!mounted) return;
-      Navigator.pop(context, true);
+
+
+
+
+      // if (existing != null) {
+      //   await _productRepository.updateProduct(
+      //     productId: existing.id,
+      //     product: productPayload,
+      //   );
+      // } else {
+      //   await _productRepository.createProduct(product: productPayload);
+      // }
+
+      // if (!mounted) return;
+      
+      // // <!> NAVEGACIÓN SEGURA POST-CREACIÓN/EDICIÓN:
+      // // Verificamos si la pantalla puede hacer pop; de lo contrario, navegamos de forma segura.
+      // if (Navigator.canPop(context)) {
+      //   Navigator.of(context).pop(true);
+      // } else {
+      //   // Fallback defensivo si el stack de rutas quedó huérfano
+      //   Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      // }
+
+
+
+
+
+
+
     } catch (e) {
       if (!mounted) return;
       _showErrorSnackBar(
@@ -829,6 +908,8 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
+
+
 
   /// Resuelve las entidades [Subcategory] correspondientes a [_selectedSubcategoryIds].
   List<Subcategory> _resolveSelectedSubcategories() {

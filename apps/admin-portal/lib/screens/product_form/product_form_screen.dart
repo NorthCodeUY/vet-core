@@ -8,6 +8,8 @@
 // Biblioteca fundamental de widgets de Flutter.
 import 'package:flutter/material.dart';
 
+import 'dart:typed_data'; // Provee 'Uint8List' para validación de bytes en fotos rápidas
+
 // Entidades de dominio del producto (Categoría, Subcategoría, Variantes).
 import 'package:admin_portal/models/product/product.dart';
 
@@ -93,6 +95,10 @@ class ProductFormScreen extends StatelessWidget {
   /// Callback al tocar una miniatura para fijarla como foto de portada.
   final ValueChanged<int> onSetFeatured;
 
+
+    // <!> Error: Undefined class 'Uint8List'. Try changing the name to the name of an existing class, or creating a class with the name 'Uint8List'.
+  final Function(Uint8List bytes, String filename, String mimeType)? onImageBytesAdded;
+
   // ---------------------------------------------------------------------------
   // 5. Precios, Finanzas e Interruptores de Vitrina
   // ---------------------------------------------------------------------------
@@ -172,6 +178,8 @@ class ProductFormScreen extends StatelessWidget {
     required this.onSubmit,
     this.showAiAssistant = false,
     this.onAiSuggest,
+    this.onImageBytesAdded,
+
   });
 
   // ===========================================================================
@@ -238,7 +246,8 @@ class ProductFormScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // SECCIÓN 2: Galería de Fotos (Web estilo Hiopos, Cámara y Archivos)
-              // <!> Aquí delegamos el nombre escrito y el callback de recepción
+
+
               GalleryPickerSection(
                 imageUrls: imageUrls,
                 productName: nameController.text, // 👈 Pre-llena "Tiza para lanares Verde"
@@ -248,6 +257,7 @@ class ProductFormScreen extends StatelessWidget {
                 onWebImageSelected: onWebImageSelected, // 👈 Pasa el callback hacia el Handler
                 onRemoveImage: onRemoveImage,
                 onSetFeatured: onSetFeatured,
+                onImageBytesAdded: onImageBytesAdded,
               ),
               const SizedBox(height: 16),
 

@@ -671,6 +671,16 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
     }
   }
 
+
+  // apps/admin-portal/lib/screens/product_form/product_form_handler.dart
+  // Método auxiliar en el Handler para procesar bytes recibidos desde el portapapeles (Ctrl+V)
+  Future<void> _handleBytesAdded(Uint8List bytes, String filename, String mimeType) async {
+    final xFile = XFile.fromData(bytes, name: filename, mimeType: mimeType);
+    await _processPickedFile(xFile);
+  }
+
+
+
   // Valida tamaño/formato e intercepta con ImageCropperDialog para permitir cortar y girar
   Future<void> _processPickedFile(XFile picked) async {
     final originalBytes = await picked.readAsBytes();
@@ -873,27 +883,6 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
 
 
 
-      // if (existing != null) {
-      //   await _productRepository.updateProduct(
-      //     productId: existing.id,
-      //     product: productPayload,
-      //   );
-      // } else {
-      //   await _productRepository.createProduct(product: productPayload);
-      // }
-
-      // if (!mounted) return;
-      
-      // // <!> NAVEGACIÓN SEGURA POST-CREACIÓN/EDICIÓN:
-      // // Verificamos si la pantalla puede hacer pop; de lo contrario, navegamos de forma segura.
-      // if (Navigator.canPop(context)) {
-      //   Navigator.of(context).pop(true);
-      // } else {
-      //   // Fallback defensivo si el stack de rutas quedó huérfano
-      //   Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-      // }
-
-
 
 
 
@@ -1046,7 +1035,7 @@ class _ProductFormHandlerState extends State<ProductFormHandler> {
       onSubmit: _submitProduct,
       showAiAssistant: _hasAiAssistant,
       onAiSuggest: _openAiSuggestSheet,
-
+      onImageBytesAdded: _handleBytesAdded, 
     );
   }
 }

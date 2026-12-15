@@ -1,6 +1,6 @@
 // apps/admin-portal/lib/screens/product_form/widgets/gallery_picker_section.dart
 // Propósito: Sección visual de galería multimedia con soporte para Pegar (Clipboard),
-// Arrastrar y Soltar (Drag & Drop), Buscador Web, Cámara y Galería local.
+// Buscador Web, Cámara y Galería local.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -10,19 +10,18 @@ import 'package:flutter/services.dart';
 import 'form_section_card.dart';
 import 'web_image_search_dialog.dart';
 
-/// Sección de presentación pura para la galería de fotos del producto con soporte de portapapeles.
-class GalleryPickerSection extends StatelessWidget {
+import 'package:flutter/services.dart' as services;
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
+
+class GalleryPickerSection extends StatefulWidget {
   final List<String> imageUrls;
   final String productName;
   final VoidCallback? onAddImage;
   final VoidCallback? onPickFromCamera;
   final VoidCallback? onPickFromGallery;
   final ValueChanged<String>? onWebImageSelected;
-  
-  /// Callback disparado cuando se procesa exitosamente una imagen desde bytes (Clipboard / Drag & Drop).
-  /// El handler deberá recibir `(Uint8List bytes, String filename, String mimeType)` para pasarlo al Cropper.
   final Function(Uint8List bytes, String filename, String mimeType)? onImageBytesAdded;
-
   final ValueChanged<int> onRemoveImage;
   final ValueChanged<int> onSetFeatured;
   final int maxImages;
@@ -41,46 +40,126 @@ class GalleryPickerSection extends StatelessWidget {
     this.maxImages = 5,
   });
 
+  @override
+  State<GalleryPickerSection> createState() => _GalleryPickerSectionState();
+}
+
+class _GalleryPickerSectionState extends State<GalleryPickerSection> {
   // ===========================================================================
-  // LÓGICA DE PORTAPAPELES (CLIPBOARD / CTRL+V)
+  // CICLO DE VIDA Y LISTENER GLOBAL DE DOM PASTE (CTRL + V)
   // ===========================================================================
 
-  Future<void> _handleClipboardPaste(BuildContext context) async {
-    try {
-      // 1. Lee datos del portapapeles de la plataforma/navegador
-      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-      final text = clipboardData?.text?.trim() ?? '';
-
-      // Si es una URL directa copiada (ej: de WhatsApp o Google)
-      if (text.startsWith('http://') || text.startsWith('https://')) {
-        onWebImageSelected?.call(text);
-        _showFeedback(context, 'Imagen enlazada desde el enlace del portapapeles');
-        return;
-      }
-
-      // 2. Soporte nativo para portapapeles web (Imágenes binarias copiadas con Ctrl+C)
-      if (kIsWeb) {
-        // En Flutter Web se pueden procesar datos binarios del portapapeles mediante Clipboard API
-        // Si el portapapeles contiene texto base64 o datos binarios crudos:
-        if (text.startsWith('data:image/')) {
-          final commaIndex = text.indexOf(',');
-          if (commaIndex != -1) {
-            final bytes = base64Decode(text.substring(commaIndex + 1));
-            onImageBytesAdded?.call(bytes, 'pasted_image.png', 'image/png');
-            _showFeedback(context, '¡Imagen pegada desde el portapapeles!');
-            return;
-          }
-        }
-      }
-
-      _showFeedback(context, 'El portapapeles no contiene una imagen o enlace válido', isError: true);
-    } catch (e) {
-      _showFeedback(context, 'Error al leer el portapapeles: $e', isError: true);
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      _initWebPasteListener();
     }
   }
 
 
-  
+
+/// Registra un escuchador nativo en el navegador para capturar eventos 'paste' de imágenes.
+  void _initWebPasteListener() {
+    html.window.addEventListener('paste', (html.Event event) {
+      final clipboardEvent = event as html.ClipboardEvent;
+      final items = clipboardEvent.clipboardData?.items;
+      if (items == null) return;
+
+      // <!> CORRECCIÓN: Se añade '?? 0' para asegurar que items.length nunca sea null
+      for (int i = 0; i < (items.length ?? 0); i++) {
+        final dynamic item = items[i];
+        if (item != null && item.type.toString().startsWith('image/')) {
+          final blob = item.getAsFile();
+          if (blob != null) {
+            final reader = html.FileReader();
+            reader.onLoadEnd.listen((e) {
+              final resultString = reader.result as String?;
+              if (resultString != null) {
+                final commaIndex = resultString.indexOf(',');
+                if (commaIndex != -1) {
+                  final base64Str = resultString.substring(commaIndex + 1);
+                  final bytes = base64Decode(base64Str);
+                  
+                  if (mounted) {
+                    widget.onImageBytesAdded?.call(
+                      bytes, 
+                      'pasted_image.${item.type.toString().split('/').last}', 
+                      item.type.toString(),
+                    );
+                    _showFeedback(context, '¡Imagen pegada desde el portapapeles!');
+                  }
+                }
+              }
+            });
+            reader.readAsDataUrl(blob);
+            clipboardEvent.preventDefault();
+            break;
+          }
+        }
+      }
+    });
+  }
+
+
+
+
+  // ===========================================================================
+  // BOTÓN TÁCTIL "PEGAR"
+  // ===========================================================================
+
+  Future<void> _handleButtonPaste() async {
+    try {
+      if (kIsWeb) {
+        final clipboard = html.window.navigator.clipboard;
+        if (clipboard != null) {
+          try {
+            final dynamic items = await clipboard.read();
+            if (items != null) {
+              for (final item in items) {
+                final List<dynamic> types = item.types;
+                for (final type in types) {
+                  if (type.toString().startsWith('image/')) {
+                    final blob = await item.getType(type);
+                    final reader = html.FileReader();
+                    reader.onLoadEnd.listen((e) {
+                      final resultString = reader.result as String?;
+                      if (resultString != null) {
+                        final commaIndex = resultString.indexOf(',');
+                        if (commaIndex != -1) {
+                          final base64Str = resultString.substring(commaIndex + 1);
+                          final bytes = base64Decode(base64Str);
+                          if (mounted) {
+                            widget.onImageBytesAdded?.call(bytes, 'pasted_image.png', type.toString());
+                            _showFeedback(context, '¡Imagen pegada exitosamente!');
+                          }
+                        }
+                      }
+                    });
+                    reader.readAsDataUrl(blob);
+                    return;
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      final clipboardData = await services.Clipboard.getData(services.Clipboard.kTextPlain);
+      final text = clipboardData?.text?.trim() ?? '';
+
+      if (text.startsWith('http://') || text.startsWith('https://')) {
+        widget.onWebImageSelected?.call(text);
+        _showFeedback(context, 'Imagen enlazada desde el enlace del portapapeles');
+        return;
+      }
+
+      _showFeedback(context, 'Presiona Ctrl+V para pegar la imagen copiada.', isError: true);
+    } catch (e) {
+      _showFeedback(context, 'No se pudo leer el portapapeles.', isError: true);
+    }
+  }
 
   void _showFeedback(BuildContext context, String message, {bool isError = false}) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -93,83 +172,71 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
+  // ===========================================================================
+  // CONSTRUCCIÓN DE INTERFAZ
+  // ===========================================================================
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final canAddMore = imageUrls.length < maxImages;
+    final canAddMore = widget.imageUrls.length < widget.maxImages;
 
-    // <!> Atajo de teclado global: Intercepta Ctrl+V (Windows/Linux) o Cmd+V (Mac)
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyV, control: true): () => _handleClipboardPaste(context),
-        const SingleActivator(LogicalKeyboardKey.keyV, meta: true): () => _handleClipboardPaste(context),
-      },
-      child: Focus(
-        autofocus: true,
-        child: FormSectionCard(
-          icon: Icons.photo_library_outlined,
-          title: 'Galería Multimedia',
-          trailing: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '${imageUrls.length}/$maxImages Imágenes',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSecondaryContainer,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (imageUrls.isNotEmpty)
-                _buildFeaturedPreview(colorScheme)
-              else
-                _buildEmptyDropZone(context, theme, colorScheme),
-
-              const SizedBox(height: 12),
-
-              // Botonera de acceso rápido con opción "Pegar" integrada
-              if (canAddMore) _buildQuickActionButtons(context, colorScheme),
-
-              const SizedBox(height: 12),
-
-              if (imageUrls.isNotEmpty)
-                SizedBox(
-                  height: 76,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: canAddMore ? imageUrls.length + 1 : imageUrls.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      if (canAddMore && index == imageUrls.length) {
-                        return _buildAddTile(context, colorScheme);
-                      }
-                      return _buildThumbnailTile(colorScheme, index);
-                    },
-                  ),
-                ),
-            ],
+    return FormSectionCard(
+      icon: Icons.photo_library_outlined,
+      title: 'Galería Multimedia',
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '${widget.imageUrls.length}/${widget.maxImages} Imágenes',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSecondaryContainer,
+            fontWeight: FontWeight.bold,
           ),
         ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.imageUrls.isNotEmpty)
+            _buildFeaturedPreview(colorScheme)
+          else
+            _buildEmptyDropZone(context, theme, colorScheme),
+
+          const SizedBox(height: 12),
+
+          if (canAddMore) _buildQuickActionButtons(context, colorScheme),
+
+          const SizedBox(height: 12),
+
+          if (widget.imageUrls.isNotEmpty)
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: canAddMore ? widget.imageUrls.length + 1 : widget.imageUrls.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  if (canAddMore && index == widget.imageUrls.length) {
+                    return _buildAddTile(context, colorScheme);
+                  }
+                  return _buildThumbnailTile(colorScheme, index);
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  // ===========================================================================
-  // BOTONERA DE ACCESO RÁPIDO CON BOTÓN "PEGAR"
-  // ===========================================================================
-
   Widget _buildQuickActionButtons(BuildContext context, ColorScheme colorScheme) {
     return Row(
       children: [
-        // 1. En Web
         Expanded(
           child: OutlinedButton.icon(
             onPressed: () => _openWebSearch(context),
@@ -181,11 +248,9 @@ class GalleryPickerSection extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-
-        // 2. Pegar (Clipboard Ctrl+V / Táctil)
         Expanded(
           child: FilledButton.tonalIcon(
-            onPressed: () => _handleClipboardPaste(context),
+            onPressed: () => _handleButtonPaste(),
             icon: const Icon(Icons.content_paste, size: 15),
             label: const Text('Pegar', style: TextStyle(fontSize: 11)),
             style: FilledButton.styleFrom(
@@ -194,11 +259,9 @@ class GalleryPickerSection extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-
-        // 3. Cámara
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: onPickFromCamera ?? onAddImage,
+            onPressed: widget.onPickFromCamera ?? widget.onAddImage,
             icon: const Icon(Icons.photo_camera_outlined, size: 15),
             label: const Text('Cámara', style: TextStyle(fontSize: 11)),
             style: OutlinedButton.styleFrom(
@@ -207,11 +270,9 @@ class GalleryPickerSection extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-
-        // 4. Galería
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: onPickFromGallery ?? onAddImage,
+            onPressed: widget.onPickFromGallery ?? widget.onAddImage,
             icon: const Icon(Icons.photo_library_outlined, size: 15),
             label: const Text('Galería', style: TextStyle(fontSize: 11)),
             style: OutlinedButton.styleFrom(
@@ -223,10 +284,6 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  // ===========================================================================
-  // SUBWIDGETS DE PORTADA Y MINIATURAS (Sin cambios estructurales)
-  // ===========================================================================
-
   Widget _buildFeaturedPreview(ColorScheme colorScheme) {
     return Stack(
       children: [
@@ -234,7 +291,7 @@ class GalleryPickerSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: _buildImageContent(imageUrls.first, colorScheme),
+            child: _buildImageContent(widget.imageUrls.first, colorScheme),
           ),
         ),
         Positioned(
@@ -267,11 +324,7 @@ class GalleryPickerSection extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyDropZone(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
+  Widget _buildEmptyDropZone(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
     return InkWell(
       onTap: () => _openChoiceSheet(context),
       borderRadius: BorderRadius.circular(12),
@@ -285,14 +338,10 @@ class GalleryPickerSection extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.add_photo_alternate_outlined,
-              size: 36,
-              color: colorScheme.primary,
-            ),
+            Icon(Icons.add_photo_alternate_outlined, size: 36, color: colorScheme.primary),
             const SizedBox(height: 8),
             Text(
-              'Agregar fotos (o presiona Ctrl+V para pegar)',
+              'Agregar fotos (o haz clic y presiona Ctrl+V)',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -301,9 +350,7 @@ class GalleryPickerSection extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'Web, Pegar, Cámara o Galería',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -313,11 +360,10 @@ class GalleryPickerSection extends StatelessWidget {
 
   Widget _buildThumbnailTile(ColorScheme colorScheme, int index) {
     final isFeatured = index == 0;
-
     return Stack(
       children: [
         InkWell(
-          onTap: isFeatured ? null : () => onSetFeatured(index),
+          onTap: isFeatured ? null : () => widget.onSetFeatured(index),
           borderRadius: BorderRadius.circular(8),
           child: Container(
             decoration: BoxDecoration(
@@ -331,7 +377,7 @@ class GalleryPickerSection extends StatelessWidget {
               child: SizedBox(
                 width: 74,
                 height: 74,
-                child: _buildImageContent(imageUrls[index], colorScheme),
+                child: _buildImageContent(widget.imageUrls[index], colorScheme),
               ),
             ),
           ),
@@ -340,7 +386,7 @@ class GalleryPickerSection extends StatelessWidget {
           top: 3,
           right: 3,
           child: InkWell(
-            onTap: () => onRemoveImage(index),
+            onTap: () => widget.onRemoveImage(index),
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.all(2),
@@ -348,11 +394,7 @@ class GalleryPickerSection extends StatelessWidget {
                 color: colorScheme.inverseSurface.withValues(alpha: 0.85),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.close,
-                size: 14,
-                color: colorScheme.onInverseSurface,
-              ),
+              child: Icon(Icons.close, size: 14, color: colorScheme.onInverseSurface),
             ),
           ),
         ),
@@ -371,10 +413,7 @@ class GalleryPickerSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: colorScheme.outlineVariant),
         ),
-        child: Icon(
-          Icons.add_photo_alternate_outlined,
-          color: colorScheme.primary,
-        ),
+        child: Icon(Icons.add_photo_alternate_outlined, color: colorScheme.primary),
       ),
     );
   }
@@ -395,7 +434,6 @@ class GalleryPickerSection extends StatelessWidget {
         }
       }
     }
-
     return Image.network(
       source,
       fit: BoxFit.cover,
@@ -406,27 +444,22 @@ class GalleryPickerSection extends StatelessWidget {
   Widget _buildBrokenImageFallback(ColorScheme colorScheme) {
     return Container(
       color: colorScheme.surfaceContainerHighest,
-      child: Icon(
-        Icons.broken_image_outlined,
-        size: 22,
-        color: colorScheme.outline,
-      ),
+      child: Icon(Icons.broken_image_outlined, size: 22, color: colorScheme.outline),
     );
   }
 
   void _openWebSearch(BuildContext context) {
     WebImageSearchDialog.show(
       context,
-      initialQuery: productName,
+      initialQuery: widget.productName,
       onImageSelected: (url) {
-        onWebImageSelected?.call(url);
+        widget.onWebImageSelected?.call(url);
       },
     );
   }
 
   void _openChoiceSheet(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -441,7 +474,6 @@ class GalleryPickerSection extends StatelessWidget {
                 ListTile(
                   leading: Icon(Icons.travel_explore, color: colorScheme.primary),
                   title: const Text('Buscar foto en Internet'),
-                  subtitle: const Text('Encontrar fotos oficiales del producto'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _openWebSearch(context);
@@ -449,11 +481,10 @@ class GalleryPickerSection extends StatelessWidget {
                 ),
                 ListTile(
                   leading: Icon(Icons.content_paste, color: colorScheme.primary),
-                  title: const Text('Pegar imagen o enlace'),
-                  subtitle: const Text('Usar portapapeles (Ctrl+V)'),
+                  title: const Text('Pegar imagen del portapapeles'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _handleClipboardPaste(context);
+                    _handleButtonPaste();
                   },
                 ),
                 ListTile(
@@ -461,7 +492,7 @@ class GalleryPickerSection extends StatelessWidget {
                   title: const Text('Tomar foto con cámara'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    (onPickFromCamera ?? onAddImage)?.call();
+                    (widget.onPickFromCamera ?? widget.onAddImage)?.call();
                   },
                 ),
                 ListTile(
@@ -469,7 +500,7 @@ class GalleryPickerSection extends StatelessWidget {
                   title: const Text('Elegir de galería o archivos'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    (onPickFromGallery ?? onAddImage)?.call();
+                    (widget.onPickFromGallery ?? widget.onAddImage)?.call();
                   },
                 ),
               ],

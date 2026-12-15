@@ -1,0 +1,23 @@
+# ./docker-compose.db.yml
+#<!> cometar de manera profecional 
+networks:
+  northcode-net:
+    external: true
+
+volumes:
+  postgres_data_central:
+    external: true
+    name: api-backend_postgres_data_vet_bel  # ⚠️ Confirmar con docker inspect vet_db_bel
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: vet_db_bel
+    restart: always
+    ports:
+      - "127.0.0.1:5432:5432"   # Accesible local/SSH; en northcode-net no requiere puerto externo
+    volumes:
+      - postgres_data_central:/var/lib/postgresql/data
+    mem_limit: 384m
+    networks:
+      - northcode-net

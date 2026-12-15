@@ -464,3 +464,53 @@ Al usar **túneles nombrados de Cloudflare** + **contenedores Docker en `northco
 - [ ] El login en el Portal Admin (`POST /api/auth/token`) funciona a través del proxy `/api/`.
 - [ ] Las imágenes en `https://media-<cliente>.northcode-uy.com/...` cargan sin errores de CORS.
 - [ ] En móvil/notebook, la captura fotográfica con cámara y la instalación PWA (ícono con cuadrito blanco + favicon en pestaña) funcionan correctamente.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+---------------------------------------------------------
+
+
+Restructuracion de proyecto 
+
+vet-core/
+├── apps/
+│   ├── api-backend/
+│   ├── web-client/
+│   └── admin-portal/
+├── clients/                         # 👈 INTACTO (no se mueve nada)
+│   ├── _template/
+│   │   ├── .env                     # Variables base del tenant
+│   │   ├── config.json
+│   │   ├── config_admin.json
+│   │   └── assets/
+│   ├── apjoyas/
+│   ├── ecopercha/
+│   └── ...
+├── docker-compose.db.yml            # Solo Postgres central (vet_db_bel)
+├── docker-compose.base.yml          # Plantilla modular por tenant (Backend + Web + Admin)
+└── deploy.sh                        # CLI para levantar/actualizar 1 tenant aislado

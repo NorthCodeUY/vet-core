@@ -109,7 +109,7 @@ graph TD
 | 📄 [apps/web-client/dockerfile](file:///home/ary/Documentos/proyect/app/vet-core/apps/web-client/dockerfile) | **Imagen Base del Frontend:** Multi-stage build compilando Vite/React y sirviendo con NGINX Alpine. |
 | 📄 [esponer_entorno_tem.sh](file:///home/ary/Documentos/proyect/app/vet-core/esponer_entorno_tem.sh) | **Túneles Cloudflare:** Script automatizado para publicar puertos locales a internet temporalmente para pruebas móviles. |
 | 📄 [run.sh](file:///home/ary/Documentos/proyect/app/vet-core/run.sh) | **Runner Global:** Script de arranque rápido para Uvicorn en desarrollo local. |
-| 📄 [api-backend/run_desarollo.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/run_desarollo.py) | **CLI Multi-Tenant:** Levanta tenants locales con creación interactiva de base de datos y migración suave de columnas. |
+| 📄 [api-backend/run_desarrollo.py](file:///home/ary/Documentos/proyect/app/vet-core/api-backend/run_desarrollo.py) | **CLI Multi-Tenant:** Levanta tenants locales con creación interactiva de base de datos y migración suave de columnas. |
 
 ---
 

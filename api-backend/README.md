@@ -520,7 +520,7 @@ api-backend/
 ├── docker-compose.yml             # PostgreSQL 15 + 4 silos FastAPI en red northcode-net
 ├── .dockerignore                  # Excluye *descarte*, .env*, docs/, /static/
 ├── requirements.txt               # Dependencias Python fijadas (FastAPI, SQLAlchemy 2, Boto3, QR)
-├── run_desarollo.py               # CLI dev: crea DB, auto-migra columnas y lanza Uvicorn
+├── run_desarrollo.py              # CLI dev: resuelve clients/<tenant>/.env, crea DB, auto-migra columnas y lanza Uvicorn
 ├── README.md                      # Documentación técnica del backend
 ├── .env.example                   # Plantilla maestra de variables de entorno
 ├── .env.veterinaria               # Config tenant: Veterinaria Beltramelli
@@ -605,7 +605,7 @@ api-backend/
   [docker-compose.yml](./docker-compose.yml) ·
   [.dockerignore](./.dockerignore) ·
   [requirements.txt](./requirements.txt) ·
-  [run_desarollo.py](./run_desarollo.py) ·
+  [run_desarrollo.py](./run_desarrollo.py) ·
   [README.md](./README.md)
 * **Entornos:**
   [.env.example](./.env.example) ·
@@ -971,16 +971,18 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Ejecución por Tenant con [`run_desarollo.py`](./run_desarollo.py)
-El script verifica y crea la base de datos si falta, sincroniza tablas y columnas faltantes (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) sin pérdida de datos y lanza Uvicorn con `--reload`:
+### 2. Ejecución por Tenant con [`run_desarrollo.py`](./run_desarrollo.py)
+El script prioriza `clients/<tenant>/.env` (y hace fallback automático a `.env.<tenant>` en `api-backend/` para clientes en transición), forzando en memoria `DB_HOST=localhost`, `IS_DOCKER=false` y `ENV_MODE=development`. Además verifica y crea la base de datos si falta, sincroniza tablas y columnas faltantes (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) sin pérdida de datos y lanza Uvicorn con `--reload`:
 
 ```bash
-# Tenants registrados en TENANTS (run_desarollo.py):
-python run_desarollo.py veterinaria   # Usa .env.veterinaria (también acepta 'valeria')
-python run_desarollo.py flordeloto    # Usa .env.flordeloto
-python run_desarollo.py ecopercha     # Usa .env.ecopercha
-python run_desarollo.py apjoyas       # Usa .env.apjoyas
+# Ejemplos de ejecución local:
+python run_desarrollo.py ecopercha     # Usa ../clients/ecopercha/.env (estructura nueva)
+python run_desarrollo.py veterinaria   # Alias de veterinariabeltrameli (fallback .env.veterinaria)
+python run_desarrollo.py flordeloto    # Fallback .env.flordeloto
+python run_desarrollo.py apjoyas       # Fallback .env.apjoyas
 ```
+
+> **Nota de despliegue Docker:** El despliegue productivo modular se realiza desde la raíz con [`../deploy.sh`](../deploy.sh) y [`../docker-compose.base.yml`](../docker-compose.base.yml) (`COMPOSE_PROFILES=fullstack`). El archivo [`docker-compose.yml`](./docker-compose.yml) local permanece solo como soporte legacy durante la migración.
 
 ---
 

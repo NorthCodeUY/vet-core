@@ -300,7 +300,7 @@ Haga clic en cualquier enlace para inspeccionar el archivo o módulo correspondi
 ### Opción A: Orquestador Automatizado ([`run_admin.sh`](run_admin.sh)) *(Recomendado)*
 
 [`run_admin.sh`](run_admin.sh) automatiza:
-1. Resolución de carpeta y `.env` del tenant (`valeria`/`veterinaria`/`veterinariabeltrameli`, `flordeloto`, `ecopercha`, `apjoyas`/`apjoya` o cualquier slug).
+1. Resolución de carpeta y `.env` del tenant: prioriza `clients/<tenant>/.env` (con fallback a `api-backend/.env.<tenant>` legacy) para extraer `APP_PORT` (soporta aliases `valeria`/`veterinaria`/`veterinariabeltrameli`, `flordeloto`, `ecopercha`, `apjoyas`/`apjoya` o cualquier slug).
 2. Conversión JSONC → JSON estricto (`assets/tenant/config.json`) con permisos `0644` y copia de `logo.png`.
 3. Generación automática de `web/favicon.png`, `web/icons/Icon-*.png` (con fondo sólido vía `python3-pil`) y `web/manifest.json`.
 4. Liberación del puerto `5050` (en `web-server`), inyección de `API_PORT` / `API_URL` / `TENANT` y flag `--no-pub` cuando aplica.
@@ -351,7 +351,9 @@ cd apps/admin-portal
 2. **Plantilla NGINX ([`nginx.conf.template`](nginx.conf.template)):**
    - Proxea `/api/` (con soporte WebSocket) y `~ ^/(static|uploads|media)/` hacia `http://${BACKEND_HOST}`.
    - Deshabilita caché (`no-store`) en `/assets/tenant/`, `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `manifest.json` y `version.json`.
-3. **Orquestación ([`docker-compose.yml`](docker-compose.yml)):**
+3. **Orquestación Modular Nueva vs. Legacy:**
+   * **Nueva Arquitectura Modular (Raíz):** Se despliega desde la raíz con [`../../deploy.sh`](../../deploy.sh) y [`../../docker-compose.base.yml`](../../docker-compose.base.yml) (`./deploy.sh <cliente> admin --build` con `COMPOSE_PROFILES=fullstack`), leyendo `ADMIN_PORT` (convención `820X`) y `APP_PORT` desde `clients/<tenant>/.env`.
+   * **En Transición / Legacy ([`docker-compose.yml`](docker-compose.yml)):** Los clientes aún no migrados a `clients/<tenant>/.env` siguen conviviendo temporalmente aquí:
 
 | Servicio | Contenedor | Puerto Host | `BACKEND_HOST` | Volúmenes Montados (`:ro`) |
 | :--- | :--- | :--- | :--- | :--- |

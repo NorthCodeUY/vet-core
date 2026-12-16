@@ -326,19 +326,19 @@ npm run preview
 ```
 
 ### 2. Alternar entre Clientes en Desarrollo Local
-El script [`switch-tenant.js`](scripts/switch-tenant.js) limpia `public/tenant/` y copia `config.json` + `assets/` del cliente elegido hacia `public/`:
+El script [`switch-tenant.js`](scripts/switch-tenant.js) limpia `public/tenant/`, copia `config.json` + `assets/` del cliente elegido hacia `public/` y genera `apps/web-client/.env` únicamente con variables `VITE_*` seguras leídas desde `clients/<tenant>/.env` (con fallback a `.env.<tenant>` legacy si el cliente aún no migró):
 
 ```bash
+# Sincronización universal para cualquier carpeta dentro de clients/ (sin editar package.json):
+npm run tenant -- <cliente> && npm run dev
+
 # Atajos preconfigurados en package.json (levantan Vite en http://localhost:5173):
 npm run dev:veterinariabeltrameli
 npm run dev:ecopercha
+npm run dev:apjoyas
 npm run dev:malandrobarber
 npm run dev:flordeloto
 npm run dev:template
-
-# Sincronización manual para cualquier carpeta dentro de clients/ (ej: apjoyas):
-npm run tenant apjoyas
-npm run dev
 ```
 
 > 💡 **Editor visual en desarrollo:** Con `npm run dev` activo, puedes abrir `http://localhost:5173/configuracion` para editar en vivo textos, paleta de colores, variantes y feature flags mediante [`TenantStudioDrawer.tsx`](src/components/studio/TenantStudioDrawer.tsx) y exportar el `config.json` resultante.
@@ -359,7 +359,10 @@ npm run dev
 
 ## 🐳 Despliegue en Producción (Docker Silo Architecture)
 
-La imagen `vetcore-web-client:latest` se compila **una única vez** vía [`dockerfile`](dockerfile) y cada cliente se levanta como un servicio aislado en [`docker-compose.yml`](docker-compose.yml) montando `config.json` y `assets/` en `:ro` sobre la red externa `northcode-net`:
+La imagen `vetcore-web-client:latest` se compila **una única vez** vía [`dockerfile`](dockerfile).
+
+* **Nueva Arquitectura Modular (Raíz):** Se despliega desde la raíz con [`../../deploy.sh`](../../deploy.sh) y [`../../docker-compose.base.yml`](../../docker-compose.base.yml) (`./deploy.sh <cliente> web --build`), leyendo `FRONTEND_PORT` (convención `810X`), `DOMAIN_NAME` y `BACKEND_CONTAINER` desde `clients/<tenant>/.env`.
+* **En Transición / Legacy:** Los clientes aún no migrados a `clients/<tenant>/.env` siguen conviviendo temporalmente en [`docker-compose.yml`](docker-compose.yml) sobre la red externa `northcode-net`:
 
 | Servicio Compose | Contenedor | Puerto Host | Backend (`BACKEND_HOST`) | Silo en `clients/` |
 | :--- | :--- | :--- | :--- | :--- |

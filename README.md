@@ -14,7 +14,7 @@
 | :--- | :--- | :--- |
 | **Tienda Pública (Web)** | [`apps/web-client/README.md`](./apps/web-client/README.md) | [Overview Arquitectura](./apps/web-client/docs/architecture/overview.md) · [Landing](./apps/web-client/src/pages/landing/README.md) · [Detalle Producto](./apps/web-client/src/pages/productodetalle/README.md) · [Carrito / Pedidos](./apps/web-client/src/pages/pedido/README.md) |
 | **Portal Administrativo** | [`apps/admin-portal/README.md`](./apps/admin-portal/README.md) | [Flujo de Pantallas](./apps/admin-portal/lib/screens/README.MD) · [Orquestador `run_admin.sh`](./apps/admin-portal/run_admin.sh) |
-| **Backend Core API** | [`api-backend/README.md`](./api-backend/README.md) | [Diagrama BD (ER)](./api-backend/docs/architecture/diagrama_base_de_datos.md) · [Topología Backend](./api-backend/docs/architecture/diagrama_arquitectura_backend.md) · [CLI `run_desarollo.py`](./api-backend/run_desarollo.py) |
+| **Backend Core API** | [`api-backend/README.md`](./api-backend/README.md) | [Diagrama BD (ER)](./api-backend/docs/architecture/diagrama_base_de_datos.md) · [Topología Backend](./api-backend/docs/architecture/diagrama_arquitectura_backend.md) · [CLI `run_desarrollo.py`](./api-backend/run_desarrollo.py) |
 | **Aprovisionamiento Tenants** | [`clients/README.md`](./clients/README.md) | [Plantilla `_template/`](./clients/_template/) · [Esquema Web `config.json`](./clients/_template/config.json) · [Esquema Admin `config_admin.json`](./clients/_template/config_admin.json) |
 | **Infraestructura y Red** | [`infrastructure/README.md`](./infrastructure/README.md) | [Diagrama de Topología](./infrastructure/diagrama_arquitectura.md) · [Túnel Temporal `esponer_entorno_tem.sh`](./esponer_entorno_tem.sh) |
 
@@ -51,7 +51,10 @@
 ```text
 vet-core/
 ├── README.md                          # Documentación general del ecosistema (este archivo)
-├── docker-compose.yml                 # Include Compose raíz (backend + web-client)
+├── docker-compose.base.yml            # Plantilla modular Multi-Tenant (profiles: fullstack vs standalone)
+├── docker-compose.db.yml              # Base de datos PostgreSQL 15 centralizada (vet_db_bel)
+├── deploy.sh                          # CLI de despliegue aislado por cliente (-p nc-<tenant>)
+├── docker-compose.yml                 # [Legacy] Include Compose raíz anterior
 ├── esponer_entorno_tem.sh             # Script para túneles temporales HTTPS con cloudflared
 ├── run.sh                             # Lanzador rápido local de Uvicorn
 ├── apps/
@@ -59,20 +62,20 @@ vet-core/
 │   └── admin-portal/                  # Portal Administrativo Flutter (ver apps/admin-portal/README.md)
 ├── api-backend/                       # Backend FastAPI + SQLAlchemy 2 (ver api-backend/README.md)
 ├── clients/                           # Silos de configuración por tenant (ver clients/README.md)
-│   ├── _template/                     # Plantilla base (config.json, config_admin.json, assets)
+│   ├── _template/                     # Plantilla base (.env, config.json, config_admin.json, assets)
+│   ├── ecopercha/                     # Cliente EcoPercha (migrado a .env unificado + manifest/pwa_icons)
 │   ├── veterinariabeltrameli/         # Cliente Veterinaria Beltramelli
-│   ├── ecopercha/                     # Cliente EcoPercha (incluye manifest.json y pwa_icons)
 │   ├── apjoyas/                       # Cliente AP Joyas
+│   ├── cebolla-club/                  # Cliente Cebolla Club
 │   ├── malandrobarber/                # Cliente Malandro Barber (Web Standalone)
 │   └── flordeloto/                    # Cliente Flor de Loto (Web Standalone / Backend)
 └── infrastructure/                    # Guías de red, R2, PostgreSQL y Cloudflare Tunnels
 ```
 
 **Accesos rápidos a archivos clave:**
-[`docker-compose.yml`](./docker-compose.yml) ·
-[`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml) ·
-[`apps/admin-portal/docker-compose.yml`](./apps/admin-portal/docker-compose.yml) ·
-[`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml) ·
+[`docker-compose.base.yml`](./docker-compose.base.yml) ·
+[`docker-compose.db.yml`](./docker-compose.db.yml) ·
+[`deploy.sh`](./deploy.sh) ·
 [`esponer_entorno_tem.sh`](./esponer_entorno_tem.sh) ·
 [`clients/README.md`](./clients/README.md)
 
@@ -132,34 +135,46 @@ flowchart TD
     ApiSilos -.->|"S3 / Boto3"| R2
 ```
 
-### Orquestadores Reales por Módulo
-* **Raíz ([`docker-compose.yml`](./docker-compose.yml)):** Incluye [`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml) y [`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml).
-* **Backend ([`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml)):** Levanta `db-vet_bel` (`postgres:15`) junto a `backend-veterinaria`, `backend-flordeloto`, `backend-ecopercha` y `backend-apjoya`.
-* **Web Client ([`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml)):** Levanta `front-valeria` (`8081`), `front-malandrobarber` (`8082`), `front-flordeloto` (`8083`), `front-ecopercha` (`8084`) y `front-apjoya` (`8085`).
-* **Admin Portal ([`apps/admin-portal/docker-compose.yml`](./apps/admin-portal/docker-compose.yml)):** Levanta `admin-valeria` (`8090`), `admin-ecopercha` (`8091`) y `admin-apjoyas` (`8093`).
+### Orquestación Modular Nueva vs. Legacy (En Transición)
+* **Nueva Arquitectura Modular (Raíz):**
+  * [`docker-compose.base.yml`](./docker-compose.base.yml): Orquestador único por perfiles (`COMPOSE_PROFILES=fullstack` para Web + Backend + Admin, o vacío para Standalone solo Web) reutilizando las imágenes `vetcore-api:latest`, `vetcore-web-client:latest` y `vetcore-admin-portal:latest`, leyendo configuración y secretos desde `clients/<tenant>/.env`.
+  * [`docker-compose.db.yml`](./docker-compose.db.yml): Levanta la base PostgreSQL 15 centralizada (`vet_db_bel`) en `northcode-net` con volumen externo `api-backend_postgres_data_vet_bel`.
+  * [`deploy.sh`](./deploy.sh): CLI de despliegue aislado por tenant (`-p nc-<tenant>`):
+    ```bash
+    ./deploy.sh <cliente>                       # Levanta todo el cliente (sin recompilar)
+    ./deploy.sh <cliente> --build               # Recompila y levanta todo el cliente
+    ./deploy.sh <cliente> web --build           # Recompila y levanta SOLO 'web'
+    ./deploy.sh <cliente> admin backend --build # Recompila y levanta SOLO 'admin' y 'backend'
+    ./deploy.sh <cliente> --dry-run             # Valida configuración sin aplicar cambios
+    ```
+  * **Convención de puertos correlativos (+100):** Tienda Web en `810X` (`FRONTEND_PORT`) y Portal Admin en `820X` (`ADMIN_PORT`).
+* **En Transición / Legacy (por módulo):** Los clientes que aún no migraron su `.env` a `clients/<tenant>/.env` (como `veterinariabeltrameli`, `apjoyas`, `flordeloto`, `malandrobarber`) siguen conviviendo temporalmente con los `docker-compose.yml` individuales en [`api-backend/docker-compose.yml`](./api-backend/docker-compose.yml), [`apps/web-client/docker-compose.yml`](./apps/web-client/docker-compose.yml) y [`apps/admin-portal/docker-compose.yml`](./apps/admin-portal/docker-compose.yml).
 
 ---
 
 ## 💻 Inicio Rápido en Desarrollo Local
 
-1. **Backend FastAPI ([`api-backend/run_desarollo.py`](./api-backend/run_desarollo.py)):**
+1. **Backend FastAPI ([`api-backend/run_desarrollo.py`](./api-backend/run_desarrollo.py)):**
+   Lee `clients/<tenant>/.env` (con fallback a `.env.<tenant>` legacy) y fuerza `DB_HOST=localhost`, `IS_DOCKER=false`, `ENV_MODE=development` en memoria:
    ```bash
    cd api-backend
-   python run_desarollo.py veterinaria   # veterinaria | flordeloto | ecopercha | apjoyas
+   python run_desarrollo.py ecopercha   # o: veterinaria | flordeloto | apjoyas
    ```
 2. **Tienda Web React ([`apps/web-client/package.json`](./apps/web-client/package.json)):**
+   [`switch-tenant.js`](./apps/web-client/scripts/switch-tenant.js) sincroniza `config.json`, `assets/` y genera `apps/web-client/.env` solo con variables `VITE_*` seguras:
    ```bash
    cd apps/web-client
-   npm run dev:veterinariabeltrameli    # o: npm run tenant <cliente> && npm run dev
+   npm run tenant -- <cliente> && npm run dev
    ```
 3. **Portal Admin Flutter ([`apps/admin-portal/run_admin.sh`](./apps/admin-portal/run_admin.sh)):**
+   Lee `APP_PORT` desde `clients/<tenant>/.env` (con fallback legacy), sincroniza `config_admin.json`, `logo.png`, favicon e íconos PWA:
    ```bash
    cd apps/admin-portal
-   ./run_admin.sh veterinaria linux       # o: ./run_admin.sh <cliente> web-server --release
+   ./run_admin.sh ecopercha linux       # o: ./run_admin.sh <cliente> web-server --release [URL_TUNEL]
    ```
 4. **Exponer entorno local por HTTPS temporal ([`esponer_entorno_tem.sh`](./esponer_entorno_tem.sh)):**
    ```bash
-   ./esponer_entorno_tem.sh
+   ./esponer_entorno_tem.sh [PUERTO_ADMIN]
    ```
 
 ---

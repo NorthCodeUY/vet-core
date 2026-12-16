@@ -27,7 +27,7 @@
     // 2. FONDOS & ESTRUCTURA
     "dark": "#ffd6d6",             // Rosa claro cálido para bloques estructurales y fondos destacados
     "surface": "#ffffff",          // Blanco puro para tarjetas de prendas, modales e inputs
-    "soft": "#13492d",             // Verde bosque de soporte visual para componentes pasivos
+    "soft": "#c7ccc9",             // Verde bosque de soporte visual para componentes pasivos
     "overlay": "#000000",          // Oscurecimiento de fondo (Backdrop) para modales y carrito
 
     // 3. JERARQUÍA TIPOGRÁFICA
@@ -87,8 +87,8 @@
   // ===========================================================================
   "hero": {
     "title_image_url": null,
-    "title_html": "Renová tu placard con <span class='text-vete-soft'>Moda Circular</span>",
-    "description": "Prendas seleccionadas de segunda mano en excelente estado. Calidad, estilo y consumo consciente al mejor precio.",
+    "title_html": "Renová tu placard con <span class='text-vete-primary'>Moda Circular</span>",
+    "description": "Prendas seleccionadas, calidad premium y consumo consciente. ¡Proba nuestra nueva plataforma de pedidos! Todos los precios son negociables y aceptamos cambios. Estamos lanzando este portal para ofrecerte una experiencia de compra más ágil y cercana. ¡Explorá, elegí y consultanos directamente por WhatsApp!",
     "has_section_dividers": false
   },
 

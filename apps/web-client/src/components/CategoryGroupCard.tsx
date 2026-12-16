@@ -142,7 +142,20 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
           )}
         </div>
 
-        {/* <!> INICIO DE BLOQUE MODIFICADO: Botón de expandir circular táctil con rotación */}
+
+
+
+
+
+
+
+
+
+
+
+{/* ===================================================================
+           <!> BOTÓN DE ACORDEÓN REDISEÑADO CON AFFORDANCE EXPLÍCITA (MÓVIL & DESKTOP)
+           =================================================================== */}
         <button
           type="button"
           onClick={toggleExpand}
@@ -150,48 +163,87 @@ export const CategoryGroupCard = ({ title, catId, initialData, onOpenDetail }: C
           aria-label={`Alternar visualización de categoría ${title}`}
           className={`
             /* --- Posición --- */
-            flex                         /* Layout flexible centrado */
-            items-center                 /* Centrado vertical del glifo */
-            justify-center              /* Centrado horizontal del glifo */
-            shrink-0                     /* Evita que se encoja en pantallas angostas */
+            flex                         /* Layout flexible en fila */
+            items-center                 /* Centrado vertical */
+            gap-2                        /* Espacio entre texto y círculo de flecha */
+            shrink-0                     /* Evita que se encoja */
 
             /* --- Dimensiones --- */
-            w-10                         /* Ancho táctil óptimo de 40px (2.5rem) */
-            h-10                         /* Altura fija de 40px (2.5rem) */
-            rounded-full                 /* Enmarcado circular estricto */
+            py-1.5                       /* Padding vertical compacto */
+            px-3                         /* Padding horizontal ergonómico */
+            rounded-full                 /* Forma de píldora moderna */
 
             /* --- Colores --- */
-            bg-vete-surface              /* Superficie clara contrastante */
-            border                       /* Habilita línea perimetral */
-            border-vete-primary/25       /* Borde suave institucional */
+            bg-vete-surface              /* Superficie contrastante */
+            border                       /* Borde perimetral */
+            border-vete-primary/35       /* Borde suave institucional */
             shadow-sm                    /* Sombra sutil */
-
-            /* --- Texto --- */
-            text-vete-primary            /* Glifo entintado en color primario */
 
             /* --- Animación --- */
             transition-all               /* Transición fluida */
-            duration-300                 /* Tiempo estándar de 300ms */
-            ease-in-out                  /* Curva suave */
+            duration-300                 /* 300ms */
             hover:bg-vete-soft           /* Tinte suave en hover */
-            hover:border-vete-primary/50 /* Refuerzo perimetral */
-            active:scale-90              /* Micro-interacción táctil */
+            hover:border-vete-primary/60 /* Resalta borde */
+            active:scale-95              /* Feedback táctil */
           `}
         >
-          <ChevronDown
-            size={20}
-            className={`
-              /* --- Dimensiones --- */
-              shrink-0                     /* Previene deformaciones */
+          {/* Texto explícito de affordance (Muestra la cantidad oculta o estado) */}
+          <span className={`
+            /* --- Colores --- */
+            text-vete-primary            /* Color primario de marca */
+            
+            /* --- Texto --- */
+            text-[11px]                  /* Tamaño ultra legible en móvil */
+            font-black                   /* Negrita extrema */
+            uppercase                    /* Mayúsculas sostenidas */
+            tracking-wider               /* Espaciado */
+          `}>
+            {isExpanded ? 'Ver menos' : 'Ver más'}
+          </span>
 
-              /* --- Animación --- */
-              transition-transform         /* Anima la rotación angular */
-              duration-300                 /* 300ms */
-              ${isExpanded ? 'rotate-180' : 'rotate-0'} /* Invierte ángulo según estado */
-            `}
-          />
+          {/* Círculo contenedor del ícono con rotación fluida */}
+          <div className={`
+            /* --- Posición --- */
+            flex
+            items-center
+            justify-center
+
+            /* --- Dimensiones --- */
+            w-6
+            h-6
+            rounded-full
+
+            /* --- Colores --- */
+            bg-vete-primary
+            text-white
+          `}>
+            <ChevronDown
+              size={14}
+              className={`
+                /* --- Animación --- */
+                transition-transform
+                duration-300
+                ${isExpanded ? 'rotate-180' : 'rotate-0'}
+              `}
+            />
+          </div>
         </button>
-        {/* <!> FIN DE BLOQUE MODIFICADO */}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       </div>
 
       {/* Grid de productos adaptado con columnas responsivas */}

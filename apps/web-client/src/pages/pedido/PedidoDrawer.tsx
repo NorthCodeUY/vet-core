@@ -3,9 +3,6 @@
 /* --- apps/web-client/src/pages/pedido/PedidoDrawer.tsx --- */
 
 
-
-
-
 import { useState, useEffect, useRef } from 'react';
 import { X, ShoppingBag, MapPin, Send, Package, Trash2, Edit, Plus, ChevronDown, ShoppingCart ,Banknote, Building2, Coins, DollarSign} from 'lucide-react';
 import { usePedidoStore } from '../../context/pedido_context';
@@ -39,14 +36,12 @@ interface DrawerHeaderProps {
   onClose: () => void;
 }
 
+
 /**
- * 
  * Barra superior de navegación y marca para el Drawer de Pedidos (`DrawerHeader`).
  * 
- * Proporciona el ancla visual del panel lateral. Integra la identidad corporativa
- * de Veterinaria Beltramelli (isotipo y logotipo tipográfico), la textura de fondo
- * con efecto de pasto invertido mediante transformación CSS, un indicador dinámico 
- * de volumen de compra (badge) y el botón accesible de cierre del menú.
+ * Renderiza de forma completamente dinámica la identidad corporativa del tenant activo
+ * obtenida desde `useConfig()`, evitando acoplamientos a nombres comerciales específicos.
  *
  * @component
  * @param {DrawerHeaderProps} props - Propiedades de visualización y control de eventos.
@@ -54,151 +49,143 @@ interface DrawerHeaderProps {
  */
 const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
   const { config } = useConfig();
+  
+  // Extraemos el nombre del comercio (Ej: "Ecopercha" o "Veterinaria Beltramelli")
+  const businessName = config?.business_name || 'Comercio';
+
   return (
-  <div className={`
-    /* --- Posición --- */
-    relative                     /* Base para el fondo de pasto absoluto */
-    flex                         /* Contenedor flexible */
-    items-center                 /* Centrado vertical */
-    justify-between              /* Separa identidad de botón cerrar */
-    overflow-hidden              /* Corta el pasto que sobresalga */
-    
-    /* --- Dimensiones --- */
-    p-5                          /* Padding interno generoso */
-    min-h-[100px]                /* Altura mínima para lucir el diseño */
-
-    /* --- Colores --- */
-    bg-vete-secondary            /* Fondo azul pizarra de la marca */
-    
-    
-  `}>
-    
-    {/* --- FONDO DE PASTO INVERTIDO --- */}
-    <img
-      src="/tenant/nav.png"
-      alt=""
-      className={`
-        /* --- Posición --- */
-        absolute                     /* Flota detrás del contenido */
-        top-0                        /* Pegado al techo del drawer */
-        left-0                       /* Alineado al inicio */
-        z-0                          /* Capa inferior */
-        pointer-events-none          /* No interfiere con clics */
-
-        /* --- Dimensiones --- */
-        w-full h-full                /* Cubre todo el header */
-        
-        /* --- Estilo --- */
-        object-cover                 /* No deforma la imagen */
-        opacity-35                   /* Transparencia sutil para no tapar texto */
-        
-        /* --- Transformación --- */
-        scale-y-[-1]                 /*  EFECTO ESPEJO: Puntas hacia abajo */
-      `}
-    />
-
-    {/* --- IDENTIDAD VISUAL (Logo + Título) --- */}
-    <div className="relative z-10 flex items-center gap-3">
-      {/* Logo de la Empresa */}
-      <img 
-        src={config?.branding?.logo_url || '/tenant/logo.png'} 
-        alt="Logo" 
-        className="w-10 h-10 object-contain shrink-0" 
-      />
+    <div className={`
+      /* --- Posición --- */
+      relative                     /* Base para el fondo de pasto absoluto */
+      flex                         /* Contenedor flexible */
+      items-center                 /* Centrado vertical */
+      justify-between              /* Separa identidad de botón cerrar */
+      overflow-hidden              /* Corta el pasto que sobresalga */
       
-      {/* Título con patrón del Header General */}
-      <div className={`
+      /* --- Dimensiones --- */
+      p-5                          /* Padding interno generoso */
+      min-h-[100px]                /* Altura mínima para lucir el diseño */
+
+      /* --- Colores --- */
+      bg-vete-secondary            /* Fondo secundario de la marca */
+    `}>
+      {/* --- FONDO DE PASTO INVERTIDO --- */}
+      <img
+        src="/tenant/nav.png"
+        alt=""
+        className={`
           /* --- Posición --- */
-          relative /* Por encima del pasto */
-          z-10     /* Encima del pasto */         
-          flex     /* Flexbox */
-          flex-col /* Columna */
-          leading-[0.85] /* Altura de linea */
-          text-vete-surface                  /* Texto base blanco */
-        `}>
-        <span className={`
+          absolute                     /* Flota detrás del contenido */
+          top-0                        /* Pegado al techo del drawer */
+          left-0                       /* Alineado al inicio */
+          z-0                          /* Capa inferior */
+          pointer-events-none          /* No interfiere con clics */
+
           /* --- Dimensiones --- */
-          text-[10px]                        /* Tamaño de letra */
+          w-full h-full                /* Cubre todo el header */
           
           /* --- Estilo --- */
-          font-black                         /* Negrita */
-          uppercase                          /* Letra mayuscula */
-          tracking-tighter                   /* Espaciado entre letras */
-          opacity-80                         /* Opacidad */
+          object-cover                 /* No deforma la imagen */
+          opacity-35                   /* Transparencia sutil para no tapar texto */
+          
+          /* --- Transformación --- */
+          scale-y-[-1]                 /* EFECTO ESPEJO: Puntas hacia abajo */
+        `}
+      />
+
+      {/* --- IDENTIDAD VISUAL DINÁMICA (Logo + Nombre Comercial) --- */}
+      <div className="relative z-10 flex items-center gap-3">
+        {/* Logo de la Empresa */}
+        <img 
+          src={config?.branding?.logo_url || '/tenant/logo.png'} 
+          alt={`Logo ${businessName}`} 
+          className="w-10 h-10 object-contain shrink-0" 
+        />
+        
+        {/* Nombre del Comercio Dinámico (Agnóstico a cualquier tenant) */}
+        <div className={`
+          relative z-10
+          flex flex-col
+          leading-tight
+          text-vete-surface
         `}>
-          Veterinaria
-        </span>
-        <span className={`
+          <span className={`
+            text-[9px]
+            font-bold
+            uppercase
+            tracking-widest
+            opacity-75
+          `}>
+            Su Pedido en
+          </span>
+          <span className={`
+            text-lg
+            font-black
+            uppercase
+            tracking-tight
+            text-vete-surface
+          `}>
+            {businessName}<span className="text-vete-primary">.</span>
+          </span>
+        </div>
+
+        {/* Badge de Cantidad */}
+        <div className={`
+          /* --- Posición --- */
+          flex items-center gap-1.5
           /* --- Dimensiones --- */
-          text-lg 
-          /* --- Colores ---   */
-          font-black 
-          uppercase 
+          ml-2 px-2.5 py-1
+          /* --- Colores --- */
+          bg-vete-primary              /* Color primario de marca */
           /* --- Estilo --- */
-          tracking-tighter 
-          /* --- Animación --- */
-          opacity-80 
+          rounded-full 
+          shadow-lg
         `}>
-          Beltramelli<span className="text-vete-primary">.</span>
-        </span>
+          <ShoppingCart size={12} className="text-white" />
+          <span className="text-[13px] font-black text-white">{itemCount}</span>
+        </div>
       </div>
 
-      {/* Badge de Cantidad */}
-      <div className={`
-        /* --- Posición --- */
-        flex items-center gap-1.5
-        /* --- Dimensiones --- */
-        ml-2 px-2.5 py-1
-        /* --- Colores --- */
-        bg-vete-primary              /* Verde marca */
-        /* --- Estilo --- */
-        rounded-full 
-        shadow-lg
-      `}>
-        <ShoppingCart size={12} className="text-white" />
-        <span className="text-[13px] font-black text-white">{itemCount}</span>
-      </div>
+      {/* --- BOTÓN CERRAR --- */}
+      <button 
+        onClick={onClose} 
+        className={`
+          /* --- Posición --- */
+          relative z-10
+          flex items-center justify-center
+          
+          /* --- Dimensiones --- */
+          w-10 h-10
+          p-2
+
+          /* --- Colores --- */
+          bg-vete-secondary
+          text-vete-surface
+          
+          /* --- Estilo --- */
+          rounded-full
+          shadow-lg
+          
+          /* --- Animación --- */
+          hover:bg-vete-primary
+          active:scale-90
+          transition-all
+          duration-300
+        `}
+        aria-label="Cerrar carrito"
+      >
+        <X size={20} strokeWidth={3} />
+      </button>
     </div>
-
-
-    {/* --- BOTÓN CERRAR --- */}
-    <button 
-      onClick={onClose} 
-      className={`
-        /* --- Posición --- */
-        relative z-10                /* Se posiciona por encima del fondo de pasto */
-        flex items-center            /* Centrado del icono X */
-        justify-center               /* Centrado del icono X */
-        
-        /* --- Dimensiones --- */
-        w-10 h-10                    /* Tamaño fijo para asegurar un círculo perfecto */
-        p-2                          /* Espaciado interno */
-
-        /* --- Colores --- */
-        bg-vete-secondary            /* Fondo azul (mismo color que el badge del carrito) */
-        text-vete-surface            /* Color de la cruz para máximo contraste */
-        
-        /* --- Estilo --- */
-        rounded-full                 /* Forma circular */
-        shadow-lg                    /* Sombra para dar profundidad sobre el pasto */
-        
-        /* --- Animación --- */
-        hover:bg-vete-primary        /* Cambia al verde de la marca al pasar el mouse */
-        active:scale-90              /* Efecto de pulsación al hacer clic */
-        transition-all               /* Suaviza la transición de color y escala */
-        duration-300                 /* Velocidad de la animación */
-      `}
-      aria-label="Cerrar carrito"
-    >
-      {/* 
-          Reducimos el size a 20 o 24 para que respire mejor dentro del círculo de 10x10, 
-          pero aumentamos el grosor (strokeWidth) para que sea bien legible. 
-      */}
-      <X size={20} strokeWidth={3} />
-    </button>
-  </div>
   );
 };
+
+
+
+
+
+
+
 
 
 /**

@@ -3,12 +3,11 @@
 # Propósito: Orquestador CLI para sincronizar assets del tenant, compilar JSONC a JSON
 # estricto y ejecutar el Portal Administrativo Flutter (local, LAN y WireGuard).
 
-# Posiciona el directorio de trabajo en la raíz de apps/admin-portal sin importar desde dónde se invoque.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
 # Parámetros de entrada:
-#   $1 -> TENANT : identificador del comercio (ej: veterinaria, flordeloto)
+#   $1 -> TENANT : identificador del comercio (ej: ecopercha, veterinaria, apjoyas)
 #   $2 -> TARGET : dispositivo Flutter ('linux', 'web-server', 'chrome') o '--sync-only'
 #   $3 -> MODE   : '--sync-only' o '--release' / '--lan' (desactiva DWDS para acceso en red)
 #   $4 -> Opcional: URL pública del backend (ej. túnel https://xxx.trycloudflare.com para pruebas en celular)
@@ -17,38 +16,36 @@ TARGET=${2:-linux}
 MODE=${3:-}
 CUSTOM_API_URL=${4:-}
 
-
 # ==============================================================================
-# 1. NORMALIZACIÓN DE CLIENTE Y ARCHIVO .ENV DEL BACKEND
+# 1. NORMALIZACIÓN DE CLIENTE (ALIASES Y FALLBACK LEGACY) 
+# <!> Borrar al terminar de migrar 
 # ==============================================================================
 case $TENANT in
   "valeria" | "veterinaria" | "veterinariabeltrameli")
     TENANT_FOLDER="veterinariabeltrameli"
-    ENV_FILE="../../api-backend/.env.veterinaria"
+    LEGACY_ENV="../../api-backend/.env.veterinaria"
     ;;
   "flordeloto")
     TENANT_FOLDER="flordeloto"
-    ENV_FILE="../../api-backend/.env.flordeloto"
+    LEGACY_ENV="../../api-backend/.env.flordeloto"
     ;;
   "ecopercha")
     TENANT_FOLDER="ecopercha"
-    ENV_FILE="../../api-backend/.env.ecopercha"
+    LEGACY_ENV="../../api-backend/.env.ecopercha"
     ;;
-  # <!> Soporta alias singular y plural apuntando a la carpeta/env oficial 'apjoyas'
   "apjoyas" | "apjoya")
     TENANT_FOLDER="apjoyas"
-    ENV_FILE="../../api-backend/.env.apjoyas"
+    LEGACY_ENV="../../api-backend/.env.apjoyas"
     ;;
   *)
     TENANT_FOLDER="$TENANT"
-    ENV_FILE="../../api-backend/.env.$TENANT"
+    LEGACY_ENV="../../api-backend/.env.$TENANT"
     ;;
 esac
 
 # ==============================================================================
-# 2. RESOLUCIÓN RESILIENTE DE RUTAS DE CONFIGURACIÓN DEL TENANT
+# 2. RESOLUCIÓN RESILIENTE DE RUTAS Y .ENV DEL TENANT
 # ==============================================================================
-# Soporta carpetas en inglés ('clients/') o español ('clientes/') sin hardcodear rutas absolutas.
 if [ -d "../../clients/$TENANT_FOLDER" ]; then
   CLIENT_DIR="../../clients/$TENANT_FOLDER"
 elif [ -d "../../clientes/$TENANT_FOLDER" ]; then
@@ -56,6 +53,13 @@ elif [ -d "../../clientes/$TENANT_FOLDER" ]; then
 else
   echo "❌ Error: Directorio del cliente no encontrado en ../../clients/$TENANT_FOLDER ni ../../clientes/$TENANT_FOLDER"
   exit 1
+fi
+
+# Prioriza el .env unificado de la nueva estructura; si aún no se migró, usa el legacy.
+if [ -f "$CLIENT_DIR/.env" ]; then
+  ENV_FILE="$CLIENT_DIR/.env"
+else
+  ENV_FILE="$LEGACY_ENV"
 fi
 
 # Prioriza config_admin.json y usa config.json como respaldo si no existe el específico de admin.
@@ -72,13 +76,14 @@ fi
 # 3. EXTRACCIÓN DEL PUERTO DEL BACKEND FASTAPI
 # ==============================================================================
 if [ -f "$ENV_FILE" ]; then
-  PORT=$(grep -E '^APP_PORT=' "$ENV_FILE" | cut -d '=' -f2 | tr -d ' "\r')
+  PORT=$(grep -E '^APP_PORT=' "$ENV_FILE" | head -n 1 | cut -d '=' -f2- | sed 's/#.*//' | tr -d ' "\r')
 fi
 PORT=${PORT:-8001}
 
 echo "============================================================"
 echo "🚀 [VETCORE SAAS] - INICIANDO PORTAL ADMINISTRATIVO"
 echo "🏢 Tenant Activo  : $TENANT"
+echo "📄 Env Origen     : $ENV_FILE"
 echo "📄 Config Admin   : $SOURCE_CONFIG"
 echo "🌐 Backend Port   : $PORT"
 echo "🖥️  Target Device  : $TARGET"
@@ -121,13 +126,9 @@ if [ -f "$CLIENT_DIR/assets/logo.png" ] && ! cmp -s "$CLIENT_DIR/assets/logo.png
   echo "🔄 logo.png actualizado."
 fi
 
-
-
-
-
-
-# <!> 4b. GENERACIÓN MULTI-TENANT DE FAVICON (NAVEGADOR) E ÍCONOS PWA CON CUADRITO (CELULAR)
-# Prioridad para pestaña del navegador (tarrita): favicon.png -> logo.png
+# ==============================================================================
+# 4b. GENERACIÓN MULTI-TENANT DE FAVICON E ÍCONOS PWA CON CUADRITO (CELULAR)
+# ==============================================================================
 FAVICON_SRC=""
 if [ -f "$CLIENT_DIR/assets/favicon.png" ]; then
   FAVICON_SRC="$CLIENT_DIR/assets/favicon.png"
@@ -135,8 +136,6 @@ elif [ -f "$CLIENT_DIR/assets/logo.png" ]; then
   FAVICON_SRC="$CLIENT_DIR/assets/logo.png"
 fi
 
-# Prioridad para app instalada en celular (requiere fondo/cuadrito sólido):
-# app_icon.png -> ConFondoBlanco.png -> logo.png (al que se le agrega cuadrito blanco automático)
 PWA_ICON_SRC=""
 if [ -f "$CLIENT_DIR/assets/app_icon.png" ]; then
   PWA_ICON_SRC="$CLIENT_DIR/assets/app_icon.png"
@@ -146,7 +145,6 @@ elif [ -f "$CLIENT_DIR/assets/logo.png" ]; then
   PWA_ICON_SRC="$CLIENT_DIR/assets/logo.png"
 fi
 
-# Genera web/favicon.png, web/icons/Icon-*.png (con cuadrito sólido) y web/manifest.json desde config.json.
 python3 - "$FAVICON_SRC" "$PWA_ICON_SRC" "assets/tenant/config.json" "web" <<'PYEOF'
 import json
 import os
@@ -154,7 +152,6 @@ import sys
 
 favicon_src, pwa_src, config_path, web_dir = sys.argv[1:5]
 
-# 1. Extrae nombre y color primario del tenant sin hardcodear valores de marca.
 cfg = {}
 if os.path.isfile(config_path):
     with open(config_path, "r", encoding="utf-8") as f:
@@ -225,7 +222,6 @@ except ImportError:
 def fit_on_canvas(img_path, size, bg_rgba, inner_ratio):
     with Image.open(img_path) as im:
         im = im.convert("RGBA")
-        # Recorta bordes transparentes vacíos para aprovechar mejor el cuadrito.
         bbox = im.getbbox()
         if bbox:
             im = im.crop(bbox)
@@ -236,12 +232,10 @@ def fit_on_canvas(img_path, size, bg_rgba, inner_ratio):
         canvas.paste(im, offset, im)
         return canvas
 
-# 2. Favicon para la pestaña del navegador (transparente usando el logo de siempre).
 if favicon_src and os.path.isfile(favicon_src):
     fav = fit_on_canvas(favicon_src, 64, (0, 0, 0, 0), 0.92)
     fav.save(os.path.join(web_dir, "favicon.png"), "PNG")
 
-# 3. Íconos PWA para celular: cuadrito blanco sólido (#FFFFFF) con zona segura maskable.
 if pwa_src and os.path.isfile(pwa_src):
     icons_dir = os.path.join(web_dir, "icons")
     os.makedirs(icons_dir, exist_ok=True)
@@ -258,45 +252,21 @@ if pwa_src and os.path.isfile(pwa_src):
 print("🎨 Favicon, íconos PWA (cuadrito blanco) y manifest.json actualizados.")
 PYEOF
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ==============================================================================
 # 5. EJECUCIÓN ACELERADA DE FLUTTER (SYNC-ONLY, DEBUG LOCAL O RELEASE EN RED)
 # ==============================================================================
-# Permite invocar '--sync-only' tanto en el 2do como en el 3er argumento (útil para builds Docker).
 if [ "$TARGET" = "--sync-only" ] || [ "$MODE" = "--sync-only" ]; then
   echo "✅ Assets del tenant '$TENANT' sincronizados (modo --sync-only)."
   exit 0
 fi
 
-# Construye los flags de ejecución en un array seguro evitando problemas de word-splitting.
 FLUTTER_ARGS=(-d "$TARGET")
 
-# Omite 'flutter pub get' si el mapa de paquetes ya es más reciente que pubspec.yaml.
 if [ -f ".dart_tool/package_config.json" ] && [ ".dart_tool/package_config.json" -nt "pubspec.yaml" ]; then
   FLUTTER_ARGS+=(--no-pub)
 fi
 
 if [ "$TARGET" = "web-server" ]; then
-  # Libera el puerto 5050 automáticamente si quedó colgada una instancia previa de Flutter Web (errno 98).
   if lsof -t -i :5050 >/dev/null 2>&1; then
     echo "🧹 Liberando instancia previa en puerto 5050..."
     kill -9 $(lsof -t -i :5050) 2>/dev/null || true
@@ -304,21 +274,14 @@ if [ "$TARGET" = "web-server" ]; then
   fi
 
   FLUTTER_ARGS+=(--web-hostname=0.0.0.0 --web-port=5050)
-  
-  
 
-  # Si se pasa un 4to argumento (URL del túnel backend), inyecta API_URL directo;
-  # si no, pasa API_PORT para resolver dinámicamente Uri.base.host (localhost, LAN o WireGuard).
   if [ -n "$CUSTOM_API_URL" ]; then
     FLUTTER_ARGS+=(--dart-define="API_URL=$CUSTOM_API_URL")
     echo "🌐 Backend remoto inyectado (API_URL): $CUSTOM_API_URL"
   else
     FLUTTER_ARGS+=(--dart-define="API_PORT=$PORT")
-  fi  
-  
-  
-  # En modo debug, el servicio DWDS enlaza WebSocket contra 127.0.0.1 y falla desde otros equipos.
-  # Con '--release' o '--lan' se desactiva DWDS para permitir acceso limpio desde celular/LAN/WireGuard.
+  fi
+
   if [ "$MODE" = "--release" ] || [ "$MODE" = "--lan" ]; then
     FLUTTER_ARGS+=(--release)
     echo "🔓 Modo LAN/WireGuard (--release): WebSocket DWDS desactivado."
@@ -341,7 +304,6 @@ elif [ "$TARGET" = "chrome" ]; then
     FLUTTER_ARGS+=(--release)
   fi
 else
-  # Desktop / Mobile nativo apuntan al backend local según el puerto leído en el .env del tenant.
   FLUTTER_ARGS+=(--dart-define="API_URL=http://localhost:$PORT")
   if [ "$MODE" = "--release" ]; then
     FLUTTER_ARGS+=(--release)
@@ -350,5 +312,4 @@ fi
 
 FLUTTER_ARGS+=(--dart-define="TENANT=$TENANT")
 
-# Ejecuta Flutter con todos los parámetros debidamente aislados.
 flutter run "${FLUTTER_ARGS[@]}"

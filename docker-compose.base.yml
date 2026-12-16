@@ -1,16 +1,30 @@
-# ./docker-compose.base.yml
-# <!> mjorar documetacion 
-
-
+# ==============================================================================
+# VETCORE SAAS - PLANTILLA MODULAR MULTI-TENANT (docker-compose.base.yml)
+# ==============================================================================
+# Orquesta un stack aislado por comercio (-p nc-<tenant>) reutilizando imágenes
+# inmutables e inyectando configuración, .env y assets desde ./clients/<tenant>/.
+#
+# Perfiles soportados (vía COMPOSE_PROFILES en clients/<tenant>/.env):
+#   • Vacío      -> Modo Standalone (solo tienda pública 'web', 0 RAM extra).
+#   • fullstack  -> Tienda 'web' + API FastAPI 'backend' + Portal 'admin'.
+#
+# Uso recomendado:
+#   ./deploy.sh <slug_cliente> [--dry-run | --build]
+# ==============================================================================
 
 networks:
+  # Red bridge externa compartida con Nginx Proxy Manager, Cloudflared y vet_db_bel
   northcode-net:
     external: true
 
 services:
+  # ----------------------------------------------------------------------------
+  # 1. API BACKEND (FastAPI + Uvicorn — solo perfil fullstack)
+  # ----------------------------------------------------------------------------
   backend:
+    profiles: ["fullstack"]
     build:
-      context: ./apps/api-backend
+      context: ./api-backend
       dockerfile: Dockerfile
     image: vetcore-api:latest
     container_name: ${BACKEND_CONTAINER:-backend_${TENANT_SLUG}}
@@ -18,45 +32,59 @@ services:
     env_file:
       - ./clients/${TENANT_SLUG}/.env
     environment:
+      # Montamos el .env en /app/.env (:ro) para que pydantic-settings lo lea sin copiar secretos a la imagen
+      - ENV_FILE=/app/.env
       - PYTHONUNBUFFERED=1
     volumes:
+      - ./clients/${TENANT_SLUG}/.env:/app/.env:ro
       - ./clients/${TENANT_SLUG}/assets:/app/static
     mem_limit: 256m
     networks:
       - northcode-net
 
+  # ----------------------------------------------------------------------------
+  # 2. TIENDA PÚBLICA (React + NGINX — activa en todos los tenants)
+  # ----------------------------------------------------------------------------
   web:
     build:
       context: ./apps/web-client
-      dockerfile: Dockerfile   # ⚠️ Verificá si en tu repo es Dockerfile o dockerfile
-    image: vetcore-web:latest
+      dockerfile: dockerfile
+    image: vetcore-web-client:latest
     container_name: ${WEB_CONTAINER:-nc-web-${TENANT_SLUG}}
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT}:80"
     environment:
-      - BACKEND_HOST=${BACKEND_CONTAINER:-backend_${TENANT_SLUG}}:${BACKEND_PORT:-8000}
+      # En standalone, definir BACKEND_CONTAINER=127.0.0.1 y APP_PORT=80 en el .env
+      - BACKEND_HOST=${BACKEND_CONTAINER:-backend_${TENANT_SLUG}}:${APP_PORT:-8001}
+      - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
     volumes:
       - ./clients/${TENANT_SLUG}/config.json:/usr/share/nginx/html/config/client_info.json:ro
       - ./clients/${TENANT_SLUG}/assets:/usr/share/nginx/html/tenant:ro
-    mem_limit: 96m
+    mem_limit: 64m
     networks:
       - northcode-net
 
+  # ----------------------------------------------------------------------------
+  # 3. PORTAL ADMINISTRATIVO (Flutter Web + NGINX — solo perfil fullstack)
+  # ----------------------------------------------------------------------------
   admin:
+    profiles: ["fullstack"]
     build:
       context: ./apps/admin-portal
-      dockerfile: Dockerfile   # ⚠️ Verificá nombre exacto y si usa build args o config en runtime
-    image: vetcore-admin:latest
+      dockerfile: Dockerfile
+    image: vetcore-admin-portal:latest
     container_name: ${ADMIN_CONTAINER:-nc-admin-${TENANT_SLUG}}
     restart: unless-stopped
     ports:
       - "${ADMIN_PORT}:80"
     environment:
-      - BACKEND_HOST=${BACKEND_CONTAINER:-backend_${TENANT_SLUG}}:${BACKEND_PORT:-8000}
+      - BACKEND_HOST=${BACKEND_CONTAINER:-backend_${TENANT_SLUG}}:${APP_PORT:-8001}
     volumes:
-      - ./clients/${TENANT_SLUG}/config_admin.json:/usr/share/nginx/html/config/admin_info.json:ro
-      - ./clients/${TENANT_SLUG}/assets:/usr/share/nginx/html/tenant:ro
-    mem_limit: 96m
+      - ./clients/${TENANT_SLUG}/config_admin.json:/usr/share/nginx/html/assets/tenant/config.json:ro
+      - ./clients/${TENANT_SLUG}/assets/logo.png:/usr/share/nginx/html/assets/tenant/logo.png:ro
+      - ./clients/${TENANT_SLUG}/manifest.json:/usr/share/nginx/html/manifest.json:ro
+      - ./clients/${TENANT_SLUG}/pwa_icons:/usr/share/nginx/html/icons:ro
+    mem_limit: 64m
     networks:
       - northcode-net

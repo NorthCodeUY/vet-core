@@ -1,10 +1,8 @@
-// apps/web-client/src/context/tenant_context.tsx
+/* =============================================================================
+   INYECCIÓN QUIRÚRGICA: apps/web-client/src/context/tenant_context.tsx
+   ============================================================================= */
 
-// <!> Por lo que entendi esto lee el archivo le saca los cmentarios que le coloque y lo mete en 
-// tenant_types no se bien lo que ase con config mejormae el comentario de paquete esto que agregue para que qede facil de ller 
-
-
-import React, { createContext, useContext, useState, useEffect} from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { TenantConfig } from '../types/tenant_types';
 import { injectDynamicTheme } from '../config/theme_config';
@@ -24,8 +22,10 @@ export interface TenantContextProps {
   error: string | null;
   updateConfig: (newConfig: TenantConfig) => void; 
 }
+
 /**
- *  Contexto para el tenant, se encarga de cargar la configuración del tenant.
+ * Contexto global de inquilino (`TenantContext`).
+ * Inicializa los valores por defecto del store corporativo.
  */
 export const TenantContext = createContext<TenantContextProps>({
   config: null,
@@ -35,11 +35,12 @@ export const TenantContext = createContext<TenantContextProps>({
 });
 
 /**
- * Elimina comentarios simples (//) y multilínea (/* *\/) de un string de texto.
- * Permite documentar los archivos JSON de clientes sin romper el parser en runtime.
+ * Elimina comentarios simples (//) y multilínea (/* ... *\/) de un string de texto.
+ * Permite documentar los archivos JSON de configuración con anotaciones explicativas
+ * sin romper el motor de parseo nativo (`JSON.parse`) en tiempo de ejecución.
  * 
- * @param {string} jsonString - Contenido crudo del archivo JSON con comentarios.
- * @returns {string} JSON limpio listo para JSON.parse().
+ * @param {string} jsonString - Contenido crudo del archivo `client_info.json` que incluye comentarios.
+ * @returns {string} String formateado en JSON limpio, listo para ser interpretado por `JSON.parse()`.
  */
 const stripJsonComments = (jsonString: string): string => {
   return jsonString.replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, (match, group) => {
@@ -48,17 +49,19 @@ const stripJsonComments = (jsonString: string): string => {
 };
 
 /**
- * Proveedor central de identidad y configuración en tiempo de ejecución.
+ * Proveedor central de identidad, configuración multi-tenant y SEO en tiempo de ejecución (`TenantProvider`).
  * 
- * Descarga el archivo `client_info.json`, remueve comentarios en memoria,
- * inyecta la paleta de colores en el DOM y actualiza el título y favicon de la pestaña.
+ * 1. Descarga asíncronamente el archivo `client_info.json` inyectado por Docker o scripts locales.
+ * 2. Remueve comentarios en memoria mediante `stripJsonComments` para respetar la documentación del JSON.
+ * 3. Valida y deserializa la estructura tipada bajo el contrato `TenantConfig`.
+ * 4. Inyecta dinámicamente los canales de color RGB en las variables CSS `:root` de Tailwind.
+ * 5. Actualiza de manera síncrona el Favicon, Título del Documento y las etiquetas Open Graph (SEO / WhatsApp).
  *
  * @component
- * @param {{ children: ReactNode }} props - Componentes hijos de la aplicación.
- * @returns {JSX.Element} Provider de React con estado de configuración activo.
+ * @param {{ children: ReactNode }} props - Componentes hijos de la aplicación envueltos en el árbol DOM.
+ * @returns {JSX.Element} Provider de React con estado de configuración activo o pantalla de carga bloqueante.
  */
 export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  
   const [config, setConfig] = useState<TenantConfig | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,26 +75,55 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           throw new Error(`HTTP error al cargar configuración: ${response.status}`);
         }
 
-        /* 1. Lectura del archivo como texto plano */
+        /* 1. Lectura del archivo como texto plano (permite conservar comentarios en el JSON) */
         const rawText = await response.text();
 
-        /* 2. Remoción de comentarios */
+        /* 2. Remoción de comentarios con expresión regular */
         const cleanJson = stripJsonComments(rawText);
 
-        /* 3. Parseo de datos */
+        /* 3. Parseo de datos hacia el modelo tipado TenantConfig */
         const data: TenantConfig = JSON.parse(cleanJson);
 
-        /* 4. Inyección de tema dinámico en :root */
+        /* 4. Inyección de tema dinámico en :root (Hex -> RGB) */
         injectDynamicTheme(data.theme);
 
         /* 5. Actualización de Favicon si está definido */
-        if (data.branding.favicon_url) {
+        if (data.branding?.favicon_url) {
           const favicon = document.querySelector<HTMLLinkElement>("link[rel*='icon']");
           if (favicon) favicon.href = data.branding.favicon_url;
         }
 
-        /* 6. Asignación del título de la pestaña */
-        document.title = data.business_name;
+        /* ===================================================================
+           6. INYECCIÓN DINÁMICA DE SEO Y OPEN GRAPH (WhatsApp / Redes Sociales)
+           =================================================================== */
+        const title = `${data.business_name} — ${data.slogan?.highlight || 'Tienda Web'}`;
+        const description = data.hero?.description || 'Catálogo online de productos y pedidos directos.';
+        const logoUrl = `${window.location.origin}${data.branding?.logo_url || '/tenant/logo.png'}`;
+        const primaryColor = data.theme?.primary || '#13492d';
+
+        document.title = title;
+
+        const setMetaTag = (propertyOrName: string, content: string, isProperty: boolean = false) => {
+          const attr = isProperty ? 'property' : 'name';
+          let element = document.querySelector(`meta[${attr}="${propertyOrName}"]`);
+          if (!element) {
+            element = document.createElement('meta');
+            element.setAttribute(attr, propertyOrName);
+            document.head.appendChild(element);
+          }
+          element.setAttribute('content', content);
+        };
+
+        setMetaTag('description', description);
+        setMetaTag('theme-color', primaryColor);
+        setMetaTag('og:title', title, true);
+        setMetaTag('og:description', description, true);
+        setMetaTag('og:url', window.location.href, true);
+        setMetaTag('og:image', logoUrl, true);
+        setMetaTag('twitter:title', title);
+        setMetaTag('twitter:description', description);
+        setMetaTag('twitter:image', logoUrl);
+        /* =================================================================== */
 
         setConfig(data);
       } catch (err) {
@@ -105,7 +137,6 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     loadTenantConfiguration();
   }, []);
-  
   
   /* Función para actualizar la configuración y reinyectar colores en vivo */
   const updateConfig = (newConfig: TenantConfig) => {
@@ -143,17 +174,18 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   }
 
   return (
-    <TenantContext.Provider value={{ config, isLoading, error, updateConfig}}>
+    <TenantContext.Provider value={{ config, isLoading, error, updateConfig }}>
       {children}
     </TenantContext.Provider>
   );
 };
 
 /**
- * Hook de consumo de configuración corporativa.
+ * Hook personalizado de consumo de configuración corporativa (`useConfig`).
+ * Permite acceder a los tokens del tenant, datos de contacto, pasarelas y feature flags.
  * 
  * @returns {TenantContextProps} Objeto con la configuración activa, estado de carga y posibles errores.
- * @throws {Error} Si se consume fuera del alcance de `TenantProvider`.
+ * @throws {Error} Si se consume fuera del alcance de un componente envuelto por `TenantProvider`.
  */
 export const useConfig = (): TenantContextProps => {
   const context = useContext(TenantContext);

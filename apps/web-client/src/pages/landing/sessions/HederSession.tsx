@@ -478,6 +478,12 @@ export const HeaderSession: React.FC<HeaderSessionProps> = ({ bgColor = 'bg-tran
 
 
 
+
+
+
+
+
+
         {/* BOTÓN DEL CARRITO CON CONTADOR */}
         {hasCart ? (
           <div

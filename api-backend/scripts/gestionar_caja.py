@@ -5,7 +5,7 @@ CLI LOGÍSTICO: GESTIÓN UNIFICADA DE CAJAS (ALTA, ASOCIACIÓN, VACIADO Y LISTAD
 =============================================================================
 Herramienta de consola unificada para administrar todo el flujo logístico:
 1. Crear una nueva caja y generar su código QR físico.
-2. Listar cajas existentes y el total de ítems contenidos.
+2. Listar cajas existentes con cálculo automático de rangos continuos (ej: 36 al 50).
 3. Agregar productos por rangos de IDs a una caja específica (ej: 1 a 30).
 4. Vaciar una caja por completo ante errores de carga.
 
@@ -30,7 +30,7 @@ CLIENTS_DIR = ROOT_DIR / "clients"
 ALIASES: dict[str, str] = {
     "veterinaria": "veterinariabeltrameli",
     "valeria": "veterinariabeltrameli",
-    "apjoya": "apjoyas",
+    "apjoyas": "apjoyas",
 }
 
 LEGACY_ENVS: dict[str, str] = {
@@ -59,10 +59,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def resolve_tenant_paths(raw_tenant: str) -> tuple[str, Path, Path, bool]:
-    """
-    Devuelve (tenant_slug, env_path, qr_output_dir, is_inside_docker).
-    Soporta ejecución dentro del contenedor Docker y en host local (clients/ + fallback legacy).
-    """
     key = raw_tenant.strip().lower()
     tenant_slug = ALIASES.get(key, key)
     in_docker = Path("/.dockerenv").exists()
@@ -104,6 +100,38 @@ def parsear_rango_ids(rango_str: str) -> list[int]:
         elif parte.isdigit():
             ids.add(int(parte))
     return sorted(list(ids))
+
+
+def comprimir_en_rangos(ids: list[int]) -> str:
+    """
+    Toma una lista ordenada de IDs (ej: [36, 37, 38, ..., 50, 60, 61, 62]) 
+    y los compacta en formato de rangos legibles (ej: '36 a 50, 60 a 62').
+    """
+    if not ids:
+        return "Vacía"
+
+    ids_unicos = sorted(list(set(ids)))
+    rangos = []
+    inicio = ids_unicos[0]
+    fin = ids_unicos[0]
+
+    for i in range(1, len(ids_unicos)):
+        if ids_unicos[i] == fin + 1:
+            fin = ids_unicos[i]
+        else:
+            if inicio == fin:
+                rangos.append(str(inicio))
+            else:
+                rangos.append(f"{inicio} a {fin}")
+            inicio = ids_unicos[i]
+            fin = ids_unicos[i]
+
+    if inicio == fin:
+        rangos.append(str(inicio))
+    else:
+        rangos.append(f"{inicio} a {fin}")
+
+    return ", ".join(rangos)
 
 
 def main():
@@ -188,21 +216,25 @@ def main():
             print(f"🖨️  Código QR guardado en: {qr_file_path.resolve()}\n")
 
         # =====================================================================
-        # OP 2: LISTAR CAJAS
+        # OP 2: LISTAR CAJAS (CON RANGOS DE IDs COMPACTOS)
         # =====================================================================
         elif opcion == "2":
             cajas = db.query(CajaModel).all()
             if not cajas:
                 print("📭 No hay cajas registradas para este tenant.")
                 return
-            print("\n" + "=" * 80)
+            print("\n" + "=" * 90)
             for c in cajas:
                 total_unidades = sum(item.cantidad for item in c.rel_items)
+                # Extraer todos los prod_id de los ítems de esta caja y ordenarlos
+                ids_en_caja = [item.prod_id for item in c.rel_items]
+                rango_formateado = comprimir_en_rangos(ids_en_caja)
+
                 print(f"🔑 Código: {c.caja_codigo} | Etiqueta: {c.caja_nombre} | Dirección: {c.direccion}")
                 print(f"👤 Responsable: {c.contacto_nombre or 'N/A'} ({c.contacto_telefono or 'N/A'})")
-                print(f"📦 Total de unidades en caja: {total_unidades} (Tipos de ítems distintos: {len(c.rel_items)})")
-                print("-" * 80)
-            print("=" * 80)
+                print(f"📦 Total unidades: {total_unidades} | 🔢 Rangos de IDs de Productos: [{rango_formateado}]")
+                print("-" * 90)
+            print("=" * 90)
 
         # =====================================================================
         # OP 3: AGREGAR PRODUCTOS POR RANGO

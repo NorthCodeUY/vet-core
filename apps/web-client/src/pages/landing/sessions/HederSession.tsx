@@ -277,7 +277,10 @@ export interface HeaderSessionProps {
  * @param {HeaderSessionProps} props - Propiedades de configuración.
  * @returns {JSX.Element} Barra de navegación completa.
  */
-export const HeaderSession: React.FC<HeaderSessionProps> = ({ bgColor = 'bg-transparent' }) => {
+export const HeaderSession: React.FC<HeaderSessionProps> = ({ 
+  bgColor = 'bg-transparent' 
+  // <!> FALTA AGREGAR ACA 
+}) => {
   /* ---------------------------------------------------------------------------
      1. CONSUMO DE CONTEXTOS GLOBALES
      --------------------------------------------------------------------------- */
@@ -483,122 +486,158 @@ export const HeaderSession: React.FC<HeaderSessionProps> = ({ bgColor = 'bg-tran
 
 
 
+{/* ===========================================================================
+   <!> INICIO INYECCIÓN VET-895: Botón de Carrito con Copywriting Explícito y Pulso Atencional
+   =========================================================================== */}
+{hasCart ? (
+  <div
+    onClick={() => setIsCartOpen(true)}
+    className={`
+      /* --- Posición --- */
+      flex                         /* Layout flexible */
+      items-center                 /* Centrado vertical */
+      gap-3                        /* Separación entre texto y botón circular */
+      cursor-pointer               /* Cursor interactivo */
+      select-none                  /* Previene selección accidental */
 
-        {/* BOTÓN DEL CARRITO CON CONTADOR */}
-        {hasCart ? (
-          <div
-            onClick={() => setIsCartOpen(true)}
-            className={`
-              /* --- Posición --- */
-              flex                   /* Layout flexible */
-              items-center           /* Centrado vertical */
-              gap-2.5                /* Separación reducida para optimizar espacio móvil */
-              cursor-pointer         /* Cursor interactivo */
-              select-none            /* Previene selección accidental */
+      /* --- Animación --- */
+      hover:opacity-85             /* Atenuación en hover */
+      active:scale-95              /* Efecto táctil de pulsación */
+      transition-all               /* Transición fluida */
+      group                        /* Agrupador de animación */
+    `}
+  >
+    {/* Texto dinámico de conversión: Se transforma en "¡Terminá tu compra!" si hay ítems */}
+    <div className={`
+      /* --- Posición --- */
+      flex
+      flex-col
+      items-end
+      leading-tight
+    `}>
+      <span className={`
+        /* --- Texto --- */
+        text-[9px]
+        uppercase
+        font-black
+        tracking-wider
+        ${itemCount > 0 ? 'text-vete-error animate-pulse' : 'text-vete-text-muted'}
+      `}>
+        {itemCount > 0 ? '¡Terminá tu compra!' : 'Carrito'}
+      </span>
+      <span className={`
+        /* --- Texto --- */
+        text-vete-primary
+        font-black
+        text-sm
+        md:text-base
+      `}>
+        {itemCount > 0 ? `$${total.toFixed(2)}` : 'Vacío'}
+      </span>
+    </div>
 
-              /* --- Animación --- */
-              hover:opacity-85       /* Atenuación en hover */
-              active:scale-95        /* Efecto táctil */
-              transition-all         /* Transición fluida */
-              group                  /* Agrupador de animación */
-            `}
-          >
-            {/* <!> Modificación: Visualización del Total priorizada para móvil y escritorio */}
-            <div className={`
-              /* --- Posición --- */
-              flex                   /* Visible en todas las pantallas (Móvil y Desktop) */
-              flex-col               /* Disposición vertical */
-              items-end              /* Alineado a la derecha */
-              leading-none           /* Sin interlineado sobrante */
-            `}>
-              <span className={`
-                /* --- Texto --- */
-                text-[8px]           /* Tamaño micro compacto */
-                uppercase            /* Mayúsculas */
-                font-bold            /* Grosor 700 */
-                text-vete-text-muted /* Color atenuado */
-                tracking-widest      /* Espaciado amplio */
-              `}>
-                {itemCount > 0 ? 'Total' : 'Carrito'}
-              </span>
-              <span className={`
-                /* --- Texto --- */
-                text-vete-primary    /* Color de marca */
-                font-black           /* Grosor 900 */
-                text-xs              /* Tamaño adaptado para mobile */
-                md:text-base         /* Tamaño destacado en escritorio */
-              `}>
-                {itemCount > 0 ? `$${total.toFixed(2)}` : 'Vacío'}
-              </span>
-            </div>
+    {/* Icono Circular de Carrito con Efecto de Pulso en el borde */}
+    <div className={`
+      /* --- Posición --- */
+      relative
+      flex
+      items-center
+      justify-center
 
-            {/* Icono Circular de Carrito con Animación de Latido / Atención si hay productos */}
-            <div className={`
-              /* --- Posición --- */
-              relative               /* Contexto para el badge absoluto */
-              flex                   /* Centrado flexbox */
-              items-center           /* Centrado vertical */
-              justify-center         /* Centrado horizontal */
+      /* --- Dimensiones --- */
+      p-2.5
 
-              /* --- Dimensiones --- */
-              p-2.5                  /* Padding interno */
+      /* --- Colores --- */
+      bg-vete-primary
+      text-white
+      shadow-lg
+      shadow-vete-primary/30
 
-              /* --- Colores --- */
-              bg-vete-primary        /* Fondo de marca */
-              text-white             /* Icono blanco */
-              shadow-lg              /* Sombra pronunciada */
-              shadow-vete-primary/25 /* Resplandor de color institucional */
+      /* --- Estilo --- */
+      rounded-full
 
-              /* --- Estilo --- */
-              rounded-full           /* Circular */
+      /* --- Animación --- */
+      transition-transform
+      group-hover:scale-105
+    `}>
+      {/* Anillo de pulso sutil por detrás del icono cuando hay compras */}
+      {itemCount > 0 && (
+        <span className={`
+          absolute
+          inset-0
+          rounded-full
+          bg-vete-primary
+          animate-ping
+          opacity-30
+          pointer-events-none
+        `} />
+      )}
 
-              /* --- Animación --- */
-              transition-transform   /* Transición suave */
-              group-hover:scale-105  /* Aumento sutil en hover */
-              ${itemCount > 0 ? 'animate-bounce' : ''} /* <!> Animación de rebote sutil para llamar la atención cuando hay ítems */
-            `}>
-              <ShoppingCart size={18} />
+      <ShoppingCart size={18} className="relative z-10" />
 
-              {/* Badge Numérico Flotante */}
-              {itemCount > 0 && (
-                <span className={`
-                  /* --- Posición --- */
-                  absolute           /* Flota sobre la esquina */
-                  -top-1             /* Sobresale arriba */
-                  -right-1           /* Sobresale a la derecha */
-                  flex               /* Centrado */
-                  items-center       /* Centrado vertical */
-                  justify-center     /* Centrado horizontal */
+      {/* Badge Numérico Flotante */}
+      {itemCount > 0 && (
+        <span className={`
+          /* --- Posición --- */
+          absolute
+          -top-1
+          -right-1
+          z-20
+          flex
+          items-center
+          justify-center
 
-                  /* --- Dimensiones --- */
-                  w-5                /* Diámetro de 1.25rem */
-                  h-5                /* Diámetro de 1.25rem */
+          /* --- Dimensiones --- */
+          w-5
+          h-5
 
-                  /* --- Colores --- */
-                  bg-vete-error      /* Color de alerta */
-                  text-white         /* Texto blanco */
-                  border-2           /* Borde separador */
-                  border-white       /* Color de borde */
+          /* --- Colores --- */
+          bg-vete-error
+          text-white
+          border-2
+          border-white
 
-                  /* --- Texto --- */
-                  text-[10px]        /* Tamaño micro */
-                  font-black         /* Grosor 900 */
+          /* --- Texto --- */
+          text-[10px]
+          font-black
 
-                  /* --- Estilo --- */
-                  rounded-full       /* Círculo */
+          /* --- Estilo --- */
+          rounded-full
 
-                  /* --- Animación --- */
-                  animate-in         /* Entrada animada */
-                  zoom-in-50         /* Efecto de zoom */
-                `}>
-                  {itemCount}
-                </span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="w-8" />
-        )}
+          /* --- Animación --- */
+          animate-in
+          zoom-in-50
+        `}>
+          {itemCount}
+        </span>
+      )}
+    </div>
+  </div>
+) : (
+  <div className="w-8" />
+)}
+{/* <!> FIN INYECCIÓN VET-895 */}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

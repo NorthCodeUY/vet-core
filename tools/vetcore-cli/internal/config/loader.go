@@ -1,7 +1,5 @@
 // tools/vetcore-cli/internal/config/loader.go
-
-
-// Package config gestiona las variables de entorno locales y configuración del CLI.
+// <!> Modificación quirúrgica: soporte para credenciales maestras de R2, IA y base de datos
 package config
 
 import (
@@ -13,22 +11,24 @@ import (
 
 // CLIConfig contiene las credenciales fijas de infraestructura.
 type CLIConfig struct {
-	DBUser      string
-	DBPassword  string
-	DBContainer string
+	DBUser        string
+	DBPassword    string
+	DBContainer   string
+	AIKey         string
+	R2AccountID   string
+	R2EndpointURL string
 }
 
-// LoadLocalEnv lee el archivo .env dentro de tools/vetcore-cli/ o la ruta especificada.
+// LoadLocalEnv lee el archivo .env privado de la CLI.
 func LoadLocalEnv(cliDir string) (*CLIConfig, error) {
 	envPath := filepath.Join(cliDir, ".env")
 	cfg := &CLIConfig{
-		DBUser:      "postgres",   // Valor por defecto si no está definido
-		DBContainer: "vet_db_bel", // Nombre estándar del contenedor
+		DBUser:      "postgres",
+		DBContainer: "vet_db_bel",
 	}
 
 	file, err := os.Open(envPath)
 	if err != nil {
-		// Si el archivo no existe, retornamos los valores por defecto sin frenar
 		return cfg, nil
 	}
 	defer file.Close()
@@ -36,7 +36,6 @@ func LoadLocalEnv(cliDir string) (*CLIConfig, error) {
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		// Ignorar líneas vacías y comentarios
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -56,6 +55,12 @@ func LoadLocalEnv(cliDir string) (*CLIConfig, error) {
 			cfg.DBPassword = val
 		case "DB_CONTAINER":
 			cfg.DBContainer = val
+		case "AI_API_KEY":
+			cfg.AIKey = val
+		case "R2_ACCOUNT_ID":
+			cfg.R2AccountID = val
+		case "R2_ENDPOINT_URL":
+			cfg.R2EndpointURL = val
 		}
 	}
 

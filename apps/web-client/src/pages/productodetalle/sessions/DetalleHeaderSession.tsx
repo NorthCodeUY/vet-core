@@ -25,6 +25,7 @@ interface DetalleHeaderSessionProps {
   cantidadEnCarrito?: number;
   onDecrease?: () => void;
   onClearAll?: () => void; // Prop diferenciada para vaciar por completo el producto
+  onOpenCart?: () => void; // <!> Prop para abrir el carrito
 }
 
 /**
@@ -41,6 +42,7 @@ export const DetalleHeaderSession: React.FC<DetalleHeaderSessionProps> = ({
   cantidadEnCarrito = 0,
   onDecrease,
   onClearAll,
+  onOpenCart,
 }) => {
   return (
     <header className={`
@@ -92,9 +94,55 @@ export const DetalleHeaderSession: React.FC<DetalleHeaderSessionProps> = ({
         <ArrowLeft size={20} />
       </button>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       {/*  WIDGET CENTRAL: Píldora con Icono de Carrito, Contador, Menos y Papelera a Cero */}
       {cantidadEnCarrito > 0 ? (
-        <div className={`
+        <div 
+          onClick={onOpenCart} // <!> Dispara la transición directa
+          title="Finalizar compra"
+          aria-label="Finalizar compra"
+          
+          className={`
           /* --- Posición --- */
           flex                         /* Flex central */
           items-center                 /* Centrado vertical */
@@ -129,7 +177,8 @@ export const DetalleHeaderSession: React.FC<DetalleHeaderSessionProps> = ({
             /* --- Colores --- */
             bg-vete-primary            /* Fondo marca */
             text-white                 /* Icono blanco */
-          `}>
+            `}
+          >
             <ShoppingCart size={13} />
           </div>
 

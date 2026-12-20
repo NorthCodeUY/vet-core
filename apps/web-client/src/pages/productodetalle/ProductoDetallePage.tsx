@@ -42,6 +42,7 @@ import type { ApiProduct } from '../../types/product_types';
 export interface ProductoDetalleModalProps {
   producto: ApiProduct | null;
   onClose: () => void;
+  onOpenCart?: () => void; // <!> Nuevo callback para disparar la apertura del drawer de checkout
 }
 
 /**
@@ -54,6 +55,7 @@ export interface ProductoDetalleModalProps {
 export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
   producto,
   onClose,
+  onOpenCart, // <!> Recibimos la prop
 }) => {
   /* ===========================================================================
      1. CONSUMO DE CONTEXTOS GLOBALES
@@ -330,6 +332,14 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
         `}
       >
 
+
+
+
+
+
+
+
+
         {/* Cabecera Modular unificada con Widget de Carrito Integrado */}
         <DetalleHeaderSession
           title={producto.prod_nombre}
@@ -338,6 +348,12 @@ export const ProductoDetallePage: React.FC<ProductoDetalleModalProps> = ({
           cantidadEnCarrito={totalUnidadesEnPedido}
           onDecrease={handleDecreaseQuantity}
           onClearAll={handleRemoveAllFromCart}
+          onOpenCart={() => {
+            onClose(); // 1. Cierra el modal de detalle del producto
+            if (typeof onOpenCart === 'function') {
+              onOpenCart(); // 2. Abre instantáneamente el drawer del carrito
+            }
+          }}
         />
 
         {/* ===================================================================

@@ -9,22 +9,41 @@ Herramienta de consola unificada para administrar todo el flujo logístico:
 3. Agregar productos por rangos de IDs a una caja específica (ej: 1 a 30).
 4. Vaciar una caja por completo ante errores de carga.
 
-Uso:
-    python scripts/gestionar_caja.py --tenant ecopercha
-    python scripts/gestionar_caja.py --tenant apjoyas
+Uso (desde vet-core/ o api-backend/):
+    python api-backend/scripts/gestionar_caja.py --tenant ecopercha
+    docker exec -it backend_ecopercha python scripts/gestionar_caja.py --tenant ecopercha
 """
 
 import argparse
 import os
 import sys
 import uuid
-import qrcode
 from pathlib import Path
+
+import qrcode
 from dotenv import load_dotenv
 
-# Agregar la raíz del backend al PYTHONPATH
-root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.append(root_dir)
+API_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = API_DIR.parent
+CLIENTS_DIR = ROOT_DIR / "clients"
+
+ALIASES: dict[str, str] = {
+    "veterinaria": "veterinariabeltrameli",
+    "valeria": "veterinariabeltrameli",
+    "apjoya": "apjoyas",
+}
+
+LEGACY_ENVS: dict[str, str] = {
+    "veterinariabeltrameli": ".env.veterinaria",
+    "flordeloto": ".env.flordeloto",
+    "ecopercha": ".env.ecopercha",
+    "apjoyas": ".env.apjoyas",
+}
+
+# Asegura imports 'app.*' aunque se ejecute desde vet-core/
+os.chdir(API_DIR)
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
 
 
 def parse_args() -> argparse.Namespace:
@@ -34,9 +53,34 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--tenant",
         default="veterinaria",
-        help="Slug del tenant (ej: ecopercha, apjoyas, veterinaria)",
+        help="Slug del tenant (ej: ecopercha, apjoyas, veterinariabeltrameli)",
     )
     return parser.parse_args()
+
+
+def resolve_tenant_paths(raw_tenant: str) -> tuple[str, Path, Path, bool]:
+    """
+    Devuelve (tenant_slug, env_path, qr_output_dir, is_inside_docker).
+    Soporta ejecución dentro del contenedor Docker y en host local (clients/ + fallback legacy).
+    """
+    key = raw_tenant.strip().lower()
+    tenant_slug = ALIASES.get(key, key)
+    in_docker = Path("/.dockerenv").exists()
+
+    if in_docker:
+        env_path = API_DIR / ".env"
+        qr_dir = API_DIR / "static" / "qrs_cajas"
+        return tenant_slug, env_path, qr_dir, True
+
+    new_env = CLIENTS_DIR / tenant_slug / ".env"
+    if new_env.is_file():
+        qr_dir = CLIENTS_DIR / tenant_slug / "assets" / "qrs_cajas"
+        return tenant_slug, new_env, qr_dir, False
+
+    legacy_name = LEGACY_ENVS.get(tenant_slug, f".env.{tenant_slug}")
+    legacy_env = API_DIR / legacy_name
+    qr_dir = API_DIR / "static" / key / "qrs_cajas"
+    return tenant_slug, legacy_env, qr_dir, False
 
 
 def parsear_rango_ids(rango_str: str) -> list[int]:
@@ -64,17 +108,17 @@ def parsear_rango_ids(rango_str: str) -> list[int]:
 
 def main():
     args = parse_args()
-    tenant_key = args.tenant.strip().lower()
-    env_path = f".env.{tenant_key}"
+    tenant_slug, env_path, qr_output_dir, in_docker = resolve_tenant_paths(args.tenant)
 
-    if not os.path.exists(env_path):
+    if not env_path.is_file():
         print(f"❌ Error: No existe el archivo de configuración '{env_path}'.")
         sys.exit(1)
 
-    os.environ["ENV_FILE"] = env_path
+    os.environ["ENV_FILE"] = str(env_path)
     load_dotenv(dotenv_path=env_path, override=True)
-    os.environ["IS_DOCKER"] = "false"
-    os.environ["DB_HOST"] = "localhost"
+    if not in_docker:
+        os.environ["IS_DOCKER"] = "false"
+        os.environ["DB_HOST"] = "localhost"
 
     from app.database import SessionLocal
     from app.models.caja_model import CajaModel
@@ -85,13 +129,15 @@ def main():
 
     try:
         print("\n" + "=" * 60)
-        print(f"📦 [SISTEMA LOGÍSTICO] - GESTOR UNIFICADO DE CAJAS [{tenant_key.upper()}]")
+        print(f"📦 [SISTEMA LOGÍSTICO] - GESTOR DE CAJAS [{tenant_slug.upper()}]")
+        print(f"📄 Config : {env_path}")
+        print(f"📁 QRs en : {qr_output_dir}")
         print("=" * 60)
         print("1. ➕ Crear nueva caja (Alta y QR)")
         print("2. 📋 Listar cajas existentes y contenido")
         print("3. ➕ Agregar productos por rango de ID a una caja")
         print("4. 🗑️  Vaciar caja (eliminar todos sus ítems)")
-        
+
         opcion = input("\n👉 Selecciona una opción (1, 2, 3 o 4): ").strip()
 
         # =====================================================================
@@ -121,24 +167,22 @@ def main():
                 deposito_referencia=f"{referencia} | Maps: {google_maps_url}" if google_maps_url else referencia,
                 contacto_nombre=contacto_nombre,
                 contacto_telefono=contacto_telefono,
-                estado="DISPONIBLE"
+                estado="DISPONIBLE",
             )
             db.add(nueva_caja)
             db.commit()
             db.refresh(nueva_caja)
 
-            print(f"\n" + "-" * 60)
-            print(f"✅ ¡Caja creada exitosamente!")
+            print("\n" + "-" * 60)
+            print("✅ ¡Caja creada exitosamente!")
             print(f"🔑 CÓDIGO DE CAJA   : {nueva_caja.caja_codigo}  <-- (Usa este código para operar)")
             print(f"📍 Dirección        : {direccion}")
             print("-" * 60)
 
-            # Generar QR
-            output_dir = Path(f"static/{tenant_key}/qrs_cajas")
-            output_dir.mkdir(parents=True, exist_ok=True)
-            qr_file_path = output_dir / f"{nueva_caja.caja_codigo}.png"
+            qr_output_dir.mkdir(parents=True, exist_ok=True)
+            qr_file_path = qr_output_dir / f"{nueva_caja.caja_codigo}.png"
             payload_qr = f"CAJA:{nueva_caja.caja_codigo} | Lote:{nombre_caja} | Resp:{contacto_nombre or 'N/A'}"
-            
+
             img = qrcode.make(payload_qr)
             img.save(str(qr_file_path))
             print(f"🖨️  Código QR guardado en: {qr_file_path.resolve()}\n")
@@ -171,7 +215,7 @@ def main():
                 return
 
             print(f"📦 Caja encontrada: '{caja.caja_nombre}' (ID: {caja.caja_id})")
-            
+
             rango_input = input("🔢 Ingresa el rango de IDs de productos (ej: 1 a 30, 45, 50 a 60): ").strip()
             ids_productos = parsear_rango_ids(rango_input)
 
@@ -180,7 +224,7 @@ def main():
                 return
 
             print(f"🔍 IDs analizados a vincular: {ids_productos}")
-            
+
             agregados = 0
             for prod_id in ids_productos:
                 producto = db.query(ProductoModel).filter(ProductoModel.prod_id == prod_id).first()
@@ -190,7 +234,7 @@ def main():
 
                 item_existente = db.query(CajaItemModel).filter(
                     CajaItemModel.caja_id == caja.caja_id,
-                    CajaItemModel.prod_id == prod_id
+                    CajaItemModel.prod_id == prod_id,
                 ).first()
 
                 if item_existente:
@@ -200,7 +244,7 @@ def main():
                         caja_id=caja.caja_id,
                         prod_id=prod_id,
                         var_id=None,
-                        cantidad=1
+                        cantidad=1,
                     )
                     db.add(nuevo_item)
                 agregados += 1
@@ -219,7 +263,7 @@ def main():
                 return
 
             confirmacion = input(f"⚠️  ¿Estás seguro de VACIAR todo el contenido de la caja '{caja.caja_codigo}'? (s/N): ").strip().lower()
-            if confirmacion == 's':
+            if confirmacion == "s":
                 db.query(CajaItemModel).filter(CajaItemModel.caja_id == caja.caja_id).delete()
                 db.commit()
                 print(f"🗑️  Caja '{caja.caja_codigo}' vaciada correctamente. Todos los ítems fueron removidos.")

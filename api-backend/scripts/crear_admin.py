@@ -3,50 +3,82 @@
 =============================================================================
 CLI ADMINISTRATIVO: CREACIÓN DE SUPERUSUARIOS / ADMINISTRADORES
 =============================================================================
-Uso:
-    python scripts/crear_admin.py veterinaria admin@beltramelli.com ClaveSegura2024
-    python scripts/crear_admin.py flordeloto admin@flordeloto.com ClaveSegura2024
+Uso (desde vet-core/ o api-backend/):
+    python api-backend/scripts/crear_admin.py ecopercha admin@ecopercha.com ClaveSegura2024
+    docker exec -it backend_ecopercha python scripts/crear_admin.py ecopercha admin@ecopercha.com ClaveSegura2024
 """
 
-import sys
 import os
+import sys
+from pathlib import Path
 from dotenv import load_dotenv
+
+API_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = API_DIR.parent
+CLIENTS_DIR = ROOT_DIR / "clients"
+
+ALIASES: dict[str, str] = {
+    "veterinaria": "veterinariabeltrameli",
+    "valeria": "veterinariabeltrameli",
+    "apjoya": "apjoyas",
+}
+
+LEGACY_ENVS: dict[str, str] = {
+    "veterinariabeltrameli": ".env.veterinaria",
+    "flordeloto": ".env.flordeloto",
+    "ecopercha": ".env.ecopercha",
+    "apjoyas": ".env.apjoyas",
+}
 
 # 1. Validación de parámetros de línea de comandos
 if len(sys.argv) < 4:
     print("\n❌ Parámetros insuficientes.")
-    print("👉 Uso correcto: python scripts/crear_admin.py [tenant] [email] [password]\n")
+    print("👉 Uso correcto: python api-backend/scripts/crear_admin.py [tenant] [email] [password]\n")
     sys.exit(1)
 
-tenant_key = sys.argv[1].lower()
+raw_tenant = sys.argv[1].strip().lower()
+tenant_slug = ALIASES.get(raw_tenant, raw_tenant)
 email = sys.argv[2].strip().lower()
 password = sys.argv[3].strip()
 
-# 2. Configurar entorno y forzar carga antes de cualquier import de SQLAlchemy
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-env_path = f".env.{tenant_key}"
+# 2. Asegurar PYTHONPATH y resolución de .env antes de importar SQLAlchemy/app
+os.chdir(API_DIR)
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
 
-if not os.path.exists(env_path):
+in_docker = Path("/.dockerenv").exists()
+if in_docker:
+    env_path = API_DIR / ".env"
+else:
+    new_env = CLIENTS_DIR / tenant_slug / ".env"
+    if new_env.is_file():
+        env_path = new_env
+    else:
+        legacy_name = LEGACY_ENVS.get(tenant_slug, f".env.{tenant_slug}")
+        env_path = API_DIR / legacy_name
+
+if not env_path.is_file():
     print(f"❌ Error: Archivo de configuración '{env_path}' no existe.")
     sys.exit(1)
 
-# Cargar variables del tenant específico antes de inicializar database.py
+os.environ["ENV_FILE"] = str(env_path)
 load_dotenv(dotenv_path=env_path, override=True)
-os.environ["IS_DOCKER"] = "false"
-os.environ["DB_HOST"] = "localhost"
+if not in_docker:
+    os.environ["IS_DOCKER"] = "false"
+    os.environ["DB_HOST"] = "localhost"
 
 # 3. Imports diferidos: garantizan que 'app.database' lea las variables recién inyectadas
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from app.database import Base, engine
-import app.models  # Registra todos los modelos en Base.metadata
+import app.models  # noqa: F401 - Registra todos los modelos en Base.metadata
 from app.models.user_model import UserModel
 from app.security import get_password_hash
 
 
 def main() -> None:
-    # Garantizar que las tablas existan en la base de datos del tenant
-    print(f"[*] Verificando esquema relacional en base de datos de [{tenant_key.upper()}]...")
+    print(f"[*] Config cargada: {env_path}")
+    print(f"[*] Verificando esquema relacional en base de datos de [{tenant_slug.upper()}]...")
     Base.metadata.create_all(bind=engine)
 
     Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -64,7 +96,7 @@ def main() -> None:
             usuario_existente.usu_rol = "ADMIN"
             usuario_existente.usu_activo = True
         else:
-            print(f"[*] Creando nuevo Superusuario ADMIN para [{tenant_key.upper()}]...")
+            print(f"[*] Creando nuevo Superusuario ADMIN para [{tenant_slug.upper()}]...")
             nuevo_admin = UserModel(
                 usu_email=email,
                 usu_password_hash=password_hasheada,
@@ -76,7 +108,7 @@ def main() -> None:
             db.add(nuevo_admin)
 
         db.commit()
-        print(f"✅ Administrador '{email}' configurado exitosamente en [{tenant_key.upper()}].\n")
+        print(f"✅ Administrador '{email}' configurado exitosamente en [{tenant_slug.upper()}].\n")
 
     except Exception as e:
         db.rollback()

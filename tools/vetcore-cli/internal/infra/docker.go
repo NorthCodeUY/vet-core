@@ -1,5 +1,5 @@
 // tools/vetcore-cli/internal/infra/docker.go
-// Package infra gestiona la interacción con Docker, PostgreSQL y orquestación de contenedores.
+// Package infra gestiona la interacción con PostgreSQL, deploy.sh y los scripts del backend.
 package infra
 
 import (
@@ -12,163 +12,84 @@ import (
 	"time"
 )
 
-// DockerManager encapsula las operaciones sobre Docker y docker-compose.
+// DockerManager ejecuta comandos de infraestructura.
 type DockerManager struct {
 	rootDir string
 }
 
-// NewDockerManager crea una nueva instancia del orquestador de infraestructura.
+// NewDockerManager inicializa el gestor de Docker.
 func NewDockerManager(rootDir string) *DockerManager {
 	return &DockerManager{rootDir: rootDir}
 }
 
-
-// CreateDatabaseIfNotExists crea la base de datos <slug>_db dentro de vet_db_bel.
+// CreateDatabaseIfNotExists crea la base física <slug>_db en vet_db_bel si no existe.
 func (d *DockerManager) CreateDatabaseIfNotExists(ctx context.Context, slug string, dbUser string) error {
 	dbName := strings.ReplaceAll(slug, "-", "_") + "_db"
-
 	fmt.Printf("🗄️  Verificando existencia de base de datos '%s' con usuario '%s'...\n", dbName, dbUser)
 
 	ctxTimeout, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	// Comprobar si ya existe
 	checkSQL := fmt.Sprintf("SELECT 1 FROM pg_database WHERE datname = '%s';", dbName)
 	cmdCheck := exec.CommandContext(ctxTimeout, "docker", "exec", "-i", "vet_db_bel", "psql", "-U", dbUser, "-d", "postgres", "-tAc", checkSQL)
-	checkOut, err := cmdCheck.Output()
-	if err != nil {
-		return fmt.Errorf("fallo al consultar base de datos en vet_db_bel (usuario: %s): %s (error: %w)", dbUser, string(checkOut), err)
-	}
+	out, _ := cmdCheck.Output()
 
-	if strings.TrimSpace(string(checkOut)) == "1" {
-		fmt.Printf("ℹ️  La base de datos '%s' ya existe en PostgreSQL.\n", dbName)
+	if strings.TrimSpace(string(out)) == "1" {
+		fmt.Printf("ℹ️  La base de datos '%s' ya existe.\n", dbName)
 		return nil
 	}
 
-	// Crear la base física
 	fmt.Printf("⚙️  Creando base de datos '%s' en PostgreSQL...\n", dbName)
 	createSQL := fmt.Sprintf("CREATE DATABASE \"%s\";", dbName)
 	cmdCreate := exec.CommandContext(ctxTimeout, "docker", "exec", "-i", "vet_db_bel", "psql", "-U", dbUser, "-d", "postgres", "-c", createSQL)
-	if out, err := cmdCreate.CombinedOutput(); err != nil {
-		return fmt.Errorf("error al ejecutar CREATE DATABASE: %s (error: %w)", string(out), err)
+	if errOut, err := cmdCreate.CombinedOutput(); err != nil {
+		return fmt.Errorf("error al ejecutar CREATE DATABASE: %s (%w)", string(errOut), err)
 	}
 
-	fmt.Printf("✅ Base de datos '%s' creada exitosamente.\n", dbName)
+	fmt.Printf("✅ Base de datos '%s' creada con éxito.\n", dbName)
 	return nil
 }
 
+// ExecuteDeploy invoca ./deploy.sh <slug> para levantar el stack modular del cliente.
+func (d *DockerManager) ExecuteDeploy(ctx context.Context, slug string) error {
+	fmt.Printf("🚀 Desplegando stack con ./deploy.sh %s...\n", slug)
+	deployScript := filepath.Join(d.rootDir, "deploy.sh")
 
-// EnsureStaticDir crea el directorio api-backend/static/<slug> necesario para el montaje de volúmenes.
-func (d *DockerManager) EnsureStaticDir(slug string) error {
-	staticPath := filepath.Join(d.rootDir, "api-backend", "static", slug)
-	if err := os.MkdirAll(staticPath, 0755); err != nil {
-		if os.IsPermission(err) {
-			return fmt.Errorf("permiso denegado al crear %s.\n💡 Solución: Ejecuta en tu terminal: sudo chown -R $USER:$USER api-backend/static", staticPath)
-		}
-		return fmt.Errorf("error al crear directorio estático %s: %w", staticPath, err)
-	}
-	return nil
-}
-
-
-// AppendBackendService injecta el nuevo servicio en api-backend/docker-compose.yml justo antes de 'networks:'.
-func (d *DockerManager) AppendBackendService(slug string) error {
-	composePath := filepath.Join(d.rootDir, "api-backend", "docker-compose.yml")
-
-	content, err := os.ReadFile(composePath)
-	if err != nil {
-		return fmt.Errorf("no se pudo leer docker-compose.yml: %w", err)
-	}
-
-	strContent := string(content)
-	serviceName := fmt.Sprintf("backend-%s", slug)
-
-	// Idempotencia: evitar inyectar dos veces el mismo servicio si ya existe
-	if strings.Contains(strContent, serviceName+":") {
-		fmt.Printf("ℹ️  El servicio '%s' ya está declarado en docker-compose.yml, se omite inyección.\n", serviceName)
-		return nil
-	}
-
-	// Fragmento YAML a inyectar respetando exactamente la indentación de tu compose
-	serviceSnippet := fmt.Sprintf(`
-  # ---------------------------------------------------------------------------
-  # TENANT: %s
-  # Consume variables exclusivamente de .env.%s
-  # ---------------------------------------------------------------------------
-  %s:
-    build: .
-    container_name: backend_%s
-    restart: always
-    env_file:
-      - .env.%s
-    depends_on:
-      - db-vet_bel
-    volumes:
-      - ./app:/app/app
-      - ./static/%s:/app/static
-    networks:
-      - northcode-net
-
-`, strings.ToUpper(slug), slug, serviceName, slug, slug, slug)
-
-	// Buscamos el punto de corte: justo antes de la sección global "networks:"
-	cutPoint := "\nnetworks:"
-	idx := strings.Index(strContent, cutPoint)
-	if idx == -1 {
-		return fmt.Errorf("no se encontró la sección 'networks:' en docker-compose.yml para inyectar el servicio")
-	}
-
-	newContent := strContent[:idx] + serviceSnippet + strContent[idx:]
-
-	if err := os.WriteFile(composePath, []byte(newContent), 0644); err != nil {
-		return fmt.Errorf("error al guardar cambios en docker-compose.yml: %w", err)
-	}
-
-	fmt.Printf("📝 Servicio '%s' agregado a api-backend/docker-compose.yml\n", serviceName)
-	return nil
-}
-
-// UpBackendService construye (si es necesario) y levanta el nuevo contenedor de backend en segundo plano.
-func (d *DockerManager) UpBackendService(ctx context.Context, slug string) error {
-	serviceName := fmt.Sprintf("backend-%s", slug)
-	fmt.Printf("🚀 Levantando contenedor Docker '%s'...\n", serviceName)
-
-	backendDir := filepath.Join(d.rootDir, "api-backend")
-
-	// docker compose up -d backend-<slug>
-	cmd := exec.CommandContext(ctx, "docker", "compose", "up", "-d", serviceName)
-	cmd.Dir = backendDir // Ejecutamos el comando desde api-backend/
+	cmd := exec.CommandContext(ctx, "bash", deployScript, slug)
+	cmd.Dir = d.rootDir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("fallo al levantar contenedor %s: %w", serviceName, err)
+		return fmt.Errorf("fallo al ejecutar deploy.sh: %w", err)
 	}
 
 	return nil
 }
 
-// RunInitialSeeds ejecuta scripts/seed_subcategorias.py y scripts/crear_admin.py dentro del nuevo contenedor.
-func (d *DockerManager) RunInitialSeeds(ctx context.Context, slug string) error {
+// CreateDefaultAdmin crea el superusuario admin@<slug>.com con password por defecto 654321.
+func (d *DockerManager) CreateDefaultAdmin(ctx context.Context, slug string) error {
 	containerName := fmt.Sprintf("backend_%s", slug)
-	fmt.Printf("🌱 Esperando 3 segundos a que FastAPI y PostgreSQL estabilicen conexión...\n")
+	adminEmail := fmt.Sprintf("admin@%s.com", slug)
+	adminPassword := "654321"
+
+	fmt.Printf("🌱 Esperando estabilización del contenedor %s...\n", containerName)
 	time.Sleep(3 * time.Second)
 
-	seeds := []string{
-		"scripts/seed_subcategorias.py",
-		"scripts/crear_admin.py",
+	fmt.Printf("👤 Creando administrador (%s) en %s...\n", adminEmail, containerName)
+
+	cmd := exec.CommandContext(ctx, "docker", "exec",
+		"-e", fmt.Sprintf("ADMIN_EMAIL=%s", adminEmail),
+		"-e", fmt.Sprintf("ADMIN_PASSWORD=%s", adminPassword),
+		containerName, "python", "scripts/crear_admin.py",
+	)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("error al ejecutar crear_admin.py: %w", err)
 	}
 
-	for _, script := range seeds {
-		fmt.Printf("🌿 Ejecutando %s en %s...\n", script, containerName)
-		cmd := exec.CommandContext(ctx, "docker", "exec", containerName, "python", script)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("error al ejecutar seed '%s' en %s: %w", script, containerName, err)
-		}
-	}
-
+	fmt.Printf("✅ Superusuario creado: %s | Contraseña: %s\n", adminEmail, adminPassword)
 	return nil
 }

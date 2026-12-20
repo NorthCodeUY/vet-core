@@ -1,10 +1,8 @@
-// /apps/web-client/src/pages/landing/LlandingPage.tsx
-
 /* =============================================================================
-   PÁGINA PRINCIPAL: ORQUESTADOR DE LANDING PAGE MULTI-TENANT (LlandingPage)
+   ORQUESTADOR DE LANDING PAGE MULTI-TENANT (LandingPage)
    ============================================================================= */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useConfig } from '../../context/tenant_context';
 
 /* --- Componentes de Infraestructura Visual --- */
@@ -21,61 +19,17 @@ import { PlanSession } from './sessions/PlanSession';
 import PortfolioSession from './sessions/PortfolioSession';
 import MapsSession from './sessions/MapsSession';
 import FooterSession from './sessions/FooterSession';
+import { PedidoDrawer } from '../pedido/PedidoDrawer';
+import { ProductoDetallePage } from '../productodetalle/ProductoDetallePage';
 
-/**
- * Representa la definición base de una sección lista para renderizarse.
- * 
- * @interface ActiveSectionDefinition
- * @property {string} id - Identificador único de la sección (usado para anclas # y claves React).
- * @property {function(string): React.ReactNode} renderComponent - Función que despacha el JSX de la sección.
- * @property {boolean} [groupWithPrevious=false] - Si es true, conserva el mismo color de fondo que la sección anterior sin alternar.
- */
-interface ActiveSectionDefinition {
-  id: string;
-  renderComponent: (bgColor: string) => React.ReactNode;
-  groupWithPrevious?: boolean;
-}
-
-/**
- * Variantes de color permitidas para la alternancia de contrastes.
- */
-type SectionThemeVariant = 'secondary' | 'dark';
-
-/**
- * Sección procesada con sus colores de fondo y transiciones calculadas.
- * 
- * @interface ProcessedSection
- * @extends ActiveSectionDefinition
- * @property {SectionThemeVariant} currentTheme - Color de fondo de la sección actual.
- * @property {SectionThemeVariant} previousTheme - Color de fondo de la sección anterior (para la onda SVG).
- * @property {boolean} isFirst - Indica si es la primera sección de la página.
- */
-interface ProcessedSection extends ActiveSectionDefinition {
-  currentTheme: SectionThemeVariant;
-  previousTheme: SectionThemeVariant;
-  isFirst: boolean;
-}
-
-/**
- * Página principal multi-tenant (`LandingPage`).
- * 
- * Utiliza un motor de pipeline que inspecciona las banderas de activación (`features`),
- * filtra únicamente las secciones habilitadas por el cliente y calcula automáticamente
- * la alternancia de colores (`bg-vete-secondary` <-> `bg-vete-dark`) y las ondas SVG
- * para que nunca coincidan dos fondos iguales ni queden divisores dobles.
- *
- * @component
- * @returns {JSX.Element} Landing page orquestada dinámicamente.
- */
 export default function LandingPage(): React.JSX.Element {
-  /* ---------------------------------------------------------------------------
-     1. CONSUMO DEL CONTEXTO MULTI-TENANT
-     --------------------------------------------------------------------------- */
   const { config } = useConfig();
 
-  /* ---------------------------------------------------------------------------
-     2. EVALUACIÓN SEGURA DE FEATURE FLAGS
-     --------------------------------------------------------------------------- */
+  // Estados globales de apertura en la Landing Page
+  const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
+
+  // Evaluación de Feature Flags y Pipeline de Secciones...
   const hasHero = Boolean(config?.features?.has_hero);
   const hasProducts = Boolean(config?.features?.has_products);
   const hasServices = Boolean(config?.features?.has_services && config?.services_section?.items?.length);
@@ -85,173 +39,85 @@ export default function LandingPage(): React.JSX.Element {
   const hasDividers = Boolean(config?.features?.has_dividers);
   const hasFloatingBottomBar = Boolean(config?.features?.has_floating_bottom_bar);
 
-  /* ---------------------------------------------------------------------------
-     3. PIPELINE DE SECCIONES ACTIVAS (Filtrado en Orden de Aparición)
-     Para agregar una sección nueva, simplemente agregas un 'if' en esta lista.
-     --------------------------------------------------------------------------- */
-  const activeSectionsPipeline = useMemo<ActiveSectionDefinition[]>(() => {
-    const pipeline: ActiveSectionDefinition[] = [];
+  const activeSectionsPipeline = useMemo(() => {
+    const pipeline: any[] = [];
+    if (hasHero) pipeline.push({ id: 'HeroSession', renderComponent: (bg: string) => <HeroSession bgColor={bg} /> });
+    
+    if (hasProducts) pipeline.push({ 
+      id: 'ProductsSession', 
 
-    // 1. Portada Principal
-    if (hasHero) {
-      pipeline.push({
-        id: 'HeroSession',
-        renderComponent: (bg) => <HeroSession bgColor={bg} />
-      });
-    }
+      renderComponent: (bg: string) => 
+      <ProductsSession 
+        bgColor={bg} 
+        /* <!> 
+        Error: Type '{ bgColor: string; onOpenProduct: (p: any) => void; }' is not assignable to type 'IntrinsicAttributes & ProductsSessionProps'.
+  Property 'onOpenProduct' does not exist on type 'IntrinsicAttributes & ProductsSessionProps'.
+        Error: Parameter 'p' implicitly has an 'any' type.
+        */ 
+        onOpenProduct={(p) => setSelectedProduct(p)} /> 
+    });
 
-    // 2. Catálogo de Productos y Buscador
-    if (hasProducts) {
-      pipeline.push({
-        id: 'ProductsSession',
-        renderComponent: (bg) => <ProductsSession bgColor={bg} />
-      });
-    }
 
-    // 3. Módulo de Servicios
-    if (hasServices) {
-      pipeline.push({
-        id: 'ServicioSession',
-        renderComponent: (bg) => <ServicioSession bgColor={bg} />
-      });
-    }
-
-    // 4. Planes y Membresías (Se agrupa con servicios si ambos están presentes)
-    if (hasPlans) {
-      pipeline.push({
-        id: 'PlanSession',
-        renderComponent: (bg) => <PlanSession bgColor={bg} />,
-        groupWithPrevious: hasServices,
-      });
-    }
-
-    // 5. Galería de Portafolio / Trabajos Realizados
-    if (hasPortfolio) {
-      pipeline.push({
-        id: 'PortfolioSession',
-        renderComponent: (bg) => <PortfolioSession bgColor={bg} />,
-      });
-    }
-
-    // 6. Ubicación Física y Google Maps
-    if (hasMaps) {
-      pipeline.push({
-        id: 'MapsSection',
-        renderComponent: (bg) => <MapsSession bgColor={bg} />
-      });
-    }
-
+    if (hasServices) pipeline.push({ id: 'ServicioSession', renderComponent: (bg: string) => <ServicioSession bgColor={bg} /> });
+    if (hasPlans) pipeline.push({ id: 'PlanSession', renderComponent: (bg: string) => <PlanSession bgColor={bg} />, groupWithPrevious: hasServices });
+    if (hasPortfolio) pipeline.push({ id: 'PortfolioSession', renderComponent: (bg: string) => <PortfolioSession bgColor={bg} /> });
+    if (hasMaps) pipeline.push({ id: 'MapsSection', renderComponent: (bg: string) => <MapsSession bgColor={bg} /> });
     return pipeline;
   }, [hasHero, hasProducts, hasServices, hasPlans, hasPortfolio, hasMaps]);
 
-  /* ---------------------------------------------------------------------------
-     4. MOTOR DE ALTERNANCIA AUTOMÁTICA DE FONDOS Y DIVISORES
-     Calcula matemáticamente qué color le toca a cada sección para que nunca
-     choquen dos fondos del mismo color, sin importar qué módulos se apaguen.
-     --------------------------------------------------------------------------- */
-  const renderedSections = useMemo<ProcessedSection[]>(() => {
-    let activeColor: SectionThemeVariant = 'secondary';
-
+  const renderedSections = useMemo(() => {
+    let activeColor: 'secondary' | 'dark' = 'secondary';
     return activeSectionsPipeline.map((section, index) => {
       const isFirst = index === 0;
-
-      // Si no es la primera sección y no está agrupada, invierte el color
       if (!isFirst && !section.groupWithPrevious) {
         activeColor = activeColor === 'secondary' ? 'dark' : 'secondary';
       }
-
-      const previousColor: SectionThemeVariant =
-        activeColor === 'secondary' ? 'dark' : 'secondary';
-
       return {
         ...section,
         currentTheme: activeColor,
-        previousTheme: previousColor,
+        previousTheme: activeColor === 'secondary' ? 'dark' : 'secondary',
         isFirst,
       };
     });
   }, [activeSectionsPipeline]);
 
   return (
-    <div
-      className={`
-        /* --- Posición --- */
-        relative                     /* Contexto de apilamiento */
-        overflow-x-hidden            /* Previene desbordamiento horizontal */
+    <div className="relative overflow-x-hidden w-full min-h-screen m-0 p-0 bg-vete-dark text-vete-text-base font-sans">
+      {config?.features?.has_background_animation && <AmbientScrollAnimation />}
 
-        /* --- Dimensiones --- */
-        w-full                       /* Ancho completo */
-        min-h-screen                 /* Ocupa como mínimo el alto de pantalla */
-        m-0                          /* Sin margen */
-        p-0                          /* Sin padding */
-
-        /* --- Colores --- */
-        bg-vete-dark                 /* Fondo oscuro base */
-        text-vete-text-base          /* Color tipográfico principal */
-
-        /* --- Texto --- */
-        font-sans                    /* Tipografía del sistema */
-
-        /* --- Animación --- */
-      `}
-    >
-      {/* =====================================================================
-         CAPA AMBIENTAL (z-[45]): Animación 3D Flotante
-         ===================================================================== */}
-      {config?.features?.has_background_animation && (
-        <AmbientScrollAnimation />
-      )}
-
-      {/* =====================================================================
-         CABECERA INSTITUCIONAL: Navbar Fijo Superior
-         ===================================================================== */}
+      {/* Cabecera general */}
       <HeaderSession bgColor="bg-vete-secondary" />
 
-      {/* ===================================================================
-         CUERPO PRINCIPAL: Renderizado Dinámico del Pipeline de Secciones
-         =================================================================== */}
+      {/* Cuerpo principal */}
       <main className="relative w-full pt-24">
-        {renderedSections.map((sec) => {
-          const isCurrentSecondary = sec.currentTheme === 'secondary';
-          const isPreviousSecondary = sec.previousTheme === 'secondary';
-
-          // Asignación de tokens según el turno de color de la sección
-          const currentBgClass = isCurrentSecondary ? 'bg-vete-secondary' : 'bg-vete-dark';
-          const dividerTopColor = isPreviousSecondary ? 'bg-vete-secondary' : 'bg-vete-dark';
-          const dividerBottomColor = isCurrentSecondary ? 'text-vete-secondary' : 'text-vete-dark';
-
-          return (
-            <section
-              key={sec.id}
-              id={sec.id}
-              className={`relative w-full ${currentBgClass}`}
-            >
-              {/* Onda SVG Divisoria: Solo si están activos los divisores y no está agrupada */}
-              {hasDividers && !sec.isFirst && !sec.groupWithPrevious && (
-                <div className="relative z-0">
-                  <SectionDivider
-                    topColor={dividerTopColor}
-                    bottomColor={dividerBottomColor}
-                    isReversed={true}
-                  />
-                </div>
-              )}
-
-              {/* Contenido en Capa Frontal (z-20) */}
-              <div className="relative z-20">
-                {sec.renderComponent('bg-transparent')}
-              </div>
-            </section>
-          );
-        })}
+        {renderedSections.map((sec) => (
+          <section key={sec.id} id={sec.id} className={`relative w-full ${sec.currentTheme === 'secondary' ? 'bg-vete-secondary' : 'bg-vete-dark'}`}>
+            <div className="relative z-20">
+              {sec.renderComponent('bg-transparent')}
+            </div>
+          </section>
+        ))}
       </main>
 
-      {/* Barra de Navegación Flotante Inferior (Condicional por Feature Flag) */}
-      {hasFloatingBottomBar && (
-        <FloatingBottomBar />
+      {/* MODAL DE DETALLE DE PRODUCTO */}
+      {selectedProduct && (
+        <ProductoDetallePage
+          producto={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onOpenCart={() => {
+            setSelectedProduct(null); // Cierra el modal de detalle
+            setIsCartOpen(true);      // Abre el drawer del carrito
+          }}
+        />
       )}
 
-      {/* Pie de Página Institucional */}
+      {/* DRAWER PRINCIPAL DEL CARRITO (Checkout) */}
+      <PedidoDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+      />
+
+      {hasFloatingBottomBar && <FloatingBottomBar />}
       <FooterSession bgColor="bg-vete-dark" />
     </div>
   );

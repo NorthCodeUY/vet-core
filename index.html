@@ -1,4 +1,6 @@
-<!-- /apps/web-client/index.html -->
+<!-- =============================================================================
+   CÓDIGO CORREGIDO Y LIMPIO: apps/web-client/index.html
+   ============================================================================= -->
 <!doctype html>
 <html lang="es" class="scroll-smooth">
   <head>
@@ -9,35 +11,37 @@
     <!-- 1. IDENTIDAD DE MARCA: Favicon dinámico montado en /tenant/ -->
     <link rel="icon" type="image/png" href="/tenant/logo.png" />
 
-    <!-- 2. SEO ESTÁNDAR PARA GOOGLE (Inyectado en Runtime) -->
-    <title>__META_TITLE__</title>
-    <meta name="description" content="__META_DESCRIPTION__" />
-    <!-- Color dinámico de la barra superior en Android según el color primario del cliente -->
-    <meta name="theme-color" content="__THEME_COLOR__" />
+    <!-- 
+      2. SEO & OPEN GRAPH (WhatsApp, Facebook, Twitter)
+      Nota: Los valores estáticos por defecto (VetCore) son reemplazados 
+      automáticamente en tiempo de ejecución (runtime) por el `TenantProvider` 
+      leyendo el archivo `client_info.json` del tenant activo.
+    -->
+    <title>VetCore - Plataforma Multi-tenant</title>
+    <meta name="description" content="Plataforma web modular para veterinarias y comercios." />
+    <meta name="theme-color" content="#13492d" />
 
-    <!-- 3. CONFIGURACIÓN OPEN GRAPH (WhatsApp, Facebook, LinkedIn, iMessage) -->
+    <!-- Open Graph por defecto -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="__CANONICAL_URL__" />
-    <meta property="og:title" content="__META_TITLE__" />
-    <meta property="og:description" content="__META_DESCRIPTION__" />
-    
-    <!-- Imagen destacada que se muestra en la tarjeta de WhatsApp (1200x630 recomendado) -->
-    <meta property="og:image" content="__OG_IMAGE__" />
+    <meta property="og:url" content="" />
+    <meta property="og:title" content="VetCore - Plataforma Multi-tenant" />
+    <meta property="og:description" content="Plataforma web modular para veterinarias y comercios." />
+    <meta property="og:image" content="/tenant/logo.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
-    <!-- 4. TWITTER CARDS -->
+    <!-- Twitter Cards por defecto -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="__META_TITLE__" />
-    <meta name="twitter:description" content="__META_DESCRIPTION__" />
-    <meta name="twitter:image" content="__OG_IMAGE__" />
+    <meta name="twitter:title" content="VetCore - Plataforma Multi-tenant" />
+    <meta name="twitter:description" content="Plataforma web modular para veterinarias y comercios." />
+    <meta name="twitter:image" content="/tenant/logo.png" />
 
-    <!-- 5. FUENTES CORPORATIVAS (Carga Optimizada) -->
+    <!-- 3. FUENTES CORPORATIVAS (Carga Optimizada) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/index-B-91hrFL.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-C9Q6So93.css">
+    <script type="module" crossorigin src="/assets/index-DbkGMuR9.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CL9Nu7YQ.css">
   </head>
   <body class="bg-vete-dark text-vete-text-base antialiased selection:bg-vete-primary selection:text-white">
     <div id="root"></div>

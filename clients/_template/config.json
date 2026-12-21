@@ -1,19 +1,21 @@
 // clients/_template/config.json
+
+
 {
-  // Control de versión del esquema de configuración (para futuras migraciones de plataforma)
+  // Control de versión del esquema de configuración
   "_version": "1.0.0",
 
-  // Identificador único del cliente (usado para logs, cabeceras de API y Docker)
-  "id": "valeria_beltramelli",
+  // Identificador único del cliente (usado para logs y cabeceras de API)
+  "id": "template_slug",
 
   // Nombre comercial que se muestra en títulos de pestaña, header y pie de página
-  "business_name": "Veterinaria Beltramelli",
+  "business_name": "Nombre del Comercio",
 
-  // Eslogan institucional con formato segmentado (útil para cabeceras y meta tags de SEO)
+  // Eslogan institucional con formato segmentado
   "slogan": {
-    "prefix": "Cuidado profesional para",
-    "highlight": "Tus Mascotas",
-    "suffix": "en Salto"
+    "prefix": "Bienvenido a",
+    "highlight": "Nuestro Comercio",
+    "suffix": "en Artigas"
   },
 
   // ===========================================================================
@@ -21,25 +23,21 @@
   // Valores estrictamente en formato Hexadecimal (#RRGGBB).
   // ===========================================================================
   "theme": {
-    // 1. MARCA & LLAMADAS A LA ACCIÓN (CTA)
-    "primary": "#275D9E",         // Botones principales, enlaces activos, iconos destacados
-    "primary_hover": "#1E4B82",   // Estado hover exclusivo del botón principal
-    "secondary": "#daebd4",       // Color secundario (Badges, etiquetas, acentos de apoyo)
-    "tertiary": "#1FAF38",        // Color exclusivo para canales de WhatsApp y llamadas
-    // 2. FONDOS & ESTRUCTURA VISUAL
-    "dark": "#004D40",            // Fondo estructural oscuro (Header, Footers, modales, draweres)
-    "surface": "#FFFFFF",         // Fondo de tarjetas de producto, inputs y áreas de contenido
-    "soft": "#DBECD5",            // Tinte suave de marca (Fondos de secciones alternadas, chips pasivos)
-    "overlay": "#000000",         // Capa oscura para backdrop de modales y menús móviles
-    // 3. JERARQUÍA TIPOGRÁFICA (Legibilidad)
-    "text_base": "#000000",       // Texto principal de lectura y títulos (Alto contraste)
-    "text_muted": "#64748B",      // Texto secundario, subtítulos, fechas y placeholders
-    // 4. BORDES & ALERTAS
-    "border_subtle": "#E2E8F0",   // Líneas divisorias suaves y bordes de tarjetas
-    "error": "#DC2626"            // Acciones destructivas (Vaciar carrito, urgencias 24h, alertas)  
+    "primary": "#275D9E",
+    "primary_hover": "#1E4B82",
+    "secondary": "#daebd4",
+    "tertiary": "#1FAF38",
+    "dark": "#004D40",
+    "surface": "#FFFFFF",
+    "soft": "#DBECD5",
+    "overlay": "#000000",
+    "text_base": "#000000",
+    "text_muted": "#64748B",
+    "border_subtle": "#E2E8F0",
+    "error": "#DC2626"
   },
 
-  // Rutas estandarizadas de logotipos e iconos servidos desde la carpeta /tenant/
+  // Rutas estandarizadas de logotipos e iconos servidos desde /tenant/
   "branding": {
     "logo_url": "/tenant/logo.png",
     "hero_animation_url": "/tenant/animations/hero_animation.json",
@@ -48,314 +46,96 @@
 
   // Selector de variantes de diseño para componentes modulares
   "ui_variants": {
-    "header": "v1",               // Variante visual de la barra de navegación superior
-    "footer": "v1",               // Variante visual del pie de página
-    "product_card": "v2",         // Variante visual de la tarjeta de producto en el catálogo
-    "hero": "v1",                 // Variante visual de la portada principal (v1: foto/modal, v2: cita, v3: lottie, v4: video 3D)
-    "portfolio_card": "v1"        // Variante visual para tarjetas de galería o portafolio
-  },
-
-  // Interruptores de activación/desactivación de módulos en la interfaz (Features)
-  "features": {
-    "is_maintenance": true,            // ✅ true: muestra página de mantenimiento | false: muestra página principal
-    "has_cart": true,                  // ✅ true: activa el carrito y drawer de pedidos | false: solo catálogo
-    "has_products": true,              // ✅ true: activa la sección de catálogo de productos
-    "has_services": true,              // ✅ true: muestra la sección de servicios ofrecidos
-    "has_health_plans": true,          // ✅ true: muestra la sección de planes, membresías o suscripciones
-    "has_appointments": false,         // ❌ false: muestra módulo de reservas de turnos online
-    "has_emergency_button": true,      // ✅ true: activa el botón de urgencias 24h en pantalla y mapas
-    "has_portfolio": false,            // ❌ false: activa galería visual de trabajos realizados
-    "has_locations": true,             // ✅ true: muestra la sección de ubicación física y mapa
-    "has_hero": true,                  // ✅ true: muestra la sección principal de portada (Hero)
-    "has_floating_bottom_bar": true,   // ✅  true: activa la barra flotante de accesos rápidos inferior
-    "has_dividers": true,              // ✅ true: activa ondas curvas SVG entre secciones | false: diseño plano
-    "has_background_animation": false,  // ❌ false: activa animación 3D de fondo reactiva al scroll
-    "has_about": true                  // ✅ true: muestra la sección Sobre Nosotros | ❌ false: la oculta del DOM
+    "header": "v1",
+    "footer": "v1",
+    "product_card": "v2",
+    "hero": "v1",
+    "portfolio_card": "v1"
   },
 
   // ===========================================================================
-// <!> Completar el de arriba con el formato de abajo par mejorar la documetacion 
   // INTERRUPTORES DE ACTIVACIÓN Y MÓDULOS DE INTERFAZ (Feature Flags)
   // Permite encender o apagar secciones completas sin tocar el código fuente.
   // ===========================================================================
   "features": {
-    "is_maintenance": false,          // 🚧 Modo Lanzamiento     | ✅ true: pantalla de construcción en '/' | ❌ false: web activa en producción
-    "has_cart": true,                 // 🛒 Carrito de Compras   | ✅ true: activa pedidos y checkout por WhatsApp | ❌ false: solo vitrina informativa
-    "has_products": true,             // 📦 Catálogo Tienda      | ✅ true: activa sección de productos y buscador | ❌ false: oculta la tienda
-    "has_services": true,             // 🩺 Servicios Ofrecidos  | ✅ true: muestra especialidades y prestaciones | ❌ false: oculta servicios
-    "has_health_plans": true,         // 📋 Planes y Membresías  | ✅ true: muestra paquetes mensuales o planes | ❌ false: oculta planes
-    "has_appointments": false,        // 📅 Reservas de Turnos   | ✅ true: habilita formulario de citas online | ❌ false: reservas directas por WhatsApp
-    "has_emergency_button": true,     // 🚨 Urgencias 24 Horas   | ✅ true: activa botón de emergencias y guardia | ❌ false: desactivado
-    "has_locations": true,            // 📍 Ubicación y Mapas    | ✅ true: muestra dirección física y Google Maps | ❌ false: oculta mapa
-    "has_hero": true,                 // ✨ Portada Principal    | ✅ true: muestra sección Hero inicial | ❌ false: inicia directo en catálogo
-    "has_floating_bottom_bar": true,  // 📱 Barra Flotante       | ✅ true: activa barra inferior con WhatsApp fijo | ❌ false: menú tradicional
-    "has_dividers": true,             // 🌊 Divisores con Ondas  | ✅ true: transiciones orgánicas SVG entre secciones | ❌ false: diseño plano moderno
-    "has_background_animation": false // 🎬 Animación 3D Fondo   | ✅ true: activa video WebM reactivo al scroll | ❌ false: sin animación de fondo
+    "is_maintenance": false,          // 🚧 Modo Lanzamiento     | ✅ true: pantalla de construcción | ❌ false: web activa
+    "has_cart": true,                 // 🛒 Carrito de Compras   | ✅ true: activa pedidos por WhatsApp | ❌ false: vitrina informativa
+    "has_products": true,             // 📦 Catálogo Tienda      | ✅ true: activa productos y buscador | ❌ false: oculta tienda
+    "has_services": false,            // 🩺 Servicios Ofrecidos  | ✅ true: muestra especialidades | ❌ false: oculta servicios
+    "has_health_plans": false,        // 📋 Planes y Membresías  | ✅ true: muestra suscripciones | ❌ false: oculta planes
+    "has_appointments": false,        // 📅 Reservas de Turnos   | ✅ true: citas online | ❌ false: directo por WhatsApp
+    "has_emergency_button": false,    // 🚨 Urgencias 24 Horas   | ✅ true: botón de emergencias | ❌ false: desactivado
+    "has_portfolio": false,           // 🖼️ Galería Trabajos     | ✅ true: fotos de trabajos | ❌ false: desactivado
+    "has_locations": true,            // 📍 Ubicación y Mapas    | ✅ true: muestra dirección física y mapa | ❌ false: sin mapa
+    "has_hero": true,                 // ✨ Portada Principal    | ✅ true: portada Hero inicial | ❌ false: directo en catálogo
+    "has_floating_bottom_bar": true,  // 📱 Barra Flotante       | ✅ true: barra inferior WhatsApp fijo | ❌ false: menú clásico
+    "has_dividers": true,             // 🌊 Divisores Ondas      | ✅ true: curvas SVG orgánicas | ❌ false: diseño plano
+    "has_background_animation": false,// 🎬 Animación 3D Fondo   | ✅ true: video WebM interactivo | ❌ false: sin animación
+    "has_about": true                 // ℹ️ Sobre Nosotros       | ✅ true: sección institucional | ❌ false: oculta
   },
-
 
   // Contenido de la sección de portada (Hero)
   "hero": {
     "title_image_url": "/tenant/hero-title1.png",
-    "title_html": "<span class='text-vete-primary'>Cuidamos</span> a quienes <span class='text-vete-primary'>amas</span>",
-    "description": "Tu mascota merece la mejor atención médica en un ambiente cálido y profesional. Contamos con especialistas comprometidos con el bienestar integral de tus compañeros, brindando cuidado, dedicación y confianza en cada etapa de su vida.",
+    "title_html": "Descubre las mejores <span class='text-vete-primary'>Lecturas</span>",
+    "description": "Tu librería de confianza con una cuidada selección de libros, novedades editoriales y asesoramiento personalizado.",
     "has_section_dividers": false
-  },
-
-
-
-
-
-
-
-
-
-
-
-
-  // ===========================================================================
-  // MÓDULO SHOWCASE: TRABAJOS DE BARBERÍA (3 CORTES CON FOTOS Y VIDEO)
-  // ===========================================================================
-
-  "portfolio_section": {
-    "title_html": "Nuestros <span class='text-vete-primary'>Trabajos</span>",
-    "description": "Técnica, perfilados de navaja y terminaciones de precisión realizadas en nuestro estudio de Artigas.",
-    "items": [
-      {
-        "id": "corte-low-fade",
-        "title": "Low Fade & Crop Texturizado",
-        "description": "Degradado bajo limpio a navaja con textura superior y fijación profesional efecto mate.",
-        "category": "Corte Moderno",
-        "media": [
-          { "type": "video", "url": "/tenant/trabajos/1-video.mp4" }
-        ],
-        "whatsapp_message": "¡Hola Malandro Barber! Vi el video del *Low Fade Texturizado* en la web y me gustaría coordinar un turno para hacerme ese corte."
-      },
-      {
-        "id": "corte-skin-fade-barba",
-        "title": "Skin Fade & Ritual de Barba",
-        "description": "Degradado a cero pulido, perfilado de barba tradicional con toalla caliente y aceites hidratantes.",
-        "category": "Combo Completo",
-        "media": [
-          { "type": "video", "url": "/tenant/trabajos/2-video.mp4" }
-        ],
-        "whatsapp_message": "¡Buenas! Me interesa el servicio de *Skin Fade & Ritual de Barba*. ¿Qué horarios tienen disponibles esta semana?"
-      },
-      {
-        "id": "corte-taper-fade",
-        "title": "Taper Fade & Freestyle Line",
-        "description": "Desvanecimiento en patillas y nuca manteniendo volumen lateral, acompañado de diseño de líneas a navaja.",
-        "category": "Freestyle Urbano",
-        "media": [
-          { "type": "image", "url": "/tenant/trabajos/3-1.png" },
-          { "type": "image", "url": "/tenant/trabajos/3-3.png" },
-          { "type": "video", "url": "/tenant/trabajos/3-video.mp4" }
-        ],
-        "whatsapp_message": "¡Hola! Vi las fotos y video del *Taper Fade con Diseño* en la web y quiero consultar disponibilidad para un corte similar."
-      }
-    ]
-  },  
-
-  
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  // Módulo de Servicios ofrecidos por la veterinaria o comercio
-  "services_section": {
-    "title_image_url": "/tenant/services-title1.png",
-    "title_html": "Nuestros <span class='text-vete-primary'>Servicios</span>",
-    "description": "Atención médica integral, diagnósticos precisos y cuidados preventivos para cada etapa de vida.",
-    "items": [
-      {
-        "id": "clinica-medica",
-        "title": "Clínica Médica",
-        "description": "Consultas generales, diagnóstico clínico, tratamientos integrales y medicina preventiva.",
-        "icon_name": "Stethoscope"
-      },
-      {
-        "id": "cirugia-general",
-        "title": "Cirugia General",
-        "description": "Quirófano equipado para cirugías de tejidos blandos, esterilizaciones y procedimientos de urgencia.",
-        "icon_name": "Activity"
-      },
-      {
-        "id": "vacunacion-desparasitacion",
-        "title": "Vacunación y Planes Sanitarios",
-        "description": "Esquemas de inmunización completos, desparasitaciones periódicas y seguimiento sanitario.",
-        "icon_name": "ShieldCheck"
-      },
-      {
-        "id": "analisis-laboratorio",
-        "title": "Diagnóstico y Análisis",
-        "description": "Estudios complementarios, análisis de laboratorio y control periódico de parámetros de salud.",
-        "icon_name": "Microscope"
-      }
-    ]
-  },
-
-  // Secciones institucionales estructuradas (Misión, Visión, Valores)
-  "institutional": {
-    "sections": [
-      {
-        "id": "mision",
-        "title": "Misión",
-        "image_url": "/tenant/mision.png",
-        "reversed": false,
-        "content_html": "<p>Brindar atención <strong class='text-vete-primary font-bold'>veterinaria profesional</strong>, cálida y confiable, cuidando la salud y el bienestar de cada animal como parte fundamental de la vida de sus familias y de la producción responsable. Nos comprometemos a acompañar a cada mascota en todas las etapas de su vida, mediante tratamientos integrales, planes sanitarios, desparasitaciones y cirugías, incluyendo atención de emergencias. Al mismo tiempo, ofrecemos soluciones eficientes y basadas en el rigor profesional para animales de producción, contribuyendo al desarrollo y la sostenibilidad del sector agropecuario.</p>"
-      },
-      {
-        "id": "vision",
-        "title": "Visión",
-        "image_url": "/tenant/vision.png",
-        "reversed": true,
-        "content_html": "<p>Ser un referente en la medicina veterinaria, reconocido por la confianza, la calidad profesional y la cercanía con nuestros clientes.</p><p class='mt-3'>Aspiramos a consolidarnos como una clínica destacada en el cuidado de pequeños animales, sin dejar de aportar nuestra experiencia y eficiencia al servicio veterinario de grandes animales y producción, respaldados por años de trayectoria, formación constante y compromiso con la excelencia.</p>"
-      },
-      {
-        "id": "valores",
-        "title": "Valores",
-        "image_url": "/tenant/valores.png",
-        "reversed": false,
-        "content_html": "<div class='flex flex-col gap-3'><p><strong class='text-vete-primary font-bold'>Compromiso con la vida: </strong>Cuidamos cada animal con responsabilidad, vocación y respeto, entendiendo su importancia en la vida de las personas y en la producción.</p><p><strong class='text-vete-primary font-bold'>Profesionalismo y experiencia: </strong>Aplicamos conocimiento, criterio clínico y mejora continua, respaldados por años de trayectoria en el ámbito veterinario.</p><p><strong class='text-vete-primary font-bold'>Responsabilidad y confianza: </strong>Actuamos con honestidad, transparencia y ética, generando relaciones duraderas basadas en la confianza.</p></div>"
-      }
-    ]
-  },
-
-  // Sección de Planes, Suscripciones o Paquetes Promocionales
-  "plans_section": {
-    "title_image_url": "/tenant/plans-title1.png",
-    "title_html": "Programas de <span class='text-vete-primary'>Bienestar Animal</span>",
-    "description": "Planes diseñados para asegurar la salud preventiva de tus animales a lo largo de toda su vida.",
-    "has_section_dividers": true,
-    "items": [
-      {
-        "id": "salud-preventiva",
-        "title": "Salud Preventiva",
-        "description": "Lo esencial para mantener a tu mascota sana y protegida mes a mes.",
-        "benefits": [
-          "Consultas Gratis",
-          "Recordatorio",
-          "Descuentos especiales"
-        ],
-        "is_featured": false,
-        "whatsapp_message": "¡Hola! Me interesa el Plan *Salud Preventiva* para mi mascota. ¿Me podrían pasar los costos y requisitos? ¡Gracias!"
-      },
-      {
-        "id": "proteccion",
-        "title": "Protección",
-        "description": "Cobertura ampliada para mayor tranquilidad ante imprevistos.",
-        "benefits": [
-          "Consultas Gratis",
-          "Chequeo anual",
-          "Descuentos especiales",
-          "Baño mensual"
-        ],
-        "is_featured": true,
-        "whatsapp_message": "¡Hola! Vi en la web el Plan *Protección* y me pareció muy completo. ¿Me podrían asesorar un poco más? Gracias."
-      },
-      {
-        "id": "familia",
-        "title": "Familia",
-        "description": "Plan ideal para hogares con múltiples mascotas.",
-        "benefits": [
-          "Consultas Gratis",
-          "Recordatorios",
-          "Descuentos especiales",
-          "1 Baño mensual por mascota"
-        ],
-        "is_featured": false,
-        "whatsapp_message": "¡Hola! En casa tenemos varios integrantes y nos interesa el Plan *Familia*. ¿Cómo funciona la cobertura para más de 2 mascotas? ¡Gracias!"
-      },
-      {
-        "id": "senior",
-        "title": "Senior",
-        "description": "Cuidados especializados para los años dorados de tu compañero.",
-        "benefits": [
-          "Consultas Gratis",
-          "Chequeo anual",
-          "Descuentos especiales",
-          "Seguimiento personalizado"
-        ],
-        "is_featured": false,
-        "whatsapp_message": "¡Hola! Mi compañero está en sus años dorados y me interesa el Plan *Senior*. ¿Me cuentan más sobre el chequeo geriátrico? Gracias."
-      }
-    ]
   },
 
   // Datos de contacto, horarios y geolocalización
   "contact": {
-    "admin_phone": "096368021",
-    "emergency_phone": "096368021",
+    "admin_phone": "099000000",
+    "emergency_phone": "",
     "whatsapp_country_code": "598",
-    "email": "valeriabeltramelli.vet@gmail.com",
-    "city_label": "Salto, Uruguay",
-    "address": "Calle 1 N°5657, Barrio Volcán, Salto, Uruguay",
-    "google_maps_url": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3391.385317789498!2d-57.9095582!3d-31.3913822!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95addd9a108eada5%3A0x6ad0891a40c05da3!2sVeterinaria%20Beltramelli!5e0!3m2!1ses!2suy!4v1710000000000!5m2!1ses!2suy",
-    "google_maps_direct_url": "https://www.google.com/maps/place/Veterinaria+Beltramelli/@-31.3913822,-57.9095582,17z/data=!3m1!4b1!4m6!3m5!1s0x95addd9a108eada5:0x6ad0891a40c05da3!8m2!3d-31.3913822!4d-57.9069779!16s%2Fg%2F11nw3mj4vv?hl=es-ES",
+    "email": "contacto@northcode-uy.com",
+    "city_label": "Artigas, Uruguay",
+    "address": "Direccion comercial",
+    "google_maps_url": "",
+    "google_maps_direct_url": "",
     "schedule": {
-      "weekdays": "Lunes a Sábados: 08:00 – 20:00",
-      "saturdays": "Sábados: 08:00 – 12:00"
+      "weekdays": "Lunes a Viernes: 09:00 – 19:00",
+      "saturdays": "Sábados: 09:00 – 13:00"
     },
     "social_networks": {
-      "instagram": "https://www.instagram.com/veterinariabeltramelliuy/",
-      "facebook": "https://facebook.com/vete.beltramelli",
-      "tiktok": "https://www.tiktok.com/@beltramelliuy"
+      "instagram": "https://www.instagram.com/",
+      "facebook": "https://facebook.com/",
+      "tiktok": "https://www.tiktok.com/"
     }
   },
 
-  // Cuentas bancarias soportadas (permite una o múltiples cuentas para liquidación)
+  // Cuentas bancarias soportadas
   "bank_accounts": [
-    {
-      "bank_name": "PREX",
-      "currency": "UYU",
-      "account_number": "19513183",
-      "beneficiary": "Ary Gimenez"
-    },
     {
       "bank_name": "BROU",
       "currency": "UYU",
       "account_number": "123-456789",
-      "beneficiary": "Veterinaria Beltramelli"
+      "beneficiary": "Titular de la cuenta"
     }
   ],
 
-  // Formas de pago soportadas (permite una o múltiples formas de pago para liquidación)
+  // Formas de pago soportadas
   "payment_methods": {
     "efectivo": true,
     "transferencia": true,
-    "tarjeta": true,
+    "tarjeta": false,
     "mercadopago": false
   },
 
-  // Plantillas de texto para la generación de mensajes de WhatsApp
+  // Plantillas de texto para mensajes de WhatsApp
   "custom_messages": {
-    "whatsapp_contact_label": "Agendar Turno",
+    "whatsapp_contact_label": "Consultar por WhatsApp",
     "whatsapp_order_prefix": "NUEVO PEDIDO WEB",
-    "cash_payment_note": "Pago en mano al recibir (coordinar cambio con el vendedor)",
-    "pos_payment_note": "Pago con débito/crédito al entregar (solicitar POS)",
-    "transfer_note": "Adjuntaré comprobante por este medio",
+    "cash_payment_note": "Pago en efectivo",
+    "pos_payment_note": "Pago con tarjeta",
+    "transfer_note": "Transferencia bancaria",
     "product_unavailable_label": "Agotado",
-    "product_unavailable_btn": "Notificarme cuando vuelva"
+    "product_unavailable_btn": "Consultar reposición"
   },
 
-  // Datos para la sección de Ubicación en landing page
+  // Sección de Ubicación
   "location_section": {
     "title_image_url": "/tenant/location-title1.png",
-      "title_html": "¿<span class='text-vete-text-base'> Dónde estamos</span>?",
-    "description_html": "Te esperamos con <span class='font-bold'>instalaciones de primera</span>, atención personalizada y equipamiento especializado."
+    "title_html": "¿<span class='text-vete-text-base'> Dónde estamos</span>?",
+    "description_html": "Visítanos en nuestro local comercial."
   }
 }

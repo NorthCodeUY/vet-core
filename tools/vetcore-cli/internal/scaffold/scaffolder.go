@@ -1,3 +1,5 @@
+// tools/vetcore-cli/internal/scaffold/scaffolder.go
+
 // Package scaffold clona la plantilla base y redacta las variables de entorno e información de contacto.
 package scaffold
 
@@ -6,12 +8,28 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp" // Paquete estándar para compilación y evaluación de expresiones regulares
 	"strings"
 
 	"vetcore-cli/internal/portscanner"
 )
 
-// ContactInfo contiene los datos comerciales recolectados del cliente.
+
+
+// FeatureFlags define los módulos visuales que estarán encendidos o apagados en la web.
+type FeatureFlags struct {
+	Customized       bool
+	HasCart          bool
+	HasProducts      bool
+	HasServices      bool
+	HasAppointments  bool
+	HasEmergencyBtn  bool
+	HasPortfolio     bool
+	HasLocations     bool
+	IsMaintenance    bool
+}
+
+// ContactInfo contiene los datos comerciales y horarios recolectados del cliente.
 type ContactInfo struct {
 	BusinessName   string
 	Phone          string
@@ -21,7 +39,12 @@ type ContactInfo struct {
 	Address        string
 	EmergencyPhone string
 	BankAccount    string
+	WeekdaysSchedule string // Horario de lunes a viernes
+	SaturdaysSchedule string // Horario de sábados
+	Features       FeatureFlags
 }
+
+
 
 // GlobalSecrets agrupa las credenciales maestras leídas del .env local de la CLI.
 type GlobalSecrets struct {
@@ -136,6 +159,7 @@ func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation,
 	return os.WriteFile(targetEnvPath, []byte(str), 0600)
 }
 
+ 
 func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
 	configPath := filepath.Join(s.rootDir, "clients", slug, "config.json")
 	content, err := os.ReadFile(configPath)
@@ -145,36 +169,64 @@ func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
 
 	str := string(content)
 
+	// Reemplazo del id y nombre comercial
+	str = replaceJSONString(str, "id", slug)
 	if contact.BusinessName != "" {
-		str = strings.ReplaceAll(str, `"name": "VetCore Template"`, fmt.Sprintf(`"name": "%s"`, contact.BusinessName))
-		str = strings.ReplaceAll(str, `"business_name": ""`, fmt.Sprintf(`"business_name": "%s"`, contact.BusinessName))
+		str = replaceJSONString(str, "business_name", contact.BusinessName)
 	}
+
+	// Reemplazo en contact
 	if contact.Phone != "" {
-		str = strings.ReplaceAll(str, `"phone": ""`, fmt.Sprintf(`"phone": "%s"`, contact.Phone))
-		str = strings.ReplaceAll(str, `"whatsapp": ""`, fmt.Sprintf(`"whatsapp": "%s"`, contact.Phone))
+		str = replaceJSONString(str, "admin_phone", contact.Phone)
 	}
 	if contact.Address != "" {
-		str = strings.ReplaceAll(str, `"address": ""`, fmt.Sprintf(`"address": "%s"`, contact.Address))
-		str = strings.ReplaceAll(str, `"location": ""`, fmt.Sprintf(`"location": "%s"`, contact.Address))
+		str = replaceJSONString(str, "address", contact.Address)
 	}
+
+	// Reemplazo en social_networks
 	if contact.Instagram != "" {
-		str = strings.ReplaceAll(str, `"instagram": ""`, fmt.Sprintf(`"instagram": "%s"`, contact.Instagram))
+		str = replaceJSONString(str, "instagram", contact.Instagram)
 	}
 	if contact.Facebook != "" {
-		str = strings.ReplaceAll(str, `"facebook": ""`, fmt.Sprintf(`"facebook": "%s"`, contact.Facebook))
+		str = replaceJSONString(str, "facebook", contact.Facebook)
 	}
 	if contact.TikTok != "" {
-		str = strings.ReplaceAll(str, `"tiktok": ""`, fmt.Sprintf(`"tiktok": "%s"`, contact.TikTok))
-	}
-	if contact.EmergencyPhone != "" {
-		str = strings.ReplaceAll(str, `"emergency_phone": ""`, fmt.Sprintf(`"emergency_phone": "%s"`, contact.EmergencyPhone))
-	}
-	if contact.BankAccount != "" {
-		str = strings.ReplaceAll(str, `"bank_account": ""`, fmt.Sprintf(`"bank_account": "%s"`, contact.BankAccount))
+		str = replaceJSONString(str, "tiktok", contact.TikTok)
 	}
 
 	return os.WriteFile(configPath, []byte(str), 0644)
 }
+
+
+
+
+
+
+
+
+
+
+
+
+// Modificación quirúrgica: reemplazo seguro por expresiones regulares preservando comentarios //
+// replaceJSONString localiza una clave JSON en una cadena de texto y actualiza su valor entre comillas
+// sin alterar la estructura circundante ni suprimir comentarios de código (JSONC: // o /* */).
+//
+// Estrategia:
+//  1. Utiliza regexp.QuoteMeta para neutralizar posibles metacaracteres en el nombre de la clave.
+//  2. Emplea un grupo de captura ($1) que retiene la clave y la puntuación intactas (ej: `"instagram": `).
+//  3. Sustituye únicamente el valor delimitado por comillas dobles, dejando inalterados los comentarios posteriores.
+func replaceJSONString(source string, key string, newValue string) string {
+	// Patrón: ("clave"\s*:\s*)"[^"]*"
+	// ${1} preserva la clave y sus espacios; luego inyectamos el nuevo valor entrecomillado.
+	pattern := fmt.Sprintf(`("%s"\s*:\s*)"[^"]*"`, regexp.QuoteMeta(key))
+	re := regexp.MustCompile(pattern)
+
+	return re.ReplaceAllString(source, fmt.Sprintf(`${1}"%s"`, newValue))
+}
+
+
+
 
 func (s *Scaffolder) copyDir(src string, dst string) error {
 	info, err := os.Stat(src)
@@ -227,4 +279,75 @@ func (s *Scaffolder) copyFile(src string, dst string) error {
 
 	_, err = io.Copy(out, in)
 	return err
+}
+
+/*
+<!>
+Error: method Scaffolder.injectContactInfo already declared at /home/ary/Documentos/proyect/app/vet-core/tools/vetcore-cli/internal/scaffold/scaffolder.go:163:22
+
+*/
+
+// injectContactInfo inyecta los datos de contacto, horarios y feature flags sin borrar comentarios //
+func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
+	configPath := filepath.Join(s.rootDir, "clients", slug, "config.json")
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil
+	}
+
+	str := string(content)
+
+	// 1. Identidad básica
+	str = replaceJSONString(str, "id", slug)
+	if contact.BusinessName != "" {
+		str = replaceJSONString(str, "business_name", contact.BusinessName)
+	}
+
+	// 2. Contacto
+	if contact.Phone != "" {
+		str = replaceJSONString(str, "admin_phone", contact.Phone)
+	}
+	if contact.Address != "" {
+		str = replaceJSONString(str, "address", contact.Address)
+	}
+
+	// 3. Horarios
+	if contact.WeekdaysSchedule != "" {
+		str = replaceJSONString(str, "weekdays", contact.WeekdaysSchedule)
+	}
+	if contact.SaturdaysSchedule != "" {
+		str = replaceJSONString(str, "saturdays", contact.SaturdaysSchedule)
+	}
+
+	// 4. Redes Sociales
+	if contact.Instagram != "" {
+		str = replaceJSONString(str, "instagram", contact.Instagram)
+	}
+	if contact.Facebook != "" {
+		str = replaceJSONString(str, "facebook", contact.Facebook)
+	}
+	if contact.TikTok != "" {
+		str = replaceJSONString(str, "tiktok", contact.TikTok)
+	}
+
+	// 5. Feature Flags (Interruptores de módulos)
+	if contact.Features.Customized {
+		str = replaceJSONBool(str, "has_cart", contact.Features.HasCart)
+		str = replaceJSONBool(str, "has_products", contact.Features.HasProducts)
+		str = replaceJSONBool(str, "has_services", contact.Features.HasServices)
+		str = replaceJSONBool(str, "has_appointments", contact.Features.HasAppointments)
+		str = replaceJSONBool(str, "has_emergency_button", contact.Features.HasEmergencyBtn)
+		str = replaceJSONBool(str, "has_portfolio", contact.Features.HasPortfolio)
+		str = replaceJSONBool(str, "has_locations", contact.Features.HasLocations)
+		str = replaceJSONBool(str, "is_maintenance", contact.Features.IsMaintenance)
+	}
+
+	return os.WriteFile(configPath, []byte(str), 0644)
+}
+
+// replaceJSONBool actualiza un valor booleano (true/false) en un archivo JSONC sin borrar comentarios
+func replaceJSONBool(source string, key string, newValue bool) string {
+	pattern := fmt.Sprintf(`("%s"\s*:\s*)(true|false)`, regexp.QuoteMeta(key))
+	re := regexp.MustCompile(pattern)
+	return re.ReplaceAllString(source, fmt.Sprintf(`${1}%t`, newValue))
 }

@@ -55,79 +55,128 @@ func Run() (*WizardResult, error) {
 
 	fmt.Println("======================================================")
 	fmt.Println("🧙 [vetcore-cli] Asistente de Alta de Nuevo Comercio")
-	fmt.Println("    (Presiona ENTER para dejar vacío cualquier campo opcional)")
+	fmt.Println("    (Presiona ENTER para dejar el valor sugerido o vacío)")
 	fmt.Println("======================================================")
 
 	// 1. Slug (Obligatorio)
 	var slug string
 	for {
-		slug = ask(reader, "📦 Slug único del comercio (solo minúsculas y guiones, ej: quimera-libros)", "")
+		slug = ask(reader, "📦 Slug único del comercio (ej: quimera-libros)", "")
 		if slug != "" {
 			break
 		}
-		fmt.Println("⚠️  El slug es obligatorio para crear las carpetas y contenedores.")
+		fmt.Println("⚠️  El slug es obligatorio.")
 	}
 
-	// 2. Datos Comerciales Opcionales
+	// 2. Datos Comerciales
 	businessName := ask(reader, "🏷️  Nombre comercial (ej: Quimera Libros)", "")
-	phone := ask(reader, "📞 Teléfono / WhatsApp de contacto (ej: 099 412 258)", "")
+	phone := ask(reader, "📞 Teléfono / WhatsApp (ej: 099 412 258)", "")
 	address := ask(reader, "📍 Dirección física (ej: Herrera 262, Artigas)", "")
-	instagram := ask(reader, "📸 Instagram (ej: @librosquimera o URL)", "")
-	facebook := ask(reader, "📘 Facebook (URL o nombre)", "")
-	tiktok := ask(reader, "🎵 TikTok (ej: @librosquimera o URL)", "")
-	bankAccount := ask(reader, "🏦 Cuenta bancaria (opcional)", "")
 
-	// 3. Perfil de Despliegue
+	// 3. Horarios
+	weekdays := ask(reader, "🕒 Horario Lunes a Viernes", "Lunes a Viernes: 09:00 – 19:00")
+	saturdays := ask(reader, "🕒 Horario Sábados", "Sábados: 09:00 – 13:00")
+
+	// 4. Redes Sociales
+	instagram := ask(reader, "📸 Instagram (URL o usuario)", "")
+	facebook := ask(reader, "📘 Facebook (URL o usuario)", "")
+	tiktok := ask(reader, "🎵 TikTok (URL o usuario)", "")
+
+	// 5. Modo de Despliegue
 	mode := ask(reader, "⚙️  Modo de despliegue [fullstack / standalone]", "fullstack")
 	if mode != "fullstack" && mode != "standalone" {
 		mode = "fullstack"
 	}
 
-	// 4. Resumen y Confirmación
+	// 6. Sub-menú Opcional: Personalización de Módulos (Feature Flags)
+	features := scaffold.FeatureFlags{
+		HasCart:         true,
+		HasProducts:     true,
+		HasLocations:    true,
+		HasServices:     false,
+		HasAppointments: false,
+		HasPortfolio:    false,
+		IsMaintenance:   false,
+	}
+
+	askFeatures := ask(reader, "\n🎛️  ¿Deseas personalizar qué módulos activar (carrito, turnos, etc.)? [s/N]", "N")
+	if strings.ToLower(askFeatures) == "s" || strings.ToLower(askFeatures) == "si" {
+		features.Customized = true
+		features.HasCart = askBool(reader, "   • ¿Activar Carrito de Compras por WhatsApp?", true)
+		features.HasProducts = askBool(reader, "   • ¿Activar Catálogo de Productos?", true)
+		features.HasServices = askBool(reader, "   • ¿Activar Sección de Servicios?", false)
+		features.HasAppointments = askBool(reader, "   • ¿Activar Reserva de Turnos Online?", false)
+		features.HasPortfolio = askBool(reader, "   • ¿Activar Galería de Trabajos / Portafolio?", false)
+		features.HasEmergencyBtn = askBool(reader, "   • ¿Activar Botón de Urgencias 24h?", false)
+		features.HasLocations = askBool(reader, "   • ¿Mostrar Ubicación y Google Maps?", true)
+	}
+
+	// 7. Resumen de confirmación
 	fmt.Println("\n------------------------------------------------------")
-	fmt.Println("📋 Resumen del Nuevo Comercio:")
+	fmt.Println("📋 Resumen de Configuración:")
 	fmt.Printf("   • Slug:         %s\n", slug)
-	fmt.Printf("   • Nombre:       %s\n", businessName)
-	fmt.Printf("   • Modo:         %s\n", mode)
-	fmt.Printf("   • WhatsApp:     %s\n", phone)
-	fmt.Printf("   • Dirección:    %s\n", address)
-	fmt.Printf("   • Instagram:    %s\n", instagram)
-	fmt.Printf("   • Facebook:     %s\n", facebook)
-	fmt.Printf("   • TikTok:       %s\n", tiktok)
+	fmt.Printf("   • Comercio:     %s\n", businessName)
+	fmt.Printf("   • Horarios:     %s | %s\n", weekdays, saturdays)
+	if features.Customized {
+		fmt.Printf("   • Módulos:      Carrito:%t | Productos:%t | Servicios:%t | Turnos:%t\n",
+			features.HasCart, features.HasProducts, features.HasServices, features.HasAppointments)
+	}
 	fmt.Println("------------------------------------------------------")
 
-	confirm := ask(reader, "¿Deseas iniciar el aprovisionamiento ahora? [S/n]", "S")
+	confirm := ask(reader, "¿Confirmas el aprovisionamiento? [S/n]", "S")
 	isConfirmed := strings.ToLower(confirm) == "s" || strings.ToLower(confirm) == "si" || confirm == ""
 
-
-
-
-
-
-
-
-
-// <!> Modificación quirúrgica: corrección de tipeo en el campo BusinessName de scaffold.ContactInfo
 	return &WizardResult{
 		Slug: slug,
 		Mode: mode,
 		Contact: scaffold.ContactInfo{
-			BusinessName: businessName, // Corregido: se quitó la 'x' accidental
-			Phone:        phone,
-			Address:      address,
-			Instagram:    instagram,
-			Facebook:     facebook,
-			TikTok:       tiktok,
-			BankAccount:  bankAccount,
+			BusinessName:      businessName,
+			Phone:             phone,
+			Address:           address,
+			WeekdaysSchedule:  weekdays,
+			SaturdaysSchedule: saturdays,
+			Instagram:         instagram,
+			Facebook:          facebook,
+			TikTok:            tiktok,
+			Features:          features,
 		},
 		IsConfirmed: isConfirmed,
 	}, nil
-
-
-
-
-
 }
+
+// askBool hace una pregunta de Sí o No y retorna un booleano
+func askBool(reader *bufio.Reader, label string, defaultValue bool) bool {
+	defaultStr := "S/n"
+	if !defaultValue {
+		defaultStr = "s/N"
+	}
+
+	fmt.Printf("%s [%s]: ", label, defaultStr)
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(strings.ToLower(input))
+
+	if input == "" {
+		return defaultValue
+	}
+	return input == "s" || input == "si"
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 func ask(reader *bufio.Reader, label string, defaultValue string) string {
 	if defaultValue != "" {

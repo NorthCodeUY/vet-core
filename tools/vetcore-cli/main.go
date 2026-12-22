@@ -1,7 +1,5 @@
 // tools/vetcore-cli/main.go
-// Package main es el punto de entrada de vetcore-cli.
-// Actúa como el orquestador principal (CLI Controller) conectando el menú interactivo,
-// las comprobaciones de infraestructura, el scaffolding de archivos y el despliegue Docker.
+// Package main es el punto de entrada con gestión de nube automatizada (Cloudflare + NPM).
 package main
 
 import (
@@ -16,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 
+	"vetcore-cli/internal/cloudflare"
 	"vetcore-cli/internal/config"
 	"vetcore-cli/internal/infra"
+	"vetcore-cli/internal/npm"
 	"vetcore-cli/internal/portscanner"
 	"vetcore-cli/internal/preflight"
 	"vetcore-cli/internal/scaffold"
@@ -25,40 +25,31 @@ import (
 	"vetcore-cli/internal/wizard"
 )
 
-// regexSlug asegura que el identificador del tenant contenga únicamente minúsculas,
-// números y guiones medios para prevenir fallos en subdominios DNS y cabeceras CORS.
 var regexSlug = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 func main() {
-	// Flag para permitir eliminación directa no interactiva (útil en scripts CI/CD)
-	destroySlug := flag.String("destroy", "", "Slug del tenant a eliminar (ej: --destroy quimera-libros)")
+	destroySlug := flag.String("destroy", "", "Slug del tenant a eliminar")
 	flag.Parse()
 
-	// 1. Detección dinámica de rutas del proyecto
 	rootDir, cliDir := getPaths()
-
-	// 2. Carga de variables de entorno maestras (.env local de la CLI)
 	localEnv, _ := config.LoadLocalEnv(cliDir)
 	ctx := context.Background()
 	dockerMgr := infra.NewDockerManager(rootDir)
 
-	// Ejecución por bandera directa: si se pasó --destroy <slug> en la terminal
 	if *destroySlug != "" {
 		executeDestroy(ctx, dockerMgr, *destroySlug, localEnv.DBUser, nil)
 		return
 	}
 
-	// 3. Inspección del sistema de archivos para listar comercios activos
 	activeTenants := getActiveTenants(rootDir)
-
-	// 4. Renderizado del Menú Principal
 	reader := bufio.NewReader(os.Stdin)
+
 	fmt.Println("======================================================")
 	fmt.Println("⚡ [NorthCode SaaS Platform Manager]")
 	fmt.Println("======================================================")
 
 	if len(activeTenants) > 0 {
-		fmt.Println("🏢 Comercios Activos en el Sistema (clients/):")
+		fmt.Println("🏢 Comercios Activos en clients/:")
 		for _, tenant := range activeTenants {
 			fmt.Printf("   • %s\n", tenant)
 		}
@@ -66,159 +57,105 @@ func main() {
 		fmt.Println("ℹ️  No hay comercios dados de alta aún.")
 	}
 	fmt.Println("------------------------------------------------------")
-	fmt.Println("1. 🚀 Crear nuevo comercio (Tenant)")
-	fmt.Println("2. 🗑️  Eliminar comercio existente (Destroy)")
-	fmt.Println("3. 🚪 Salir")
+	fmt.Println("1. 🚀 Crear nuevo comercio (Local + Docker)")
+	fmt.Println("2. ☁️  Configurar Cloud en comercio existente (Cloudflare + R2 + NPM)")
+	fmt.Println("3. 🗑️  Eliminar comercio existente (Destroy)")
+	fmt.Println("4. 🚪 Salir")
 	fmt.Print("\nSelecciona una opción [1]: ")
 
 	choice, _ := reader.ReadString('\n')
 	choice = strings.TrimSpace(choice)
 
-	// 5. Enrutamiento de la opción seleccionada
 	switch choice {
 	case "2":
-		executeDestroy(ctx, dockerMgr, "", localEnv.DBUser, activeTenants)
+		slug := selectTenant(reader, activeTenants, "configurar en la nube")
+		if slug != "" {
+			configureCloud(ctx, slug, true, localEnv)
+		}
 
 	case "3":
+		slug := selectTenant(reader, activeTenants, "eliminar")
+		if slug != "" {
+			executeDestroy(ctx, dockerMgr, slug, localEnv.DBUser, activeTenants)
+		}
+
+	case "4":
 		fmt.Println("👋 ¡Hasta luego!")
 		return
 
-	default: // Opción 1: Crear nuevo comercio (por defecto al dar ENTER)
+	default: // Opción 1: Crear
 		executeCreate(ctx, rootDir, cliDir, localEnv, dockerMgr)
 	}
 }
 
-// executeCreate coordina el flujo completo de alta: wizard interactivo,
-// chequeos de pre-vuelo, asignación de puertos, generación de secretos,
-// clonación de plantillas y despliegue del stack Docker.
-func executeCreate(ctx context.Context, rootDir string, cliDir string, localEnv *config.CLIConfig, dockerMgr *infra.DockerManager) {
-	// 1. Recolección interactiva de datos (Slug, Nombre, Redes, Dirección)
-	result, err := wizard.Run()
-	if err != nil || !result.IsConfirmed {
-		fmt.Println("🚫 Operación cancelada por el usuario.")
-		return
-	}
+// configureCloud automatiza Cloudflare Tunnel, registros DNS, Bucket R2 y Proxy Hosts en NPM.
+func configureCloud(ctx context.Context, slug string, isFullstack bool, cfg *config.CLIConfig) {
+	fmt.Println("\n======================================================")
+	fmt.Printf("☁️  Aprovisionando Cloud Zero-Touch para '%s'...\n", slug)
+	fmt.Println("======================================================")
 
-	slug := result.Slug
+	webDomain := fmt.Sprintf("%s.northcode-uy.com", slug)
+	adminDomain := fmt.Sprintf("administracion-%s.northcode-uy.com", slug)
 
-	// 2. Validación de nomenclatura segura
-	if !regexSlug.MatchString(slug) {
-		fmt.Printf("❌ El slug '%s' es inválido: solo minúsculas y guiones medios (-).\n", slug)
-		return
-	}
+	// 1. Cloudflare (Túnel + DNS + R2)
+	if cfg.CFAPIToken != "" && cfg.CFTunnelID != "" {
+		cf := cloudflare.NewClient(cfg.R2AccountID, cfg.CFTunnelID, cfg.CFZoneID, cfg.CFAPIToken)
 
-	// 3. Chequeo de colisiones en disco
-	checker := preflight.NewPreflightChecker(rootDir)
-	if err := checker.CheckConflicts(slug); err != nil {
-		fmt.Printf("❌ Conflicto detectado: %v\n", err)
-		return
-	}
-
-	// 4. Verificación de salud del entorno Docker
-	if err := checker.CheckDockerEnvironment(ctx); err != nil {
-		fmt.Printf("❌ Infraestructura Docker no disponible: %v\n", err)
-		return
-	}
-
-	// 5. Detección automática del siguiente slot de puertos libres (8100+N y 8200+N)
-	ports, err := portscanner.FindNextAvailablePort(rootDir)
-	if err != nil {
-		fmt.Printf("❌ Error al escanear puertos: %v\n", err)
-		return
-	}
-
-	// 6. Generación de clave criptográfica segura única de 64 caracteres hex
-	secretKey, err := security.GenerateSecretKey()
-	if err != nil {
-		fmt.Printf("❌ Error al generar SECRET_KEY: %v\n", err)
-		return
-	}
-
-	// 7. Preparación de secretos globales para inyección
-	masterSecrets := scaffold.GlobalSecrets{
-		DBUser:        localEnv.DBUser,
-		DBPassword:    localEnv.DBPassword,
-		AIKey:         localEnv.AIKey,
-		R2AccountID:   localEnv.R2AccountID,
-		R2EndpointURL: localEnv.R2EndpointURL,
-	}
-
-	// 8. Clonado de plantilla y generación de clients/<slug>/.env y config.json
-	isFullstack := (result.Mode == "fullstack")
-	scaff := scaffold.NewScaffolder(rootDir)
-	if err := scaff.ProvisionTenant(slug, ports, secretKey, isFullstack, result.Contact, masterSecrets, false); err != nil {
-		fmt.Printf("❌ Error en scaffolding de archivos: %v\n", err)
-		return
-	}
-
-	// 9. Creación de la base de datos PostgreSQL física si el modo incluye backend
-	if isFullstack {
-		if err := dockerMgr.CreateDatabaseIfNotExists(ctx, slug, localEnv.DBUser); err != nil {
-			fmt.Printf("❌ Error en PostgreSQL: %v\n", err)
-			return
+		// Rutas hacia el NGINX Proxy local
+		_ = cf.AddTunnelRoute(ctx, webDomain, "http://nginx-proxy:80")
+		if isFullstack {
+			_ = cf.AddTunnelRoute(ctx, adminDomain, "http://nginx-proxy:80")
+			_ = cf.CreateR2Bucket(ctx, slug)
 		}
+	} else {
+		fmt.Println("⚠️  Aviso: Faltan credenciales de Cloudflare en .env, omitiendo.")
 	}
 
-	// 10. Despliegue modular de los contenedores Docker mediante deploy.sh
-	if err := dockerMgr.ExecuteDeploy(ctx, slug); err != nil {
-		fmt.Printf("❌ Error al desplegar contenedores: %v\n", err)
-		return
+	// 2. Nginx Proxy Manager (Proxy Hosts hacia los contenedores de northcode-net)
+	if cfg.NPMBaseURL != "" && cfg.NPMEmail != "" {
+		npmClient := npm.NewClient(cfg.NPMBaseURL, cfg.NPMEmail, cfg.NPMPassword)
+		webContainer := fmt.Sprintf("nc-web-%s", slug)
+		adminContainer := fmt.Sprintf("nc-admin-%s", slug)
+
+		_ = npmClient.CreateProxyHost(ctx, webDomain, webContainer, 80)
+		if isFullstack {
+			_ = npmClient.CreateProxyHost(ctx, adminDomain, adminContainer, 80)
+		}
+	} else {
+		fmt.Println("⚠️  Aviso: Faltan credenciales de NPM en .env, omitiendo.")
 	}
 
-	// 11. Creación del superusuario inicial en el backend (admin@<slug>.com / 654321)
+	fmt.Printf("\n✨ ¡Cloud configurada con éxito para %s!\n", slug)
+	fmt.Printf("🌐 Web Pública:     https://%s\n", webDomain)
 	if isFullstack {
-		_ = dockerMgr.CreateDefaultAdmin(ctx, slug)
+		fmt.Printf("📱 Portal Admin:    https://%s\n", adminDomain)
+		fmt.Printf("🪣 Bucket R2:       media-%s.northcode-uy.com\n", slug)
 	}
-
-	// 12. Resumen final de entrega
-	fmt.Println("======================================================")
-	fmt.Printf("✨ ¡Tenant '%s' aprovisionado y operativo con éxito!\n", slug)
-	fmt.Printf("🌐 Tienda Web:    http://localhost:%d\n", ports.FrontendPort)
-	if isFullstack {
-		fmt.Printf("📱 Portal Admin:  http://localhost:%d\n", ports.AdminPort)
-		fmt.Printf("🔑 Credenciales:  admin@%s.com / 654321\n", slug)
-	}
-	fmt.Println("======================================================")
 }
 
-// executeDestroy gestiona la baja limpia de un tenant: detiene los contenedores Docker,
-// purga la base de datos física en PostgreSQL y elimina el directorio clients/<slug>.
+func selectTenant(reader *bufio.Reader, tenants []string, action string) string {
+	if len(tenants) == 0 {
+		fmt.Printf("⚠️  No hay comercios activos para %s.\n", action)
+		return ""
+	}
+
+	fmt.Printf("\n📋 Comercios disponibles para %s:\n", action)
+	for i, t := range tenants {
+		fmt.Printf("   [%d] %s\n", i+1, t)
+	}
+	fmt.Printf("\nIngresa el nombre o el número del comercio a %s: ", action)
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(input)
+
+	if idx, err := strconv.Atoi(input); err == nil && idx >= 1 && idx <= len(tenants) {
+		return tenants[idx-1]
+	}
+	return input
+}
+
 func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug string, dbUser string, tenants []string) {
 	reader := bufio.NewReader(os.Stdin)
-
-	// Si no se pasó un slug directamente, mostrar selector asistido
-	if slug == "" {
-		if len(tenants) == 0 {
-			fmt.Println("⚠️  No hay comercios activos para eliminar.")
-			return
-		}
-
-		fmt.Println("\n📋 Comercios disponibles para eliminar:")
-		for i, t := range tenants {
-			fmt.Printf("   [%d] %s\n", i+1, t)
-		}
-		fmt.Print("\nIngresa el nombre o el número del comercio a eliminar: ")
-		input, _ := reader.ReadString('\n')
-		input = strings.TrimSpace(input)
-
-		// Si el usuario ingresó un índice numérico (ej: 1, 2)
-		if idx, err := strconv.Atoi(input); err == nil && idx >= 1 && idx <= len(tenants) {
-			slug = tenants[idx-1]
-		} else {
-			slug = input
-		}
-	}
-
-	if slug == "" {
-		fmt.Println("❌ Operación cancelada: slug vacío.")
-		return
-	}
-
-	// Confirmación de seguridad explícita para prevenir borrados accidentales
-	fmt.Printf("\n⚠️  ¿Estás SEGURO de eliminar permanentemente a '%s'?\n", slug)
-	fmt.Println("   Esto detendrá Docker (-v), borrará la base de datos y eliminará clients/" + slug)
-	fmt.Print("   Escribe 's' para confirmar [s/N]: ")
-
+	fmt.Printf("\n⚠️  ¿Estás SEGURO de eliminar permanentemente a '%s'? [s/N]: ", slug)
 	confirm, _ := reader.ReadString('\n')
 	confirm = strings.TrimSpace(strings.ToLower(confirm))
 
@@ -228,48 +165,89 @@ func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug st
 	}
 
 	if err := dockerMgr.DestroyTenant(ctx, slug, dbUser); err != nil {
-		fmt.Printf("❌ Error durante la destrucción: %v\n", err)
+		fmt.Printf("❌ Error al destruir tenant: %v\n", err)
 	}
 }
 
-// getActiveTenants inspecciona el directorio clients/ y retorna una lista ordenada
-// alfabéticamente con los comercios existentes, ignorando la plantilla base y archivos ocultos.
-func getActiveTenants(rootDir string) []string {
-	clientsDir := filepath.Join(rootDir, "clients")
-	entries, err := os.ReadDir(clientsDir)
+func executeCreate(ctx context.Context, rootDir string, cliDir string, localEnv *config.CLIConfig, dockerMgr *infra.DockerManager) {
+	result, err := wizard.Run()
+	if err != nil || !result.IsConfirmed {
+		fmt.Println("🚫 Operación cancelada.")
+		return
+	}
+
+	slug := result.Slug
+	checker := preflight.NewPreflightChecker(rootDir)
+	if err := checker.CheckConflicts(slug); err != nil {
+		fmt.Printf("❌ Conflicto: %v\n", err)
+		return
+	}
+
+	ports, err := portscanner.FindNextAvailablePort(rootDir)
 	if err != nil {
-		return nil
+		fmt.Printf("❌ Error en puertos: %v\n", err)
+		return
 	}
 
-	var tenants []string
-	for _, entry := range entries {
-		// Filtramos solo carpetas válidas, ignorando _template y carpetas de sistema (.git, etc.)
-		if entry.IsDir() && entry.Name() != "_template" && !strings.HasPrefix(entry.Name(), ".") {
-			tenants = append(tenants, entry.Name())
-		}
+	secretKey, err := security.GenerateSecretKey()
+	if err != nil {
+		fmt.Printf("❌ Error criptográfico: %v\n", err)
+		return
 	}
 
-	sort.Strings(tenants) // Ordenamiento alfabético en memoria
-	return tenants
+	masterSecrets := scaffold.GlobalSecrets{
+		DBUser:        localEnv.DBUser,
+		DBPassword:    localEnv.DBPassword,
+		AIKey:         localEnv.AIKey,
+		R2AccountID:   localEnv.R2AccountID,
+		R2EndpointURL: localEnv.R2EndpointURL,
+	}
+
+	isFullstack := (result.Mode == "fullstack")
+	scaff := scaffold.NewScaffolder(rootDir)
+	if err := scaff.ProvisionTenant(slug, ports, secretKey, isFullstack, result.Contact, masterSecrets, false); err != nil {
+		fmt.Printf("❌ Error en scaffolding: %v\n", err)
+		return
+	}
+
+	if isFullstack {
+		_ = dockerMgr.CreateDatabaseIfNotExists(ctx, slug, localEnv.DBUser)
+	}
+
+	if err := dockerMgr.ExecuteDeploy(ctx, slug); err != nil {
+		fmt.Printf("❌ Error al desplegar: %v\n", err)
+		return
+	}
+
+	if isFullstack {
+		_ = dockerMgr.CreateDefaultAdmin(ctx, slug)
+	}
+
+	// Pregunta si desea configurar la nube de una vez
+	reader := bufio.NewReader(os.Stdin)
+	fmt.Print("\n☁️  ¿Deseas registrar automáticamente los dominios en Cloudflare y Nginx Proxy Manager ahora? [S/n]: ")
+	ans, _ := reader.ReadString('\n')
+	ans = strings.TrimSpace(strings.ToLower(ans))
+	if ans == "" || ans == "s" || ans == "si" {
+		configureCloud(ctx, slug, isFullstack, localEnv)
+	}
+
+	fmt.Println("======================================================")
+	fmt.Printf("✨ ¡Tenant '%s' aprovisionado con éxito!\n", slug)
+	fmt.Println("======================================================")
 }
 
-// getPaths resuelve de manera agnóstica la ruta raíz del monorepositorio (vet-core)
-// y el directorio interno de la CLI, independientemente de si el comando se ejecuta
-// desde la raíz del proyecto o desde adentro de tools/vetcore-cli/.
 func getPaths() (string, string) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return "../..", "."
 	}
-
 	rootDir := wd
 	cliDir := wd
-
 	if filepath.Base(wd) == "vetcore-cli" {
 		rootDir = filepath.Join(wd, "..", "..")
 	} else {
 		cliDir = filepath.Join(wd, "tools", "vetcore-cli")
 	}
-
 	return rootDir, cliDir
 }

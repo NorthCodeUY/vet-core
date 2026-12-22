@@ -1,5 +1,4 @@
 // tools/vetcore-cli/internal/scaffold/scaffolder.go
-
 // Package scaffold clona la plantilla base y redacta las variables de entorno e información de contacto.
 package scaffold
 
@@ -8,43 +7,39 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp" // Paquete estándar para compilación y evaluación de expresiones regulares
+	"regexp"
 	"strings"
 
 	"vetcore-cli/internal/portscanner"
 )
 
-
-
 // FeatureFlags define los módulos visuales que estarán encendidos o apagados en la web.
 type FeatureFlags struct {
-	Customized       bool
-	HasCart          bool
-	HasProducts      bool
-	HasServices      bool
-	HasAppointments  bool
-	HasEmergencyBtn  bool
-	HasPortfolio     bool
-	HasLocations     bool
-	IsMaintenance    bool
+	Customized      bool
+	HasCart         bool
+	HasProducts     bool
+	HasServices     bool
+	HasAppointments bool
+	HasEmergencyBtn bool
+	HasPortfolio    bool
+	HasLocations    bool
+	IsMaintenance   bool
 }
 
 // ContactInfo contiene los datos comerciales y horarios recolectados del cliente.
 type ContactInfo struct {
-	BusinessName   string
-	Phone          string
-	Instagram      string
-	Facebook       string
-	TikTok         string
-	Address        string
-	EmergencyPhone string
-	BankAccount    string
-	WeekdaysSchedule string // Horario de lunes a viernes
+	BusinessName      string
+	Phone             string
+	Instagram         string
+	Facebook          string
+	TikTok            string
+	Address           string
+	EmergencyPhone    string
+	BankAccount       string
+	WeekdaysSchedule  string // Horario de lunes a viernes
 	SaturdaysSchedule string // Horario de sábados
-	Features       FeatureFlags
+	Features          FeatureFlags
 }
-
-
 
 // GlobalSecrets agrupa las credenciales maestras leídas del .env local de la CLI.
 type GlobalSecrets struct {
@@ -87,7 +82,7 @@ func (s *Scaffolder) ProvisionTenant(slug string, ports *portscanner.PortAllocat
 		return fmt.Errorf("fallo al generar .env: %w", err)
 	}
 
-	// 3. Inyectar datos de contacto opcionales en config.json
+	// 3. Inyectar datos de contacto, horarios y feature flags en config.json
 	_ = s.injectContactInfo(slug, contact)
 
 	return nil
@@ -99,7 +94,6 @@ func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation,
 
 	content, err := os.ReadFile(templateEnvPath)
 	if err != nil {
-		// Fallback por si clients/_template/.env.example aún se llama .env
 		templateEnvPath = filepath.Join(s.rootDir, "clients", "_template", ".env")
 		content, err = os.ReadFile(templateEnvPath)
 		if err != nil {
@@ -144,7 +138,6 @@ func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation,
 		str = strings.ReplaceAll(str, oldVal, newVal)
 	}
 
-	// Inyectar SECRET_KEY criptográfica
 	if strings.Contains(str, "SECRET_KEY=") {
 		lines := strings.Split(str, "\n")
 		for i, line := range lines {
@@ -158,134 +151,6 @@ func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation,
 
 	return os.WriteFile(targetEnvPath, []byte(str), 0600)
 }
-
- 
-func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
-	configPath := filepath.Join(s.rootDir, "clients", slug, "config.json")
-	content, err := os.ReadFile(configPath)
-	if err != nil {
-		return nil
-	}
-
-	str := string(content)
-
-	// Reemplazo del id y nombre comercial
-	str = replaceJSONString(str, "id", slug)
-	if contact.BusinessName != "" {
-		str = replaceJSONString(str, "business_name", contact.BusinessName)
-	}
-
-	// Reemplazo en contact
-	if contact.Phone != "" {
-		str = replaceJSONString(str, "admin_phone", contact.Phone)
-	}
-	if contact.Address != "" {
-		str = replaceJSONString(str, "address", contact.Address)
-	}
-
-	// Reemplazo en social_networks
-	if contact.Instagram != "" {
-		str = replaceJSONString(str, "instagram", contact.Instagram)
-	}
-	if contact.Facebook != "" {
-		str = replaceJSONString(str, "facebook", contact.Facebook)
-	}
-	if contact.TikTok != "" {
-		str = replaceJSONString(str, "tiktok", contact.TikTok)
-	}
-
-	return os.WriteFile(configPath, []byte(str), 0644)
-}
-
-
-
-
-
-
-
-
-
-
-
-
-// Modificación quirúrgica: reemplazo seguro por expresiones regulares preservando comentarios //
-// replaceJSONString localiza una clave JSON en una cadena de texto y actualiza su valor entre comillas
-// sin alterar la estructura circundante ni suprimir comentarios de código (JSONC: // o /* */).
-//
-// Estrategia:
-//  1. Utiliza regexp.QuoteMeta para neutralizar posibles metacaracteres en el nombre de la clave.
-//  2. Emplea un grupo de captura ($1) que retiene la clave y la puntuación intactas (ej: `"instagram": `).
-//  3. Sustituye únicamente el valor delimitado por comillas dobles, dejando inalterados los comentarios posteriores.
-func replaceJSONString(source string, key string, newValue string) string {
-	// Patrón: ("clave"\s*:\s*)"[^"]*"
-	// ${1} preserva la clave y sus espacios; luego inyectamos el nuevo valor entrecomillado.
-	pattern := fmt.Sprintf(`("%s"\s*:\s*)"[^"]*"`, regexp.QuoteMeta(key))
-	re := regexp.MustCompile(pattern)
-
-	return re.ReplaceAllString(source, fmt.Sprintf(`${1}"%s"`, newValue))
-}
-
-
-
-
-func (s *Scaffolder) copyDir(src string, dst string) error {
-	info, err := os.Stat(src)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("%s no es un directorio", src)
-	}
-
-	if err := os.MkdirAll(dst, 0755); err != nil {
-		return err
-	}
-
-	entries, err := os.ReadDir(src)
-	if err != nil {
-		return err
-	}
-
-	for _, entry := range entries {
-		srcPath := filepath.Join(src, entry.Name())
-		dstPath := filepath.Join(dst, entry.Name())
-
-		if entry.IsDir() {
-			if err := s.copyDir(srcPath, dstPath); err != nil {
-				return err
-			}
-		} else {
-			if err := s.copyFile(srcPath, dstPath); err != nil {
-				return err
-			}
-		}
-	}
-	_ = os.Chmod(dst, 0755)
-	return nil
-}
-
-func (s *Scaffolder) copyFile(src string, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-
-	_, err = io.Copy(out, in)
-	return err
-}
-
-/*
-<!>
-Error: method Scaffolder.injectContactInfo already declared at /home/ary/Documentos/proyect/app/vet-core/tools/vetcore-cli/internal/scaffold/scaffolder.go:163:22
-
-*/
 
 // injectContactInfo inyecta los datos de contacto, horarios y feature flags sin borrar comentarios //
 func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
@@ -345,9 +210,69 @@ func (s *Scaffolder) injectContactInfo(slug string, contact ContactInfo) error {
 	return os.WriteFile(configPath, []byte(str), 0644)
 }
 
-// replaceJSONBool actualiza un valor booleano (true/false) en un archivo JSONC sin borrar comentarios
+// replaceJSONString localiza una clave JSON y actualiza su valor textual sin alterar comentarios JSONC.
+func replaceJSONString(source string, key string, newValue string) string {
+	pattern := fmt.Sprintf(`("%s"\s*:\s*)"[^"]*"`, regexp.QuoteMeta(key))
+	re := regexp.MustCompile(pattern)
+	return re.ReplaceAllString(source, fmt.Sprintf(`${1}"%s"`, newValue))
+}
+
+// replaceJSONBool actualiza un valor booleano (true/false) en un archivo JSONC sin borrar comentarios.
 func replaceJSONBool(source string, key string, newValue bool) string {
 	pattern := fmt.Sprintf(`("%s"\s*:\s*)(true|false)`, regexp.QuoteMeta(key))
 	re := regexp.MustCompile(pattern)
 	return re.ReplaceAllString(source, fmt.Sprintf(`${1}%t`, newValue))
+}
+
+func (s *Scaffolder) copyDir(src string, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s no es un directorio", src)
+	}
+
+	if err := os.MkdirAll(dst, 0755); err != nil {
+		return err
+	}
+
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range entries {
+		srcPath := filepath.Join(src, entry.Name())
+		dstPath := filepath.Join(dst, entry.Name())
+
+		if entry.IsDir() {
+			if err := s.copyDir(srcPath, dstPath); err != nil {
+				return err
+			}
+		} else {
+			if err := s.copyFile(srcPath, dstPath); err != nil {
+				return err
+			}
+		}
+	}
+	_ = os.Chmod(dst, 0755)
+	return nil
+}
+
+func (s *Scaffolder) copyFile(src string, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, in)
+	return err
 }

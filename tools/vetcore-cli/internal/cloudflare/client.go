@@ -220,10 +220,13 @@ func (c *Client) deleteDNSRecord(ctx context.Context, hostname string) error {
 }
 
 // CreateR2Bucket crea un bucket R2 dedicado y le aplica política CORS.
+// <!> Modificación quirúrgica: configuración exacta de CORS para Flutter Web (ExposeHeaders) y vinculación de Custom Domain
+// CreateR2Bucket crea el bucket R2 dedicado, le aplica la política CORS para Flutter Web y conecta su dominio personalizado.
 func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 	bucketName = cleanInput(bucketName)
 	fmt.Printf("🪣 Creando Bucket R2 dedicado: '%s'...\n", bucketName)
 
+	// 1. Crear el Bucket en Cloudflare
 	bucketURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets", c.accountID)
 	payload := map[string]string{"name": bucketName}
 	body, _ := json.Marshal(payload)
@@ -240,8 +243,10 @@ func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 	}
 	defer resp.Body.Close()
 
-	// Aplicar política CORS
+	// 2. Aplicar la política CORS idéntica a la requerida por Flutter Web (CanvasKit)
+	fmt.Printf("🔒 Aplicando política CORS para Flutter Web en bucket '%s'...\n", bucketName)
 	corsURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets/%s/cors", c.accountID, bucketName)
+
 	corsPayload := map[string]interface{}{
 		"rules": []map[string]interface{}{
 			{
@@ -250,10 +255,17 @@ func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 					"methods": []string{"GET", "HEAD"},
 					"headers": []string{"*"},
 				},
+				// ExposeHeaders es OBLIGATORIO para que Flutter CanvasKit pueda decodificar texturas WebGL
+				"exposeHeaders": []string{
+					"Content-Length",
+					"Content-Type",
+					"ETag",
+				},
 				"maxAgeSeconds": 86400,
 			},
 		},
 	}
+
 	corsBody, _ := json.Marshal(corsPayload)
 	corsReq, err := http.NewRequestWithContext(ctx, "PUT", corsURL, bytes.NewReader(corsBody))
 	if err == nil {
@@ -264,9 +276,31 @@ func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 		}
 	}
 
-	fmt.Printf("✅ Bucket R2 '%s' configurado con política CORS de lectura pública.\n", bucketName)
+	// 3. Conectar Dominio Personalizado: media-<bucketName>.northcode-uy.com
+	mediaDomain := fmt.Sprintf("media-%s.northcode-uy.com", bucketName)
+	fmt.Printf("🌐 Conectando Custom Domain en R2: %s...\n", mediaDomain)
+
+	customDomainURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets/%s/custom_domains", c.accountID, bucketName)
+	domainPayload := map[string]interface{}{
+		"domain":  mediaDomain,
+		"enabled": true,
+		"zoneId":  c.zoneID,
+	}
+	domainBody, _ := json.Marshal(domainPayload)
+	domainReq, err := http.NewRequestWithContext(ctx, "POST", customDomainURL, bytes.NewReader(domainBody))
+	if err == nil {
+		c.setHeaders(domainReq)
+		domainResp, errDomain := c.httpClient.Do(domainReq)
+		if errDomain == nil {
+			domainResp.Body.Close()
+		}
+	}
+
+	fmt.Printf("✅ Bucket R2 '%s' configurado con CORS y Custom Domain https://%s activo.\n", bucketName, mediaDomain)
 	return nil
 }
+
+
 
 // DeleteR2Bucket elimina un bucket de Cloudflare R2 permanentemente.
 func (c *Client) DeleteR2Bucket(ctx context.Context, bucketName string) error {

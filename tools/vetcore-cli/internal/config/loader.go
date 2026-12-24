@@ -16,20 +16,28 @@ import (
 
 
 // CLIConfig contiene las credenciales fijas de infraestructura.
+
+
 type CLIConfig struct {
-	DBUser        string
-	DBPassword    string
-	DBContainer   string
-	AIKey         string
-	R2AccountID   string
-	R2EndpointURL string
-	CFTunnelID    string
-	CFZoneID      string
-	CFAPIToken    string
-	NPMBaseURL    string
-	NPMEmail      string
-	NPMPassword   string
+	DBUser             string
+	DBPassword         string
+	DBContainer        string
+	AIKey              string
+	R2AccountID        string
+	R2EndpointURL      string
+	R2AccessKeyID      string // Clave S3 pública
+	R2SecretAccessKey  string // Clave S3 secreta
+	CFTunnelID         string
+	CFZoneID           string
+	CFAPIToken         string
+	NPMBaseURL         string
+	NPMEmail           string
+	NPMPassword        string
 }
+
+
+
+
 
 // LoadLocalEnv lee el archivo .env privado de la CLI.
 func LoadLocalEnv(cliDir string) (*CLIConfig, error) {
@@ -89,6 +97,10 @@ func LoadLocalEnv(cliDir string) (*CLIConfig, error) {
 			cfg.NPMEmail = val
 		case "NPM_PASSWORD":
 			cfg.NPMPassword = val
+		case "R2_ACCESS_KEY_ID":
+			cfg.R2AccessKeyID = val
+		case "R2_SECRET_ACCESS_KEY":
+			cfg.R2SecretAccessKey = val		
 		
 		
 		

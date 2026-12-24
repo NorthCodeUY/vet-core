@@ -1,6 +1,5 @@
 // tools/vetcore-cli/internal/cloudfler/client.go
-
-// Modificación quirúrgica: eliminación de la importación 'io' que impedía compilar
+// Package cloudflare gestiona la automatización de túneles Zero Trust, registros DNS y almacenamiento R2.
 package cloudflare
 
 import (
@@ -9,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -34,11 +34,14 @@ func NewClient(accountID, tunnelID, zoneID, apiToken string) *Client {
 
 // AddTunnelRoute registra un nuevo subdominio (hostname) en el túnel cloudflared y crea el registro CNAME en DNS.
 func (c *Client) AddTunnelRoute(ctx context.Context, hostname string, serviceURL string) error {
+	hostname = cleanInput(hostname)
 	fmt.Printf("🌐 Registrando ruta en Cloudflare Tunnel: %s -> %s...\n", hostname, serviceURL)
 
-	// 1. Obtener la configuración actual del túnel
 	configURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/cfd_tunnel/%s/configurations", c.accountID, c.tunnelID)
-	req, _ := http.NewRequestWithContext(ctx, "GET", configURL, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", configURL, nil)
+	if err != nil {
+		return err
+	}
 	c.setHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
@@ -60,7 +63,6 @@ func (c *Client) AddTunnelRoute(ctx context.Context, hostname string, serviceURL
 		return fmt.Errorf("error al decodificar respuesta del túnel: %w", err)
 	}
 
-	// 2. Comprobar si la ruta ya existe
 	for _, rule := range tunnelConfig.Result.Config.Ingress {
 		if h, ok := rule["hostname"].(string); ok && h == hostname {
 			fmt.Printf("ℹ️  El hostname '%s' ya estaba registrado en el túnel.\n", hostname)
@@ -68,7 +70,6 @@ func (c *Client) AddTunnelRoute(ctx context.Context, hostname string, serviceURL
 		}
 	}
 
-	// 3. Insertar la nueva regla antes de la última regla de descarte (catch-all 404)
 	newRule := map[string]interface{}{
 		"hostname": hostname,
 		"service":  serviceURL,
@@ -76,7 +77,6 @@ func (c *Client) AddTunnelRoute(ctx context.Context, hostname string, serviceURL
 
 	ingress := tunnelConfig.Result.Config.Ingress
 	if len(ingress) > 0 {
-		// Insertamos antes del último elemento
 		last := ingress[len(ingress)-1]
 		ingress = append(ingress[:len(ingress)-1], newRule, last)
 	} else {
@@ -84,25 +84,80 @@ func (c *Client) AddTunnelRoute(ctx context.Context, hostname string, serviceURL
 	}
 	tunnelConfig.Result.Config.Ingress = ingress
 
-	// 4. Actualizar la configuración del túnel (PUT)
 	bodyBytes, _ := json.Marshal(map[string]interface{}{
 		"config": tunnelConfig.Result.Config,
 	})
 
-	putReq, _ := http.NewRequestWithContext(ctx, "PUT", configURL, bytes.NewReader(bodyBytes))
+	putReq, err := http.NewRequestWithContext(ctx, "PUT", configURL, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return err
+	}
 	c.setHeaders(putReq)
 
 	putResp, err := c.httpClient.Do(putReq)
 	if err != nil || putResp.StatusCode >= 300 {
-		return fmt.Errorf("error al actualizar rutas del túnel (status %d): %w", putResp.StatusCode, err)
+		return fmt.Errorf("error al actualizar rutas del túnel (status %d)", putResp.StatusCode)
 	}
 	defer putResp.Body.Close()
 
-	// 5. Crear el registro DNS CNAME proxied
 	return c.createDNSRecord(ctx, hostname)
 }
 
-// createDNSRecord crea o actualiza el registro CNAME en Cloudflare DNS apuntando a <tunnel_id>.cfargotunnel.com.
+// DeleteTunnelRoute elimina un hostname de la configuración del túnel y purga su registro CNAME en DNS.
+func (c *Client) DeleteTunnelRoute(ctx context.Context, hostname string) error {
+	hostname = cleanInput(hostname)
+	fmt.Printf("🗑️  Eliminando ruta del túnel: %s...\n", hostname)
+
+	configURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/cfd_tunnel/%s/configurations", c.accountID, c.tunnelID)
+	req, err := http.NewRequestWithContext(ctx, "GET", configURL, nil)
+	if err != nil {
+		return err
+	}
+	c.setHeaders(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	var tunnelConfig struct {
+		Result struct {
+			Config struct {
+				Ingress []map[string]interface{} `json:"ingress"`
+			} `json:"config"`
+		} `json:"result"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&tunnelConfig)
+
+	var updatedIngress []map[string]interface{}
+	found := false
+	for _, rule := range tunnelConfig.Result.Config.Ingress {
+		if h, ok := rule["hostname"].(string); ok && h == hostname {
+			found = true
+			continue // Omitimos para eliminar
+		}
+		updatedIngress = append(updatedIngress, rule)
+	}
+
+	if !found {
+		fmt.Printf("ℹ️  El hostname '%s' no figuraba en las reglas del túnel.\n", hostname)
+	} else {
+		tunnelConfig.Result.Config.Ingress = updatedIngress
+		bodyBytes, _ := json.Marshal(map[string]interface{}{"config": tunnelConfig.Result.Config})
+		putReq, _ := http.NewRequestWithContext(ctx, "PUT", configURL, bytes.NewReader(bodyBytes))
+		c.setHeaders(putReq)
+		putResp, err := c.httpClient.Do(putReq)
+		if err == nil {
+			putResp.Body.Close()
+			fmt.Printf("✅ Regla de túnel para '%s' eliminada.\n", hostname)
+		}
+	}
+
+	// Eliminar registro DNS CNAME asociado
+	return c.deleteDNSRecord(ctx, hostname)
+}
+
 func (c *Client) createDNSRecord(ctx context.Context, hostname string) error {
 	dnsURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", c.zoneID)
 
@@ -112,11 +167,14 @@ func (c *Client) createDNSRecord(ctx context.Context, hostname string) error {
 		"name":    hostname,
 		"content": target,
 		"proxied": true,
-		"ttl":     1, // Auto
+		"ttl":     1,
 	}
 
 	bodyBytes, _ := json.Marshal(payload)
-	req, _ := http.NewRequestWithContext(ctx, "POST", dnsURL, bytes.NewReader(bodyBytes))
+	req, err := http.NewRequestWithContext(ctx, "POST", dnsURL, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return err
+	}
 	c.setHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
@@ -129,16 +187,51 @@ func (c *Client) createDNSRecord(ctx context.Context, hostname string) error {
 	return nil
 }
 
-// CreateR2Bucket crea un bucket R2 dedicado, le aplica política CORS y conecta su dominio personalizado.
+func (c *Client) deleteDNSRecord(ctx context.Context, hostname string) error {
+	// Buscar el ID del registro DNS
+	listURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?name=%s", c.zoneID, hostname)
+	req, _ := http.NewRequestWithContext(ctx, "GET", listURL, nil)
+	c.setHeaders(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	var dnsList struct {
+		Result []struct {
+			ID string `json:"id"`
+		} `json:"result"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&dnsList)
+
+	for _, rec := range dnsList.Result {
+		delURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", c.zoneID, rec.ID)
+		delReq, _ := http.NewRequestWithContext(ctx, "DELETE", delURL, nil)
+		c.setHeaders(delReq)
+		delResp, err := c.httpClient.Do(delReq)
+		if err == nil {
+			delResp.Body.Close()
+			fmt.Printf("✅ Registro DNS de '%s' eliminado.\n", hostname)
+		}
+	}
+	return nil
+}
+
+// CreateR2Bucket crea un bucket R2 dedicado y le aplica política CORS.
 func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
+	bucketName = cleanInput(bucketName)
 	fmt.Printf("🪣 Creando Bucket R2 dedicado: '%s'...\n", bucketName)
 
-	// 1. Crear el Bucket
 	bucketURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets", c.accountID)
 	payload := map[string]string{"name": bucketName}
 	body, _ := json.Marshal(payload)
 
-	req, _ := http.NewRequestWithContext(ctx, "POST", bucketURL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", bucketURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("error al construir request de bucket: %w", err)
+	}
 	c.setHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
@@ -147,7 +240,7 @@ func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 	}
 	defer resp.Body.Close()
 
-	// 2. Aplicar política CORS (Permite lectura pública para Flutter y React)
+	// Aplicar política CORS
 	corsURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets/%s/cors", c.accountID, bucketName)
 	corsPayload := map[string]interface{}{
 		"rules": []map[string]interface{}{
@@ -162,20 +255,135 @@ func (c *Client) CreateR2Bucket(ctx context.Context, bucketName string) error {
 		},
 	}
 	corsBody, _ := json.Marshal(corsPayload)
-	corsReq, _ := http.NewRequestWithContext(ctx, "PUT", corsURL, bytes.NewReader(corsBody))
-	c.setHeaders(corsReq)
-
-	corsResp, err := c.httpClient.Do(corsReq)
+	corsReq, err := http.NewRequestWithContext(ctx, "PUT", corsURL, bytes.NewReader(corsBody))
 	if err == nil {
-		corsResp.Body.Close()
+		c.setHeaders(corsReq)
+		corsResp, errDo := c.httpClient.Do(corsReq)
+		if errDo == nil {
+			corsResp.Body.Close()
+		}
 	}
 
 	fmt.Printf("✅ Bucket R2 '%s' configurado con política CORS de lectura pública.\n", bucketName)
 	return nil
 }
 
+// DeleteR2Bucket elimina un bucket de Cloudflare R2 permanentemente.
+func (c *Client) DeleteR2Bucket(ctx context.Context, bucketName string) error {
+	bucketName = cleanInput(bucketName)
+	fmt.Printf("🗑️  Eliminando Bucket R2: '%s'...\n", bucketName)
+
+	bucketURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets/%s", c.accountID, bucketName)
+	req, err := http.NewRequestWithContext(ctx, "DELETE", bucketURL, nil)
+	if err != nil {
+		return err
+	}
+	c.setHeaders(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("error al eliminar bucket R2: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("Cloudflare rechazó la eliminación del bucket (status %d)", resp.StatusCode)
+	}
+
+	fmt.Printf("✅ Bucket R2 '%s' eliminado con éxito.\n", bucketName)
+	return nil
+}
+
+// ListTunnelRoutes consulta la configuración del túnel y devuelve todos los hostnames publicados.
+func (c *Client) ListTunnelRoutes(ctx context.Context) ([]string, error) {
+	configURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/cfd_tunnel/%s/configurations", c.accountID, c.tunnelID)
+	req, err := http.NewRequestWithContext(ctx, "GET", configURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.setHeaders(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var tunnelConfig struct {
+		Result struct {
+			Config struct {
+				Ingress []struct {
+					Hostname string `json:"hostname"`
+					Service  string `json:"service"`
+				} `json:"ingress"`
+			} `json:"config"`
+		} `json:"result"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&tunnelConfig); err != nil {
+		return nil, err
+	}
+
+	var routes []string
+	for _, rule := range tunnelConfig.Result.Config.Ingress {
+		if rule.Hostname != "" {
+			routes = append(routes, fmt.Sprintf("%-45s -> %s", rule.Hostname, rule.Service))
+		}
+	}
+	return routes, nil
+}
+
+// ListBuckets consulta y retorna todos los buckets R2 creados en la cuenta.
+func (c *Client) ListBuckets(ctx context.Context) ([]string, error) {
+	bucketURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets", c.accountID)
+	req, err := http.NewRequestWithContext(ctx, "GET", bucketURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.setHeaders(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Result struct {
+			Buckets []struct {
+				Name string `json:"name"`
+			} `json:"buckets"`
+		} `json:"result"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, err
+	}
+
+	var buckets []string
+	for _, b := range result.Result.Buckets {
+		buckets = append(buckets, b.Name)
+	}
+	return buckets, nil
+}
+
 func (c *Client) setHeaders(req *http.Request) {
+	if req == nil {
+		return
+	}
 	req.Header.Set("Authorization", "Bearer "+c.apiToken)
 	req.Header.Set("Content-Type", "application/json")
 }
 
+// cleanInput sanitiza cadenas eliminando caracteres no imprimibles o de escape (evita errores como 6^[)
+func cleanInput(s string) string {
+	s = strings.TrimSpace(s)
+	// Remueve secuencias ANSI o de terminal
+	var b strings.Builder
+	for _, r := range s {
+		if r >= 32 && r != 127 {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

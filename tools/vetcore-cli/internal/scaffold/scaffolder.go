@@ -43,11 +43,13 @@ type ContactInfo struct {
 
 // GlobalSecrets agrupa las credenciales maestras leídas del .env local de la CLI.
 type GlobalSecrets struct {
-	DBUser        string
-	DBPassword    string
-	AIKey         string
-	R2AccountID   string
-	R2EndpointURL string
+	DBUser            string
+	DBPassword        string
+	AIKey             string
+	R2AccountID       string
+	R2EndpointURL     string
+	R2AccessKeyID     string
+	R2SecretAccessKey string
 }
 
 // Scaffolder gestiona los archivos de los tenants.
@@ -132,6 +134,8 @@ func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation,
 		"R2_PUBLIC_URL=https://media-template.northcode-uy.com": fmt.Sprintf("R2_PUBLIC_URL=https://media-%s.northcode-uy.com", slug),
 		"AI_API_KEY=placeholder_ai_key":          fmt.Sprintf("AI_API_KEY=%s", masterConfig.AIKey),
 		"ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:5050,http://127.0.0.1:5050,http://localhost:8101,http://localhost:8201,https://template.northcode-uy.com,https://administracion-template.northcode-uy.com": allowedOrigins,
+		"R2_ACCESS_KEY_ID=placeholder_access_key":         fmt.Sprintf("R2_ACCESS_KEY_ID=%s", masterConfig.R2AccessKeyID),
+		"R2_SECRET_ACCESS_KEY=placeholder_secret_key":     fmt.Sprintf("R2_SECRET_ACCESS_KEY=%s", masterConfig.R2SecretAccessKey),
 	}
 
 	for oldVal, newVal := range replacements {

@@ -72,13 +72,13 @@ func (c *Client) CreateProxyHost(ctx context.Context, domainName, forwardHost st
 	hostURL := fmt.Sprintf("%s/api/nginx/proxy-hosts", c.baseURL)
 
 	payload := map[string]interface{}{
-		"domain_names":           []string{domainName},
-		"forward_scheme":         "http",
-		"forward_host":           forwardHost,
-		"forward_port":           forwardPort,
-		"access_list_id":         "0",
-		"certificate_id":         0, // HTTP plano (Cloudflare Tunnel provee el SSL)
-		"block_exploits":         true,
+		"domain_names":            []string{domainName},
+		"forward_scheme":          "http",
+		"forward_host":            forwardHost,
+		"forward_port":            forwardPort,
+		"access_list_id":          "0",
+		"certificate_id":          0, // HTTP plano (Cloudflare Tunnel provee el SSL)
+		"block_exploits":          true,
 		"allow_websocket_upgrade": true,
 	}
 

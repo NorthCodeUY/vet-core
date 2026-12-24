@@ -1,5 +1,5 @@
 // tools/vetcore-cli/main.go
-// Package main es el punto de entrada con gestión de nube automatizada (Cloudflare + NPM).
+// Package main es el punto de entrada con menú interactivo principal y sub-menú de Cloud.
 package main
 
 import (
@@ -44,92 +44,253 @@ func main() {
 	activeTenants := getActiveTenants(rootDir)
 	reader := bufio.NewReader(os.Stdin)
 
-	fmt.Println("======================================================")
-	fmt.Println("⚡ [NorthCode SaaS Platform Manager]")
-	fmt.Println("======================================================")
+	for {
+		fmt.Println("======================================================")
+		fmt.Println("⚡ [NorthCode SaaS Platform Manager]")
+		fmt.Println("======================================================")
 
-	if len(activeTenants) > 0 {
-		fmt.Println("🏢 Comercios Activos en clients/:")
-		for _, tenant := range activeTenants {
-			fmt.Printf("   • %s\n", tenant)
+		if len(activeTenants) > 0 {
+			fmt.Println("🏢 Comercios Activos en clients/:")
+			for _, tenant := range activeTenants {
+				fmt.Printf("   • %s\n", tenant)
+			}
+		} else {
+			fmt.Println("ℹ️  No hay comercios dados de alta aún.")
 		}
-	} else {
-		fmt.Println("ℹ️  No hay comercios dados de alta aún.")
-	}
-	fmt.Println("------------------------------------------------------")
-	fmt.Println("1. 🚀 Crear nuevo comercio (Local + Docker)")
-	fmt.Println("2. ☁️  Configurar Cloud en comercio existente (Cloudflare + R2 + NPM)")
-	fmt.Println("3. 🗑️  Eliminar comercio existente (Destroy)")
-	fmt.Println("4. 🚪 Salir")
-	fmt.Print("\nSelecciona una opción [1]: ")
+		fmt.Println("------------------------------------------------------")
+		fmt.Println("1. 🚀 Crear nuevo comercio (Local + Docker)")
+		fmt.Println("2. ☁️  Gestor de Cloudflare & Cloud (Subdominios y R2)")
+		fmt.Println("3. 🗑️  Eliminar comercio existente (Destroy)")
+		fmt.Println("4. 🚪 Salir")
+		fmt.Print("\nSelecciona una opción [1]: ")
 
-	choice, _ := reader.ReadString('\n')
-	choice = strings.TrimSpace(choice)
+		choice, _ := reader.ReadString('\n')
+		choice = strings.TrimSpace(choice)
 
-	switch choice {
-	case "2":
-		slug := selectTenant(reader, activeTenants, "configurar en la nube")
-		if slug != "" {
-			configureCloud(ctx, slug, true, localEnv)
+		switch choice {
+		case "2":
+			cloudSubMenu(ctx, reader, localEnv, activeTenants)
+
+		case "3":
+			slug := selectTenant(reader, activeTenants, "eliminar")
+			if slug != "" {
+				executeDestroy(ctx, dockerMgr, slug, localEnv.DBUser, activeTenants)
+				activeTenants = getActiveTenants(rootDir) // Refrescar lista
+			}
+
+		case "4":
+			fmt.Println("👋 ¡Hasta luego!")
+			return
+
+		default:
+			executeCreate(ctx, rootDir, cliDir, localEnv, dockerMgr)
+			activeTenants = getActiveTenants(rootDir)
 		}
-
-	case "3":
-		slug := selectTenant(reader, activeTenants, "eliminar")
-		if slug != "" {
-			executeDestroy(ctx, dockerMgr, slug, localEnv.DBUser, activeTenants)
-		}
-
-	case "4":
-		fmt.Println("👋 ¡Hasta luego!")
-		return
-
-	default: // Opción 1: Crear
-		executeCreate(ctx, rootDir, cliDir, localEnv, dockerMgr)
 	}
 }
 
-// configureCloud automatiza Cloudflare Tunnel, registros DNS, Bucket R2 y Proxy Hosts en NPM.
-func configureCloud(ctx context.Context, slug string, isFullstack bool, cfg *config.CLIConfig) {
-	fmt.Println("\n======================================================")
-	fmt.Printf("☁️  Aprovisionando Cloud Zero-Touch para '%s'...\n", slug)
-	fmt.Println("======================================================")
+// cloudSubMenu ofrece opciones granulares para administrar R2 y Subdominios de Túnel.
+func cloudSubMenu(ctx context.Context, reader *bufio.Reader, cfg *config.CLIConfig, tenants []string) {
+	if cfg.CFAPIToken == "" || cfg.CFTunnelID == "" {
+		fmt.Println("❌ Faltan credenciales de Cloudflare en .env")
+		return
+	}
 
+	cf := cloudflare.NewClient(cfg.R2AccountID, cfg.CFTunnelID, cfg.CFZoneID, cfg.CFAPIToken)
+
+	for {
+		fmt.Println("\n======================================================")
+		fmt.Println("☁️  GESTOR DE CLOUD (Cloudflare & R2)")
+		fmt.Println("======================================================")
+		fmt.Println("1. 🪣 Crear Bucket R2")
+		fmt.Println("2. 📋 Listar Buckets R2")
+		fmt.Println("3. 🗑️  Eliminar Bucket R2")
+		fmt.Println("4. 🌐 Crear Subdominio en Túnel y DNS")
+		fmt.Println("5. 📋 Listar Subdominios del Túnel")
+		fmt.Println("6. 🗑️  Eliminar Subdominio del Túnel")
+		fmt.Println("7. ⬅️  Volver al menú principal")
+		fmt.Print("\nSelecciona una opción: ")
+
+		op, _ := reader.ReadString('\n')
+		op = strings.TrimSpace(op)
+
+		switch op {
+		case "1": // Crear Bucket
+			fmt.Print("Ingresa el nombre del bucket R2 a crear (ej: quimera-libros): ")
+			name, _ := reader.ReadString('\n')
+			name = strings.TrimSpace(name)
+			if name != "" {
+				_ = cf.CreateR2Bucket(ctx, name)
+			}
+
+		case "2": // Listar Buckets
+			buckets, err := cf.ListBuckets(ctx)
+			if err != nil {
+				fmt.Printf("❌ Error: %v\n", err)
+			} else {
+				fmt.Println("\n🪣 Buckets R2 activos:")
+				for _, b := range buckets {
+					fmt.Printf("   • %s\n", b)
+				}
+			}
+
+		case "3": // Eliminar Bucket
+			fmt.Print("Ingresa el nombre exacto del bucket R2 a eliminar: ")
+			name, _ := reader.ReadString('\n')
+			name = strings.TrimSpace(name)
+			if name != "" {
+				fmt.Printf("⚠️  ¿Seguro de eliminar el bucket '%s' y sus archivos? [s/N]: ", name)
+				confirm, _ := reader.ReadString('\n')
+				if strings.TrimSpace(strings.ToLower(confirm)) == "s" {
+					_ = cf.DeleteR2Bucket(ctx, name)
+				}
+			}
+
+		case "4": // Crear Subdominio
+			fmt.Println("\nOpciones de creación de subdominio:")
+			fmt.Println("a) Vincular comercio existente (tienda + admin)")
+			fmt.Println("b) Digitar subdominio personalizado a mano")
+			fmt.Print("Elige [a/b]: ")
+			mode, _ := reader.ReadString('\n')
+			mode = strings.TrimSpace(strings.ToLower(mode))
+
+			if mode == "b" {
+				fmt.Print("Ingresa el subdominio completo (ej: mi-tienda.northcode-uy.com): ")
+				host, _ := reader.ReadString('\n')
+				host = strings.TrimSpace(host)
+				if host != "" {
+					_ = cf.AddTunnelRoute(ctx, host, "http://nginx-proxy:80")
+				}
+			} else {
+				slug := selectTenant(reader, tenants, "vincular")
+				if slug != "" {
+					webDomain := fmt.Sprintf("%s.northcode-uy.com", slug)
+					adminDomain := fmt.Sprintf("administracion-%s.northcode-uy.com", slug)
+					_ = cf.AddTunnelRoute(ctx, webDomain, "http://nginx-proxy:80")
+					_ = cf.AddTunnelRoute(ctx, adminDomain, "http://nginx-proxy:80")
+				}
+			}
+
+		case "5": // Listar Subdominios
+			routes, err := cf.ListTunnelRoutes(ctx)
+			if err != nil {
+				fmt.Printf("❌ Error: %v\n", err)
+			} else {
+				fmt.Println("\n🌐 Rutas activas en Cloudflare Tunnel:")
+				for _, r := range routes {
+					fmt.Printf("   • %s\n", r)
+				}
+			}
+
+		case "6": // Eliminar Subdominio
+			fmt.Print("Ingresa el subdominio exacto a eliminar (ej: 6orthcode-uy.com): ")
+			host, _ := reader.ReadString('\n')
+			host = strings.TrimSpace(host)
+			if host != "" {
+				fmt.Printf("⚠️  ¿Seguro de eliminar la ruta '%s'? [s/N]: ", host)
+				confirm, _ := reader.ReadString('\n')
+				if strings.TrimSpace(strings.ToLower(confirm)) == "s" {
+					_ = cf.DeleteTunnelRoute(ctx, host)
+				}
+			}
+
+		case "7":
+			return
+		}
+	}
+}
+
+func executeCreate(ctx context.Context, rootDir string, cliDir string, localEnv *config.CLIConfig, dockerMgr *infra.DockerManager) {
+	result, err := wizard.Run()
+	if err != nil || !result.IsConfirmed {
+		fmt.Println("🚫 Operación cancelada.")
+		return
+	}
+
+	slug := result.Slug
+	checker := preflight.NewPreflightChecker(rootDir)
+	if err := checker.CheckConflicts(slug); err != nil {
+		fmt.Printf("❌ Conflicto: %v\n", err)
+		return
+	}
+
+	ports, err := portscanner.FindNextAvailablePort(rootDir)
+	if err != nil {
+		fmt.Printf("❌ Error en puertos: %v\n", err)
+		return
+	}
+
+	secretKey, err := security.GenerateSecretKey()
+	if err != nil {
+		fmt.Printf("❌ Error criptográfico: %v\n", err)
+		return
+	}
+
+	masterSecrets := scaffold.GlobalSecrets{
+		DBUser:            localEnv.DBUser,
+		DBPassword:        localEnv.DBPassword,
+		AIKey:             localEnv.AIKey,
+		R2AccountID:       localEnv.R2AccountID,
+		R2EndpointURL:     localEnv.R2EndpointURL,
+		R2AccessKeyID:     localEnv.R2AccessKeyID,
+		R2SecretAccessKey: localEnv.R2SecretAccessKey,
+	}
+
+	isFullstack := (result.Mode == "fullstack")
+	scaff := scaffold.NewScaffolder(rootDir)
+	if err := scaff.ProvisionTenant(slug, ports, secretKey, isFullstack, result.Contact, masterSecrets, false); err != nil {
+		fmt.Printf("❌ Error en scaffolding: %v\n", err)
+		return
+	}
+
+	if isFullstack {
+		_ = dockerMgr.CreateDatabaseIfNotExists(ctx, slug, localEnv.DBUser)
+	}
+
+	if err := dockerMgr.ExecuteDeploy(ctx, slug); err != nil {
+		fmt.Printf("❌ Error al desplegar: %v\n", err)
+		return
+	}
+
+	if isFullstack {
+		_ = dockerMgr.CreateDefaultAdmin(ctx, slug)
+	}
+
+	// Preguntar explícitamente si desea registrar Cloudflare
+	reader := bufio.NewReader(os.Stdin)
+	fmt.Print("\n☁️  ¿Deseas registrar automáticamente el dominio en Cloudflare y Nginx ahora? [S/n]: ")
+	ans, _ := reader.ReadString('\n')
+	ans = strings.TrimSpace(strings.ToLower(ans))
+	if ans == "" || ans == "s" || ans == "si" {
+		configureCloudAuto(ctx, slug, isFullstack, localEnv)
+	}
+
+	fmt.Println("======================================================")
+	fmt.Printf("✨ ¡Tenant '%s' aprovisionado con éxito!\n", slug)
+	fmt.Println("======================================================")
+}
+
+func configureCloudAuto(ctx context.Context, slug string, isFullstack bool, cfg *config.CLIConfig) {
 	webDomain := fmt.Sprintf("%s.northcode-uy.com", slug)
 	adminDomain := fmt.Sprintf("administracion-%s.northcode-uy.com", slug)
 
-	// 1. Cloudflare (Túnel + DNS + R2)
 	if cfg.CFAPIToken != "" && cfg.CFTunnelID != "" {
 		cf := cloudflare.NewClient(cfg.R2AccountID, cfg.CFTunnelID, cfg.CFZoneID, cfg.CFAPIToken)
-
-		// Rutas hacia el NGINX Proxy local
 		_ = cf.AddTunnelRoute(ctx, webDomain, "http://nginx-proxy:80")
+
+		// Solo si es fullstack registra admin y crea bucket R2
 		if isFullstack {
 			_ = cf.AddTunnelRoute(ctx, adminDomain, "http://nginx-proxy:80")
 			_ = cf.CreateR2Bucket(ctx, slug)
 		}
-	} else {
-		fmt.Println("⚠️  Aviso: Faltan credenciales de Cloudflare en .env, omitiendo.")
 	}
 
-	// 2. Nginx Proxy Manager (Proxy Hosts hacia los contenedores de northcode-net)
 	if cfg.NPMBaseURL != "" && cfg.NPMEmail != "" {
 		npmClient := npm.NewClient(cfg.NPMBaseURL, cfg.NPMEmail, cfg.NPMPassword)
-		webContainer := fmt.Sprintf("nc-web-%s", slug)
-		adminContainer := fmt.Sprintf("nc-admin-%s", slug)
-
-		_ = npmClient.CreateProxyHost(ctx, webDomain, webContainer, 80)
+		_ = npmClient.CreateProxyHost(ctx, webDomain, fmt.Sprintf("nc-web-%s", slug), 80)
 		if isFullstack {
-			_ = npmClient.CreateProxyHost(ctx, adminDomain, adminContainer, 80)
+			_ = npmClient.CreateProxyHost(ctx, adminDomain, fmt.Sprintf("nc-admin-%s", slug), 80)
 		}
-	} else {
-		fmt.Println("⚠️  Aviso: Faltan credenciales de NPM en .env, omitiendo.")
-	}
-
-	fmt.Printf("\n✨ ¡Cloud configurada con éxito para %s!\n", slug)
-	fmt.Printf("🌐 Web Pública:     https://%s\n", webDomain)
-	if isFullstack {
-		fmt.Printf("📱 Portal Admin:    https://%s\n", adminDomain)
-		fmt.Printf("🪣 Bucket R2:       media-%s.northcode-uy.com\n", slug)
 	}
 }
 
@@ -169,72 +330,22 @@ func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug st
 	}
 }
 
-func executeCreate(ctx context.Context, rootDir string, cliDir string, localEnv *config.CLIConfig, dockerMgr *infra.DockerManager) {
-	result, err := wizard.Run()
-	if err != nil || !result.IsConfirmed {
-		fmt.Println("🚫 Operación cancelada.")
-		return
-	}
-
-	slug := result.Slug
-	checker := preflight.NewPreflightChecker(rootDir)
-	if err := checker.CheckConflicts(slug); err != nil {
-		fmt.Printf("❌ Conflicto: %v\n", err)
-		return
-	}
-
-	ports, err := portscanner.FindNextAvailablePort(rootDir)
+func getActiveTenants(rootDir string) []string {
+	clientsDir := filepath.Join(rootDir, "clients")
+	entries, err := os.ReadDir(clientsDir)
 	if err != nil {
-		fmt.Printf("❌ Error en puertos: %v\n", err)
-		return
+		return nil
 	}
 
-	secretKey, err := security.GenerateSecretKey()
-	if err != nil {
-		fmt.Printf("❌ Error criptográfico: %v\n", err)
-		return
+	var tenants []string
+	for _, entry := range entries {
+		if entry.IsDir() && entry.Name() != "_template" && !strings.HasPrefix(entry.Name(), ".") {
+			tenants = append(tenants, entry.Name())
+		}
 	}
 
-	masterSecrets := scaffold.GlobalSecrets{
-		DBUser:        localEnv.DBUser,
-		DBPassword:    localEnv.DBPassword,
-		AIKey:         localEnv.AIKey,
-		R2AccountID:   localEnv.R2AccountID,
-		R2EndpointURL: localEnv.R2EndpointURL,
-	}
-
-	isFullstack := (result.Mode == "fullstack")
-	scaff := scaffold.NewScaffolder(rootDir)
-	if err := scaff.ProvisionTenant(slug, ports, secretKey, isFullstack, result.Contact, masterSecrets, false); err != nil {
-		fmt.Printf("❌ Error en scaffolding: %v\n", err)
-		return
-	}
-
-	if isFullstack {
-		_ = dockerMgr.CreateDatabaseIfNotExists(ctx, slug, localEnv.DBUser)
-	}
-
-	if err := dockerMgr.ExecuteDeploy(ctx, slug); err != nil {
-		fmt.Printf("❌ Error al desplegar: %v\n", err)
-		return
-	}
-
-	if isFullstack {
-		_ = dockerMgr.CreateDefaultAdmin(ctx, slug)
-	}
-
-	// Pregunta si desea configurar la nube de una vez
-	reader := bufio.NewReader(os.Stdin)
-	fmt.Print("\n☁️  ¿Deseas registrar automáticamente los dominios en Cloudflare y Nginx Proxy Manager ahora? [S/n]: ")
-	ans, _ := reader.ReadString('\n')
-	ans = strings.TrimSpace(strings.ToLower(ans))
-	if ans == "" || ans == "s" || ans == "si" {
-		configureCloud(ctx, slug, isFullstack, localEnv)
-	}
-
-	fmt.Println("======================================================")
-	fmt.Printf("✨ ¡Tenant '%s' aprovisionado con éxito!\n", slug)
-	fmt.Println("======================================================")
+	sort.Strings(tenants)
+	return tenants
 }
 
 func getPaths() (string, string) {

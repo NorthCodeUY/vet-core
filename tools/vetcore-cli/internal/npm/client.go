@@ -1,5 +1,5 @@
 // tools/vetcore-cli/internal/npm/client.go
-// <!> Modificación quirúrgica: agregado de DeleteProxyHost y diagnóstico de autenticación
+
 package npm
 
 import (

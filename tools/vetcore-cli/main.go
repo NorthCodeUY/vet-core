@@ -274,22 +274,33 @@ func configureCloudAuto(ctx context.Context, slug string, isFullstack bool, cfg 
 	webDomain := fmt.Sprintf("%s.northcode-uy.com", slug)
 	adminDomain := fmt.Sprintf("administracion-%s.northcode-uy.com", slug)
 
+	// 1. Cloudflare
 	if cfg.CFAPIToken != "" && cfg.CFTunnelID != "" {
 		cf := cloudflare.NewClient(cfg.R2AccountID, cfg.CFTunnelID, cfg.CFZoneID, cfg.CFAPIToken)
-		_ = cf.AddTunnelRoute(ctx, webDomain, "http://nginx-proxy:80")
+		if err := cf.AddTunnelRoute(ctx, webDomain, "http://nginx-proxy:80"); err != nil {
+			fmt.Printf("❌ Error Cloudflare Web: %v\n", err)
+		}
 
-		// Solo si es fullstack registra admin y crea bucket R2
 		if isFullstack {
-			_ = cf.AddTunnelRoute(ctx, adminDomain, "http://nginx-proxy:80")
-			_ = cf.CreateR2Bucket(ctx, slug)
+			if err := cf.AddTunnelRoute(ctx, adminDomain, "http://nginx-proxy:80"); err != nil {
+				fmt.Printf("❌ Error Cloudflare Admin: %v\n", err)
+			}
+			if err := cf.CreateR2Bucket(ctx, slug); err != nil {
+				fmt.Printf("❌ Error R2 Bucket: %v\n", err)
+			}
 		}
 	}
 
+	// 2. Nginx Proxy Manager (Reportando error explícito si falla)
 	if cfg.NPMBaseURL != "" && cfg.NPMEmail != "" {
 		npmClient := npm.NewClient(cfg.NPMBaseURL, cfg.NPMEmail, cfg.NPMPassword)
-		_ = npmClient.CreateProxyHost(ctx, webDomain, fmt.Sprintf("nc-web-%s", slug), 80)
+		if err := npmClient.CreateProxyHost(ctx, webDomain, fmt.Sprintf("nc-web-%s", slug), 80); err != nil {
+			fmt.Printf("❌ Error NPM Web: %v\n", err)
+		}
 		if isFullstack {
-			_ = npmClient.CreateProxyHost(ctx, adminDomain, fmt.Sprintf("nc-admin-%s", slug), 80)
+			if err := npmClient.CreateProxyHost(ctx, adminDomain, fmt.Sprintf("nc-admin-%s", slug), 80); err != nil {
+				fmt.Printf("❌ Error NPM Admin: %v\n", err)
+			}
 		}
 	}
 }
@@ -314,15 +325,17 @@ func selectTenant(reader *bufio.Reader, tenants []string, action string) string 
 	return input
 }
 
-func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug string, dbUser string, tenants []string) {
-	reader := bufio.NewReader(os.Stdin)
-	fmt.Printf("\n⚠️  ¿Estás SEGURO de eliminar permanentemente a '%s'? [s/N]: ", slug)
-	confirm, _ := reader.ReadString('\n')
-	confirm = strings.TrimSpace(strings.ToLower(confirm))
 
-	if confirm != "s" && confirm != "si" {
-		fmt.Println("🚫 Eliminación cancelada.")
-		return
+func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug string, dbUser string, tenants []string) {
+	// ... (después de confirm != "s" y antes de dockerMgr.DestroyTenant):
+	
+	// Limpieza de Nginx Proxy Manager
+	rootDir, cliDir := getPaths()
+	localEnv, _ := config.LoadLocalEnv(cliDir)
+	if localEnv.NPMBaseURL != "" && localEnv.NPMEmail != "" {
+		npmClient := npm.NewClient(localEnv.NPMBaseURL, localEnv.NPMEmail, localEnv.NPMPassword)
+		_ = npmClient.DeleteProxyHost(ctx, fmt.Sprintf("%s.northcode-uy.com", slug))
+		_ = npmClient.DeleteProxyHost(ctx, fmt.Sprintf("administracion-%s.northcode-uy.com", slug))
 	}
 
 	if err := dockerMgr.DestroyTenant(ctx, slug, dbUser); err != nil {

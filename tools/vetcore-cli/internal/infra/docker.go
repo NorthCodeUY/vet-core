@@ -78,10 +78,9 @@ func (d *DockerManager) CreateDefaultAdmin(ctx context.Context, slug string) err
 
 	fmt.Printf("👤 Creando administrador (%s) en %s...\n", adminEmail, containerName)
 
+	// Ejecuta: python scripts/crear_admin.py <tenant> <email> <password>
 	cmd := exec.CommandContext(ctx, "docker", "exec",
-		"-e", fmt.Sprintf("ADMIN_EMAIL=%s", adminEmail),
-		"-e", fmt.Sprintf("ADMIN_PASSWORD=%s", adminPassword),
-		containerName, "python", "scripts/crear_admin.py",
+		containerName, "python", "scripts/crear_admin.py", slug, adminEmail, adminPassword,
 	)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

@@ -15,19 +15,29 @@ import (
 )
 
 // DestroyTenant apaga contenedores Docker, elimina la base de datos en PostgreSQL y borra la carpeta del cliente.
+// <!> Modificación quirúrgica: forzado de eliminación directa de contenedores por nombre único con docker rm -f
+// DestroyTenant apaga contenedores Docker, elimina la base de datos en PostgreSQL y borra la carpeta del cliente.
 func (d *DockerManager) DestroyTenant(ctx context.Context, slug string, dbUser string) error {
 	fmt.Println("======================================================")
 	fmt.Printf("🗑️  Iniciando eliminación completa del Tenant: %s\n", slug)
 	fmt.Println("======================================================")
 
-	// 1. Apagar y remover contenedores del proyecto Docker
-	fmt.Printf("🛑 Deteniendo y removiendo contenedores Docker (nc-%s)...\n", slug)
+	// 1. Forzar detención y remoción directa de contenedores por nombre de Docker
+	// Esto garantiza que mueran incluso si los archivos .env ya no existen en disco
+	containers := []string{
+		fmt.Sprintf("backend_%s", slug),
+		fmt.Sprintf("nc-web-%s", slug),
+		fmt.Sprintf("nc-admin-%s", slug),
+	}
+
+	for _, name := range containers {
+		fmt.Printf("🛑 Forzando remoción del contenedor: %s...\n", name)
+		_ = exec.CommandContext(ctx, "docker", "rm", "-f", name).Run()
+	}
+
+	// Remoción adicional por proyecto compose (por si quedaron volúmenes o redes huérfanas)
 	projectName := fmt.Sprintf("nc-%s", slug)
-	cmdDown := exec.CommandContext(ctx, "docker", "compose", "-f", "docker-compose.base.yml", "-p", projectName, "down", "-v", "--remove-orphans")
-	cmdDown.Dir = d.rootDir
-	cmdDown.Stdout = os.Stdout
-	cmdDown.Stderr = os.Stderr
-	_ = cmdDown.Run()
+	_ = exec.CommandContext(ctx, "docker", "compose", "-f", "docker-compose.base.yml", "-p", projectName, "down", "-v", "--remove-orphans").Run()
 
 	// 2. Eliminar la base de datos física en vet_db_bel
 	dbName := strings.ReplaceAll(slug, "-", "_") + "_db"

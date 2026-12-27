@@ -326,22 +326,55 @@ func selectTenant(reader *bufio.Reader, tenants []string, action string) string 
 }
 
 
+// <!> Modificación quirúrgica: opción de purga automática de Cloudflare (Túnel, DNS, R2) y NPM dentro del flujo de Destroy
+// executeDestroy gestiona la baja local y ofrece la eliminación opcional de todos los recursos en la nube.
 func executeDestroy(ctx context.Context, dockerMgr *infra.DockerManager, slug string, dbUser string, tenants []string) {
-	// ... (después de confirm != "s" y antes de dockerMgr.DestroyTenant):
-	
-	// Limpieza de Nginx Proxy Manager
-	rootDir, cliDir := getPaths()
-	localEnv, _ := config.LoadLocalEnv(cliDir)
-	if localEnv.NPMBaseURL != "" && localEnv.NPMEmail != "" {
-		npmClient := npm.NewClient(localEnv.NPMBaseURL, localEnv.NPMEmail, localEnv.NPMPassword)
-		_ = npmClient.DeleteProxyHost(ctx, fmt.Sprintf("%s.northcode-uy.com", slug))
-		_ = npmClient.DeleteProxyHost(ctx, fmt.Sprintf("administracion-%s.northcode-uy.com", slug))
+	reader := bufio.NewReader(os.Stdin)
+
+	// 1. Confirmación de seguridad local
+	fmt.Printf("\n⚠️  ¿Estás SEGURO de eliminar permanentemente a '%s'? [s/N]: ", slug)
+	confirm, _ := reader.ReadString('\n')
+	confirm = strings.TrimSpace(strings.ToLower(confirm))
+
+	if confirm != "s" && confirm != "si" {
+		fmt.Println("🚫 Eliminación cancelada.")
+		return
 	}
 
+	// 2. Preguntar si también se desean eliminar los recursos de la nube (Cloudflare + R2 + NPM)
+	fmt.Printf("☁️  ¿Deseas eliminar también los subdominios de Cloudflare, DNS y el Bucket R2 de '%s'? [s/N]: ", slug)
+	purgeCloud, _ := reader.ReadString('\n')
+	purgeCloud = strings.TrimSpace(strings.ToLower(purgeCloud))
+
+	_, cliDir := getPaths()
+	localEnv, _ := config.LoadLocalEnv(cliDir)
+
+	if purgeCloud == "s" || purgeCloud == "si" {
+		webDomain := fmt.Sprintf("%s.northcode-uy.com", slug)
+		adminDomain := fmt.Sprintf("administracion-%s.northcode-uy.com", slug)
+
+		// A. Purgar Cloudflare (Túnel, DNS y Bucket R2)
+		if localEnv.CFAPIToken != "" && localEnv.CFTunnelID != "" {
+			cf := cloudflare.NewClient(localEnv.R2AccountID, localEnv.CFTunnelID, localEnv.CFZoneID, localEnv.CFAPIToken)
+			_ = cf.DeleteTunnelRoute(ctx, webDomain)
+			_ = cf.DeleteTunnelRoute(ctx, adminDomain)
+			_ = cf.DeleteR2Bucket(ctx, slug)
+		}
+
+		// B. Purgar Nginx Proxy Manager
+		if localEnv.NPMBaseURL != "" && localEnv.NPMEmail != "" {
+			npmClient := npm.NewClient(localEnv.NPMBaseURL, localEnv.NPMEmail, localEnv.NPMPassword)
+			_ = npmClient.DeleteProxyHost(ctx, webDomain)
+			_ = npmClient.DeleteProxyHost(ctx, adminDomain)
+		}
+	}
+
+	// 3. Destrucción local: contenedores Docker, base de datos PostgreSQL y carpeta de archivos
 	if err := dockerMgr.DestroyTenant(ctx, slug, dbUser); err != nil {
-		fmt.Printf("❌ Error al destruir tenant: %v\n", err)
+		fmt.Printf("❌ Error al destruir tenant local: %v\n", err)
 	}
 }
+
 
 func getActiveTenants(rootDir string) []string {
 	clientsDir := filepath.Join(rootDir, "clients")

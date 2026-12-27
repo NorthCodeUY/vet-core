@@ -1,11 +1,10 @@
-# api-backend/scripts/crear_admin.py
 """
 =============================================================================
 CLI ADMINISTRATIVO: CREACIÓN DE SUPERUSUARIOS / ADMINISTRADORES
 =============================================================================
-Uso (desde vet-core/ o api-backend/):
-    python api-backend/scripts/crear_admin.py ecopercha admin@ecopercha.com ClaveSegura2024
-    docker exec -it backend_ecopercha python scripts/crear_admin.py ecopercha admin@ecopercha.com ClaveSegura2024
+Uso:
+    docker exec -it backend_<slug> python scripts/crear_admin.py <slug> admin@<slug>.com ClaveSegura
+    python api-backend/scripts/crear_admin.py <slug> admin@<slug>.com ClaveSegura
 """
 
 import os
@@ -23,17 +22,10 @@ ALIASES: dict[str, str] = {
     "apjoya": "apjoyas",
 }
 
-LEGACY_ENVS: dict[str, str] = {
-    "veterinariabeltrameli": ".env.veterinaria",
-    "flordeloto": ".env.flordeloto",
-    "ecopercha": ".env.ecopercha",
-    "apjoyas": ".env.apjoyas",
-}
-
 # 1. Validación de parámetros de línea de comandos
 if len(sys.argv) < 4:
     print("\n❌ Parámetros insuficientes.")
-    print("👉 Uso correcto: python api-backend/scripts/crear_admin.py [tenant] [email] [password]\n")
+    print("👉 Uso correcto: python scripts/crear_admin.py [tenant] [email] [password]\n")
     sys.exit(1)
 
 raw_tenant = sys.argv[1].strip().lower()
@@ -41,15 +33,41 @@ tenant_slug = ALIASES.get(raw_tenant, raw_tenant)
 email = sys.argv[2].strip().lower()
 password = sys.argv[3].strip()
 
-# 2. Asegurar PYTHONPATH y resolución de .env antes de importar SQLAlchemy/app
+
+
+
+
+
+# 2. Resolución inteligente del archivo .env (Compatible con Docker Inmutable y Desarrollo Local)
 os.chdir(API_DIR)
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
-in_docker = Path("/.dockerenv").exists()
+# Detección moderna de Docker: verifica variable ENV_FILE inyectada por docker-compose o /.dockerenv
+env_file_env = os.environ.get("ENV_FILE")
+in_docker = (
+    Path("/.dockerenv").exists() 
+    or os.environ.get("IS_DOCKER") == "true" 
+    or env_file_env == "/app/.env"
+)
+
 if in_docker:
-    env_path = API_DIR / ".env"
+    # 1. Si Docker Compose inyectó ENV_FILE=/app/.env y el archivo está montado (:ro)
+    if env_file_env and Path(env_file_env).is_file():
+        env_path = Path(env_file_env)
+    # 2. Fallback a /app/.env
+    elif (API_DIR / ".env").is_file():
+        env_path = API_DIR / ".env"
+    else:
+        env_path = None
+
+    if env_path:
+        load_dotenv(dotenv_path=env_path, override=True)
+        print(f"[*] Entorno Docker: configuración cargada desde {env_path}")
+    else:
+        print(f"[*] Entorno Docker: variables leídas directamente desde memoria (os.environ).")
 else:
+    # Fuera de Docker (desarrollo local en PC): busca en clients/<tenant>/.env
     new_env = CLIENTS_DIR / tenant_slug / ".env"
     if new_env.is_file():
         env_path = new_env
@@ -57,27 +75,34 @@ else:
         legacy_name = LEGACY_ENVS.get(tenant_slug, f".env.{tenant_slug}")
         env_path = API_DIR / legacy_name
 
-if not env_path.is_file():
-    print(f"❌ Error: Archivo de configuración '{env_path}' no existe.")
-    sys.exit(1)
+    if not env_path.is_file():
+        print(f"❌ Error: Archivo de configuración '{env_path}' no existe.")
+        sys.exit(1)
 
-os.environ["ENV_FILE"] = str(env_path)
-load_dotenv(dotenv_path=env_path, override=True)
-if not in_docker:
+    os.environ["ENV_FILE"] = str(env_path)
+    load_dotenv(dotenv_path=env_path, override=True)
     os.environ["IS_DOCKER"] = "false"
     os.environ["DB_HOST"] = "localhost"
 
-# 3. Imports diferidos: garantizan que 'app.database' lea las variables recién inyectadas
+
+
+
+
+
+
+
+
+
+# 3. Imports diferidos: se ejecutan después de que las variables están en os.environ
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from app.database import Base, engine
-import app.models  # noqa: F401 - Registra todos los modelos en Base.metadata
+import app.models  # noqa: F401 - Registra modelos en Base.metadata
 from app.models.user_model import UserModel
 from app.security import get_password_hash
 
 
 def main() -> None:
-    print(f"[*] Config cargada: {env_path}")
     print(f"[*] Verificando esquema relacional en base de datos de [{tenant_slug.upper()}]...")
     Base.metadata.create_all(bind=engine)
 

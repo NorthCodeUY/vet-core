@@ -69,7 +69,6 @@ func (s *Scaffolder) ProvisionTenant(slug string, ports *portscanner.PortAllocat
 
 	if dryRun {
 		fmt.Printf("🔍 [DRY-RUN] Se clonaría %s -> %s\n", templateDir, targetDir)
-		fmt.Printf("🔍 [DRY-RUN] FrontendPort: %d | AdminPort: %d\n", ports.FrontendPort, ports.AdminPort)
 		return nil
 	}
 
@@ -79,16 +78,20 @@ func (s *Scaffolder) ProvisionTenant(slug string, ports *portscanner.PortAllocat
 		return fmt.Errorf("fallo al clonar directorio: %w", err)
 	}
 
-	// 2. Generar el .env unificado dentro de clients/<slug>/.env inyectando masterConfig
+	// 2. Eliminar .env.example de la carpeta del cliente (solo debe quedar el .env real)
+	_ = os.Remove(filepath.Join(targetDir, ".env.example"))
+
+	// 3. Generar el .env unificado dentro de clients/<slug>/.env
 	if err := s.generateEnv(slug, ports, secretKey, isFullstack, masterConfig); err != nil {
 		return fmt.Errorf("fallo al generar .env: %w", err)
 	}
 
-	// 3. Inyectar datos de contacto, horarios y feature flags en config.json
+	// 4. Inyectar datos de contacto, horarios y feature flags en config.json
 	_ = s.injectContactInfo(slug, contact)
 
 	return nil
 }
+ 
 
 func (s *Scaffolder) generateEnv(slug string, ports *portscanner.PortAllocation, secretKey string, isFullstack bool, masterConfig GlobalSecrets) error {
 	templateEnvPath := filepath.Join(s.rootDir, "clients", "_template", ".env.example")

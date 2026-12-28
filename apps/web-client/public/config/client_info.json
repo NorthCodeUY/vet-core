@@ -15,7 +15,7 @@
   "slogan": {
     "prefix": "Bienvenido a",
     "highlight": "Nuestro Comercio",
-    "suffix": "en Artigas"
+    "suffix": "en Salto"
   },
 
   // ===========================================================================
@@ -23,11 +23,11 @@
   // Valores estrictamente en formato Hexadecimal (#RRGGBB).
   // ===========================================================================
   "theme": {
-    "primary": "#275D9E",
-    "primary_hover": "#1E4B82",
-    "secondary": "#daebd4",
+    "primary": "#bb891b",
+    "primary_hover": "#e3db0d",
+    "secondary": "#f6cdf9",
     "tertiary": "#1FAF38",
-    "dark": "#004D40",
+    "dark": "#ffffff",
     "surface": "#FFFFFF",
     "soft": "#DBECD5",
     "overlay": "#000000",
@@ -61,24 +61,25 @@
     "is_maintenance": false,          // 🚧 Modo Lanzamiento     | ✅ true: pantalla de construcción | ❌ false: web activa
     "has_cart": true,                 // 🛒 Carrito de Compras   | ✅ true: activa pedidos por WhatsApp | ❌ false: vitrina informativa
     "has_products": true,             // 📦 Catálogo Tienda      | ✅ true: activa productos y buscador | ❌ false: oculta tienda
-    "has_services": true,            // 🩺 Servicios Ofrecidos  | ✅ true: muestra especialidades | ❌ false: oculta servicios
-    "has_health_plans": false,        // 📋 Planes y Membresías  | ✅ true: muestra suscripciones | ❌ false: oculta planes
-    "has_appointments": true,        // 📅 Reservas de Turnos   | ✅ true: citas online | ❌ false: directo por WhatsApp
-    "has_emergency_button": true,    // 🚨 Urgencias 24 Horas   | ✅ true: botón de emergencias | ❌ false: desactivado
-    "has_portfolio": true,           // 🖼️ Galería Trabajos     | ✅ true: fotos de trabajos | ❌ false: desactivado
+    "has_services": false,            // 🩺 Servicios Ofrecidos  | ✅ true: muestra especialidades | ❌ false: oculta servicios
+    "has_health_plans": false,        // <!> Esto me falta ponerlo a go  📋 Planes y Membresías  | ✅ true: muestra suscripciones | ❌ false: oculta planes
+    "has_appointments": false,        // 📅 Reservas de Turnos   | ✅ true: citas online | ❌ false: directo por WhatsApp
+    "has_emergency_button": false,    // <!> Esto refisarlo Revisarlo GO 🚨 Urgencias 24 Horas   | ✅ true: botón de emergencias | ❌ false: desactivado
+    "has_portfolio": false,           // <!> 🖼️ Galería Trabajos     | ✅ true: fotos de trabajos | ❌ false: desactivado
     "has_locations": true,            // 📍 Ubicación y Mapas    | ✅ true: muestra dirección física y mapa | ❌ false: sin mapa
     "has_hero": true,                 // ✨ Portada Principal    | ✅ true: portada Hero inicial | ❌ false: directo en catálogo
-    "has_floating_bottom_bar": true,  // 📱 Barra Flotante       | ✅ true: barra inferior WhatsApp fijo | ❌ false: menú clásico
-    "has_dividers": true,             // 🌊 Divisores Ondas      | ✅ true: curvas SVG orgánicas | ❌ false: diseño plano
+    "has_floating_bottom_bar": false,  // <!> 📱 Barra Flotante       | ✅ true: barra inferior WhatsApp fijo | ❌ false: menú clásico
+    "has_dividers": false,             // 🌊 Divisores Ondas      | ✅ true: curvas SVG orgánicas | ❌ false: diseño plano
     "has_background_animation": false,// 🎬 Animación 3D Fondo   | ✅ true: video WebM interactivo | ❌ false: sin animación
-    "has_about": true                 // ℹ️ Sobre Nosotros       | ✅ true: sección institucional | ❌ false: oculta
+    "has_about": false                 // ℹ️ Sobre Nosotros       | ✅ true: sección institucional | ❌ false: oculta
   },
+
 
   // Contenido de la sección de portada (Hero)
   "hero": {
-    "title_image_url": "/tenant/hero-title1.png",
-    "title_html": "Descubre las mejores <span class='text-vete-primary'>Lecturas</span>",
-    "description": "Tu librería de confianza con una cuidada selección de libros, novedades editoriales y asesoramiento personalizado.",
+    // "title_image_url": "/tenant/hero-title1.png",
+    "title_html": "Alquiler de vajilla y <span class='text-vete-primary'>Decoración</span>",
+    "description": "Transformá tu celebración en un evento único. Ofrecemos mobiliario, cristalería y ambientación integral. Armá tu pedido y consultanos al instante por WhatsApp.",
     "has_section_dividers": false
   },
 
@@ -87,29 +88,36 @@
     "admin_phone": "091226327",
     "emergency_phone": "",
     "whatsapp_country_code": "598",
-    "email": "contacto@northcode-uy.com",
-    "city_label": "Artigas, Uruguay",
+    "email": "",
+    "city_label": "Salto, Uruguay",
     "address": "Diegolama 1080, Salto",
     "google_maps_url": "",
     "google_maps_direct_url": "",
+
     "schedule": {
-      "weekdays": "Lunes a Viernes: 09:00 – 19:00",
+      "weekdays": "Sabados: 09:00 – 13:00",
       "saturdays": "Lunes a Viernes 9:00 a 13:30 y 17:00 a 22:00"
     },
     "social_networks": {
       "instagram": "https://www.instagram.com/decoenfamilia.byf/",
-      "facebook": "https://www.facebook.com/people/Decoenfamiliabyf/100046447721845/",
-      "tiktok": "https://www.tiktok.com/"
+      "facebook": "https://www.facebook.com/people/Decoenfamiliabyf/100046447721845/"
+      // "tiktok": "https://www.tiktok.com/"
     }
   },
 
-  // Cuentas bancarias soportadas
+  // Cuentas bancarias soportadas <!> Actualizarcon los datos reales 
   "bank_accounts": [
     {
       "bank_name": "BROU",
       "currency": "UYU",
-      "account_number": "123-456789",
-      "beneficiary": "Titular de la cuenta"
+      "account_number": "001774199-00001",
+      "beneficiary": "Flavia Esponda"
+    },
+    {
+      "bank_name": "Prex",
+      "currency": "UYU",
+      "account_number": "63785",
+      "beneficiary": "Flavia Esponda (Cédula: 4.749.323/8)"
     }
   ],
 
@@ -134,8 +142,8 @@
 
   // Sección de Ubicación
   "location_section": {
-    "title_image_url": "/tenant/location-title1.png",
+    // "title_image_url": "/tenant/location-title1.png",
     "title_html": "¿<span class='text-vete-text-base'> Dónde estamos</span>?",
-    "description_html": "Visítanos en nuestro local comercial."
+    "description_html": "Visítanos por cualquier consulta personal ."
   }
 }

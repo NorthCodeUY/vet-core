@@ -23,10 +23,10 @@ interface PedidoDrawerProps {
   isOpen: boolean;    // Controla la visibilidad del drawer.
   onClose: () => void; // Función para cerrar el drawer.
 }
-  
+
 /**
  * Propiedades para el sub-componente `DrawerHeader`.
- * 
+ *
  * @interface DrawerHeaderProps
  * @property {number} itemCount - Cantidad total consolidada de productos en el pedido para el badge numérico.
  * @property {function(): void} onClose - Callback disparador para alternar el estado y cerrar la vista del drawer.
@@ -39,7 +39,7 @@ interface DrawerHeaderProps {
 
 /**
  * Barra superior de navegación y marca para el Drawer de Pedidos (`DrawerHeader`).
- * 
+ *
  * Renderiza de forma completamente dinámica la identidad corporativa del tenant activo
  * obtenida desde `useConfig()`, evitando acoplamientos a nombres comerciales específicos.
  *
@@ -49,7 +49,7 @@ interface DrawerHeaderProps {
  */
 const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
   const { config } = useConfig();
-  
+
   // Extraemos el nombre del comercio (Ej: "Ecopercha" o "Veterinaria Beltramelli")
   const businessName = config?.business_name || 'Comercio';
 
@@ -61,7 +61,7 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
       items-center                 /* Centrado vertical */
       justify-between              /* Separa identidad de botón cerrar */
       overflow-hidden              /* Corta el pasto que sobresalga */
-      
+
       /* --- Dimensiones --- */
       p-5                          /* Padding interno generoso */
       min-h-[100px]                /* Altura mínima para lucir el diseño */
@@ -69,7 +69,7 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
       /* --- Colores --- */
       bg-vete-secondary            /* Fondo secundario de la marca */
     `}>
-      {/* --- FONDO DE PASTO INVERTIDO --- */}
+      {/* --- FONDO diriegido a nav.png --- */}
       <img
         src="/tenant/nav.png"
         alt=""
@@ -83,11 +83,11 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
 
           /* --- Dimensiones --- */
           w-full h-full                /* Cubre todo el header */
-          
+
           /* --- Estilo --- */
           object-cover                 /* No deforma la imagen */
           opacity-35                   /* Transparencia sutil para no tapar texto */
-          
+
           /* --- Transformación --- */
           scale-y-[-1]                 /* EFECTO ESPEJO: Puntas hacia abajo */
         `}
@@ -96,12 +96,20 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
       {/* --- IDENTIDAD VISUAL DINÁMICA (Logo + Nombre Comercial) --- */}
       <div className="relative z-10 flex items-center gap-3">
         {/* Logo de la Empresa */}
-        <img 
-          src={config?.branding?.logo_url || '/tenant/logo.png'} 
-          alt={`Logo ${businessName}`} 
-          className="w-10 h-10 object-contain shrink-0" 
+        <img
+          src={config?.branding?.logo_url || '/tenant/logo.png'}
+          alt={`Logo ${businessName}`}
+          className="w-10 h-10 object-contain shrink-0"
         />
-        
+
+
+
+
+
+
+
+
+        {/* <!> Esto me gustaria sacar la parte de color para aufera en el archivo config.json  lo que busco es sacar la parte de teto para afuera asi puedo modificar  ya saca el texto   */}
         {/* Nombre del Comercio Dinámico (Agnóstico a cualquier tenant) */}
         <div className={`
           relative z-10
@@ -116,7 +124,9 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
             tracking-widest
             opacity-75
           `}>
+{/* <!> esto sacalo para afuera por el tema de el idioma El tema es que tengo es que de a poco tengo que ver como aser porque el proycto dentro de poco deberia tener idimoa portuges y espaniol asi que debo empes como armo eso  */}
             Su Pedido en
+
           </span>
           <span className={`
             text-lg
@@ -129,6 +139,13 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
           </span>
         </div>
 
+
+
+
+
+
+
+
         {/* Badge de Cantidad */}
         <div className={`
           /* --- Posición --- */
@@ -138,7 +155,7 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
           /* --- Colores --- */
           bg-vete-primary              /* Color primario de marca */
           /* --- Estilo --- */
-          rounded-full 
+          rounded-full
           shadow-lg
         `}>
           <ShoppingCart size={12} className="text-white" />
@@ -147,25 +164,26 @@ const DrawerHeader: React.FC<DrawerHeaderProps> = ({ itemCount, onClose }) => {
       </div>
 
       {/* --- BOTÓN CERRAR --- */}
-      <button 
-        onClick={onClose} 
+      <button
+        onClick={onClose}
         className={`
           /* --- Posición --- */
           relative z-10
-          flex items-center justify-center
-          
+          flex items-center 
+          justify-center
+
           /* --- Dimensiones --- */
           w-10 h-10
           p-2
 
           /* --- Colores --- */
           bg-vete-secondary
-          text-vete-surface
-          
+          text-red-400
+
           /* --- Estilo --- */
           rounded-full
           shadow-lg
-          
+
           /* --- Animación --- */
           hover:bg-vete-primary
           active:scale-90
@@ -223,24 +241,24 @@ const DrawerContent = ({ pedido }: { pedido: any[] }) => (
 
 /**
  * Contenedor Maestro del Carrito de Compras (`PedidoDrawer`).
- * 
+ *
  * Componente orquestador que gestiona la visualización lateral (Drawer) del pedido.
- * Centraliza la interacción con la fachada `usePedidoStore`, coordina la lista de productos 
- * seleccionados, el cálculo reactivo de subtotales, la selección del método de pago, 
+ * Centraliza la interacción con la fachada `usePedidoStore`, coordina la lista de productos
+ * seleccionados, el cálculo reactivo de subtotales, la selección del método de pago,
  * la dirección de entrega y los modales de confirmación.
  *
  * @component
  * @param {PedidoDrawerProps} props - Propiedades de control de visibilidad.
  * @param {boolean} props.isOpen - Bandera que determina si el menú lateral está visible o colapsado.
  * @param {function(): void} props.onClose - Callback para cerrar el menú lateral y ocultar el overlay.
- * 
+ *
  * @returns {JSX.Element} Panel lateral deslizable (Off-canvas) con el flujo completo de compra.
  */
 export const PedidoDrawer = ({ isOpen, onClose }: PedidoDrawerProps) => {
   const { pedido, total, itemCount, clearPedido } = usePedidoStore();
 
   /* =============================================================================
-     ESTADOS LOCALES: GESTIÓN DE DIRECCIONES Y MODALES <!> Aca abajo debe aver sluno que no estoy usando por el tema de las direcicones 
+     ESTADOS LOCALES: GESTIÓN DE DIRECCIONES Y MODALES <!> Aca abajo debe aver sluno que no estoy usando por el tema de las direcicones
      ============================================================================= */
 
 
@@ -259,25 +277,25 @@ export const PedidoDrawer = ({ isOpen, onClose }: PedidoDrawerProps) => {
   const [isClearCartModalOpen, setIsClearCartModalOpen] = useState(false);     /* Visibilidad del modal para vaciar carrito */
   const [isDeleteAddressModalOpen, setIsDeleteAddressModalOpen] = useState(false); /* Visibilidad del modal para borrar dirección */
   const [addressIdToDelete, setAddressIdToDelete] = useState<string | null>(null); /* Referencia temporal del ID a eliminar */
-  
+
 
   return ( // Retorno Componente --------------------------------------------------------------------------------------
     <>
       <div onClick={onClose} className={`fixed inset-0 z-[150] bg-vete-overlay/60 backdrop-blur-sm transition-opacity ${isOpen ? 'opacity-100 visible' : 'opacity-0 invisible'}`} />
-      
+
       <aside className={`fixed top-0 right-0 z-[160] flex flex-col h-full w-full max-w-md bg-vete-surface shadow-2xl transition-transform duration-500 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        
+
         {/* Menu superior de la interface */}
         <DrawerHeader itemCount={itemCount} onClose={onClose} />
-        
+
         {/* Contenido del drawer: lista de productos */}
         <DrawerContent pedido={pedido} />
 
-        
+
 
         {/* Footer con el nuevo componente colapsable */}
-        <PedidoFooterCollapsible 
-          onClearCart={() => setIsClearCartModalOpen(true)} 
+        <PedidoFooterCollapsible
+          onClearCart={() => setIsClearCartModalOpen(true)}
         />
 
 
@@ -295,7 +313,7 @@ export const PedidoDrawer = ({ isOpen, onClose }: PedidoDrawerProps) => {
         message="¿Estás seguro de que deseas eliminar todos los productos del carrito?"
         confirmButtonText="Vaciar carrito"
         confirmButtonColor="red"
-        icon={<Trash2 size={24} />} 
+        icon={<Trash2 size={24} />}
       />
     </>
   );

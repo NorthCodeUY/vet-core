@@ -1203,14 +1203,14 @@ _Adjuntaré el comprobante por este medio._`,t}},{id:PAYMENT_METHOD_IDS.TARJETA,
               transition-all
               active:scale-[0.98]
               disabled:opacity-40
-            `,children:[(0,import_jsx_runtime.jsx)(`span`,{children:`Confirmar Pedido`}),(0,import_jsx_runtime.jsx)(Send,{size:15})]})]})]})]})};var DrawerHeader=({itemCount:e,onClose:t})=>{let{config:n}=useConfig(),r=n?.business_name||`Comercio`;return(0,import_jsx_runtime.jsxs)(`div`,{className:`
+            `,children:[(0,import_jsx_runtime.jsx)(`span`,{children:`Confirmar Pedido`}),(0,import_jsx_runtime.jsx)(Send,{size:15})]})]})]})]})};var DrawerHeader=({itemCount:e,onClose:t})=>{let{config:n}=useConfig(),r=n?.business_name||`Comercio`,i=n?.custom_messages?.cart_header_subtitle||`Su Pedido en`;return(0,import_jsx_runtime.jsxs)(`div`,{className:`
       /* --- Posición --- */
       relative                     /* Base para el fondo de pasto absoluto */
       flex                         /* Contenedor flexible */
       items-center                 /* Centrado vertical */
       justify-between              /* Separa identidad de botón cerrar */
       overflow-hidden              /* Corta el pasto que sobresalga */
-      
+
       /* --- Dimensiones --- */
       p-5                          /* Padding interno generoso */
       min-h-[100px]                /* Altura mínima para lucir el diseño */
@@ -1238,30 +1238,19 @@ _Adjuntaré el comprobante por este medio._`,t}},{id:PAYMENT_METHOD_IDS.TARJETA,
           relative z-10
           flex flex-col
           leading-tight
-          text-vete-surface
+          text-vete-base
         `,children:[(0,import_jsx_runtime.jsx)(`span`,{className:`
             text-[9px]
             font-bold
             uppercase
             tracking-widest
             opacity-75
-          `,children:`Su Pedido en`}),(0,import_jsx_runtime.jsxs)(`span`,{className:`
+          `,children:i}),(0,import_jsx_runtime.jsxs)(`span`,{className:`
             text-lg
             font-black
             uppercase
             tracking-tight
-            text-vete-surface
-          `,children:[r,(0,import_jsx_runtime.jsx)(`span`,{className:`text-vete-primary`,children:`.`})]})]}),(0,import_jsx_runtime.jsxs)(`div`,{className:`
-          /* --- Posición --- */
-          flex items-center gap-1.5
-          /* --- Dimensiones --- */
-          ml-2 px-2.5 py-1
-          /* --- Colores --- */
-          bg-vete-primary              /* Color primario de marca */
-          /* --- Estilo --- */
-          rounded-full 
-          shadow-lg
-        `,children:[(0,import_jsx_runtime.jsx)(ShoppingCart,{size:12,className:`text-white`}),(0,import_jsx_runtime.jsx)(`span`,{className:`text-[13px] font-black text-white`,children:e})]})]}),(0,import_jsx_runtime.jsx)(`button`,{onClick:t,className:`
+          `,children:[r,(0,import_jsx_runtime.jsx)(`span`,{className:`text-vete-primary`,children:`.`})]})]})]}),(0,import_jsx_runtime.jsx)(`button`,{onClick:t,className:`
           /* --- Posición --- */
           relative z-10
           flex items-center justify-center
@@ -1271,7 +1260,7 @@ _Adjuntaré el comprobante por este medio._`,t}},{id:PAYMENT_METHOD_IDS.TARJETA,
           p-2
 
           /* --- Colores --- */
-          bg-vete-secondary
+          bg-red-400
           text-vete-surface
           
           /* --- Estilo --- */
@@ -1290,7 +1279,7 @@ _Adjuntaré el comprobante por este medio._`,t}},{id:PAYMENT_METHOD_IDS.TARJETA,
     p-4
     /* --- Colores --- */
     bg-vete-dark
-  `,children:e.length===0?(0,import_jsx_runtime.jsxs)(`div`,{className:`flex flex-col items-center justify-center h-full text-vete-text-muted gap-4`,children:[(0,import_jsx_runtime.jsx)(Package,{size:64,className:`opacity-20`}),(0,import_jsx_runtime.jsx)(`p`,{className:`font-bold italic`,children:`Tu carrito está vacío`})]}):(0,import_jsx_runtime.jsx)(`div`,{className:`flex flex-col gap-3`,children:e.map(e=>(0,import_jsx_runtime.jsx)(PedidoItemRow,{item:e},e.producto.prod_id))})});const PedidoDrawer=({isOpen:e,onClose:t})=>{let{pedido:n,total:r,itemCount:i,clearPedido:a}=usePedidoStore(),[o,s]=(0,import_react.useState)(`efectivo`),[c,l]=(0,import_react.useState)(`UYU`),[u,d]=(0,import_react.useState)(``),[f,p]=(0,import_react.useState)(``),[m,g]=(0,import_react.useState)(!1),[_,y]=(0,import_react.useState)(null),[b,x]=(0,import_react.useState)(!1),[S,C]=(0,import_react.useState)(!1),[T,E]=(0,import_react.useState)(null);return(0,import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment,{children:[(0,import_jsx_runtime.jsx)(`div`,{onClick:t,className:`fixed inset-0 z-[150] bg-vete-overlay/60 backdrop-blur-sm transition-opacity ${e?`opacity-100 visible`:`opacity-0 invisible`}`}),(0,import_jsx_runtime.jsxs)(`aside`,{className:`fixed top-0 right-0 z-[160] flex flex-col h-full w-full max-w-md bg-vete-surface shadow-2xl transition-transform duration-500 ${e?`translate-x-0`:`translate-x-full`}`,children:[(0,import_jsx_runtime.jsx)(DrawerHeader,{itemCount:i,onClose:t}),(0,import_jsx_runtime.jsx)(DrawerContent,{pedido:n}),(0,import_jsx_runtime.jsx)(PedidoFooterCollapsible,{onClearCart:()=>x(!0)})]}),(0,import_jsx_runtime.jsx)(ConfirmationModal,{isOpen:b,onClose:()=>x(!1),onConfirm:()=>{a(),x(!1)},title:`Vaciar Carrito`,message:`¿Estás seguro de que deseas eliminar todos los productos del carrito?`,confirmButtonText:`Vaciar carrito`,confirmButtonColor:`red`,icon:(0,import_jsx_runtime.jsx)(Trash2,{size:24})})]})};var NavLink=({href:e,label:t,iconImageUrl:n,fallbackIcon:r,onClick:i,className:a=``})=>(0,import_jsx_runtime.jsxs)(`a`,{href:e,onClick:i,className:`
+  `,children:e.length===0?(0,import_jsx_runtime.jsxs)(`div`,{className:`flex flex-col items-center justify-center h-full text-vete-text-muted gap-4`,children:[(0,import_jsx_runtime.jsx)(Package,{size:64,className:`opacity-20`}),(0,import_jsx_runtime.jsx)(`p`,{className:`font-bold italic`,children:`Tu carrito está vacío`})]}):(0,import_jsx_runtime.jsx)(`div`,{className:`flex flex-col gap-3`,children:e.map(e=>(0,import_jsx_runtime.jsx)(PedidoItemRow,{item:e},e.producto.prod_id))})});const PedidoDrawer=({isOpen:e,onClose:t})=>{let{pedido:n,itemCount:r,clearPedido:i}=usePedidoStore(),[a,o]=(0,import_react.useState)(!1);return(0,import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment,{children:[(0,import_jsx_runtime.jsx)(`div`,{onClick:t,className:`fixed inset-0 z-[150] bg-vete-overlay/60 backdrop-blur-sm transition-opacity ${e?`opacity-100 visible`:`opacity-0 invisible`}`}),(0,import_jsx_runtime.jsxs)(`aside`,{className:`fixed top-0 right-0 z-[160] flex flex-col h-full w-full max-w-md bg-vete-surface shadow-2xl transition-transform duration-500 ${e?`translate-x-0`:`translate-x-full`}`,children:[(0,import_jsx_runtime.jsx)(DrawerHeader,{itemCount:r,onClose:t}),(0,import_jsx_runtime.jsx)(DrawerContent,{pedido:n}),(0,import_jsx_runtime.jsx)(PedidoFooterCollapsible,{onClearCart:()=>o(!0)})]}),(0,import_jsx_runtime.jsx)(ConfirmationModal,{isOpen:a,onClose:()=>o(!1),onConfirm:()=>{i(),o(!1)},title:`Vaciar Carrito`,message:`¿Estás seguro de que deseas eliminar todos los productos del carrito?`,confirmButtonText:`Vaciar carrito`,confirmButtonColor:`red`,icon:(0,import_jsx_runtime.jsx)(Trash2,{size:24})})]})};var NavLink=({href:e,label:t,iconImageUrl:n,fallbackIcon:r,onClick:i,className:a=``})=>(0,import_jsx_runtime.jsxs)(`a`,{href:e,onClick:i,className:`
       /* --- Posición --- */
       flex                         /* Layout flexible en línea */
       items-center                 /* Centrado vertical */

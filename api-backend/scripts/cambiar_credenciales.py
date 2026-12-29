@@ -66,7 +66,7 @@ def main() -> None:
     from sqlalchemy.orm import sessionmaker
     import app.models  # noqa: F401
     from app.database import engine
-    from app.repositories.user_repo import find_users_by_identifier, update_user_credentials
+    from app.repositories   .user_repo import find_users_by_identifier, update_user_credentials
 
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = SessionLocal()

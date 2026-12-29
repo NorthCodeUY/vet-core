@@ -177,21 +177,6 @@ export interface ServicesSectionConfig {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
  
 /**
  * Elemento multimedia asociado a un trabajo realizado.
@@ -238,76 +223,6 @@ export interface PortfolioSectionConfig {
   description: string;
   items: PortfolioItem[];
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 /**
@@ -480,6 +395,7 @@ export interface PaymentMethodsConfig {
  */
 
 export interface CustomMessagesConfig {
+  cart_header_subtitle?: string;
   whatsapp_contact_label: string;
   whatsapp_order_prefix: string;
   cash_payment_note: string;

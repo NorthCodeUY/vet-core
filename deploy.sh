@@ -4,7 +4,7 @@
 #!/bin/bash
 # Uso:
 #   ./deploy.sh <cliente>                       -> Levanta todo el cliente (sin recompilar)
-#   ./deploy.sh <cliente> --build               -> Recompila y levanta todo el cliente
+#   go              -> Recompila y levanta todo el cliente
 #   ./deploy.sh <cliente> web --build           -> Recompila y levanta SOLO 'web'
 #   ./deploy.sh <cliente> admin backend --build -> Recompila y levanta SOLO 'admin' y 'backend'
 #   ./deploy.sh <cliente> admin                 -> Actualiza SOLO 'admin' con la imagen ya compilada

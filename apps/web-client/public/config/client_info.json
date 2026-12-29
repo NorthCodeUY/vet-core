@@ -1,4 +1,4 @@
-// clients/_template/config.json
+// clients/deco-familia/config.json
 
 
 {
@@ -9,7 +9,7 @@
   "id": "deco-familia",
 
   // Nombre comercial que se muestra en títulos de pestaña, header y pie de página
-  "business_name": "Deco en Familia",
+  "business_name": "Deco en Famia",
 
   // Eslogan institucional con formato segmentado
   "slogan": {
@@ -23,12 +23,12 @@
   // Valores estrictamente en formato Hexadecimal (#RRGGBB).
   // ===========================================================================
   "theme": {
-    "primary": "#bb891b",
-    "primary_hover": "#e3db0d",
+    "primary": "#97701c",
+    "primary_hover": "#36290d",
     "secondary": "#f6cdf9",
     "tertiary": "#1FAF38",
-    "dark": "#ffffff",
-    "surface": "#FFFFFF",
+    "dark": "#f4e1f0",
+    "surface": "#ffffff",
     "soft": "#DBECD5",
     "overlay": "#000000",
     "text_base": "#000000",
@@ -95,8 +95,8 @@
     "google_maps_direct_url": "",
 
     "schedule": {
-      "weekdays": "Sabados: 09:00 – 13:00",
-      "saturdays": "Lunes a Viernes 9:00 a 13:30 y 17:00 a 22:00"
+      "weekdays": "Sabados: 09:00 – 13:00", // <!> esto tambien 
+      "saturdays": "Lunes a Viernes 9:00 a 13:30 y 17:00 a 22:00" // <!> Arreglar esto 
     },
     "social_networks": {
       "instagram": "https://www.instagram.com/decoenfamilia.byf/",
@@ -131,6 +131,7 @@
 
   // Plantillas de texto para mensajes de WhatsApp
   "custom_messages": {
+    "cart_header_subtitle": "Su Pedido en", 
     "whatsapp_contact_label": "Consultar por WhatsApp",
     "whatsapp_order_prefix": "NUEVO PEDIDO WEB",
     "cash_payment_note": "Pago en efectivo",

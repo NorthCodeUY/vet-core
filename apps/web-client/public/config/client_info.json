@@ -1,127 +1,130 @@
-// clients/deco-familia/config.json
-
+//clietes/ecopercah/config.json
 
 {
-  // Control de versión del esquema de configuración
   "_version": "1.0.0",
-
-  // Identificador único del cliente (usado para logs y cabeceras de API)
-  "id": "deco-familia",
-
-  // Nombre comercial que se muestra en títulos de pestaña, header y pie de página
-  "business_name": "Deco en Famia",
-
-  // Eslogan institucional con formato segmentado
+  "id": "ecopercha",
+  "business_name": "EcoPercha",
   "slogan": {
-    "prefix": "Bienvenido a",
-    "highlight": "Nuestro Comercio",
-    "suffix": "en Salto"
+    "prefix": "Moda sustentable y",
+    "highlight": "Prendas Únicas",
+    "suffix": "con estilo"
   },
 
   // ===========================================================================
-  // PALETA DE COLORES MULTI-TENANT (Inyectada dinámicamente en :root del DOM)
-  // Valores estrictamente en formato Hexadecimal (#RRGGBB).
+  // PALETA CROMÁTICA OFICIAL (EcoPercha: Moda Sostenible)
+  // Verde Bosque / Botánico (#13492D) + Verde Hoja / Menta (#52A447)
+  // Alto contraste accesible (WCAG AA), fondos limpios y cero mezclas residuales
   // ===========================================================================
-  "theme": {
-    "primary": "#97701c",
-    "primary_hover": "#36290d",
-    "secondary": "#f6cdf9",
-    "tertiary": "#1FAF38",
-    "dark": "#f4e1f0",
-    "surface": "#ffffff",
-    "soft": "#DBECD5",
-    "overlay": "#000000",
-    "text_base": "#000000",
-    "text_muted": "#64748B",
-    "border_subtle": "#E2E8F0",
-    "error": "#DC2626"
+
+
+"theme": {
+    // 1. MARCA & ACCIONES PRINCIPALES
+    "primary": "#13492d",          // Verde bosque característico (Botón "Comprar", "Agregar al Carrito" y precios)
+    "primary_hover": "#330000",    // Rojo oscuro / borravino profundo al pasar el cursor (Hover)
+    "secondary": "#e6bcb7",        // Rosa pastel suave para badges secundarios, chips y detalles sutiles
+    "tertiary": "#25D366",         // Canal WhatsApp oficial (Verde Meta)
+
+    // 2. FONDOS & ESTRUCTURA
+    "dark": "#ffd6d6",             // Rosa claro cálido para bloques estructurales y fondos destacados
+    "surface": "#ffffff",          // Blanco puro para tarjetas de prendas, modales e inputs
+    "soft": "#c7ccc9",             // Verde bosque de soporte visual para componentes pasivos
+    "overlay": "#000000",          // Oscurecimiento de fondo (Backdrop) para modales y carrito
+
+    // 3. JERARQUÍA TIPOGRÁFICA
+    "text_base": "#000000",        // Negro sólido para títulos principales y texto de lectura
+    "text_muted": "#000000",       // Negro para subtítulos, descripciones y precios de lista
+
+    // 4. BORDES & ESTADOS
+    "border_subtle": "#D5E3E6",    // Gris azulado suave para bordes de tarjeta y líneas divisorias
+    "error": "#E53E3E"             // Rojo alerta para productos agotados y vaciar carrito
   },
 
-  // Rutas estandarizadas de logotipos e iconos servidos desde /tenant/
+
+
+  // ===========================================================================
+  // IDENTIDAD GRÁFICA & RECURSOS
+  // Los assets deben alojarse en clients/ecopercha/assets/
+  // ===========================================================================
   "branding": {
     "logo_url": "/tenant/logo.png",
-    "hero_animation_url": "/tenant/animations/hero_animation.json",
-    "background_animation_url": "/tenant/barber_pole.webm"
+    "hero_animation_url": "/tenant/animations/hero_animation.json"
   },
 
-  // Selector de variantes de diseño para componentes modulares
+  // ===========================================================================
+  // VARIANTES DE COMPONENTES UI
+  // ===========================================================================
   "ui_variants": {
     "header": "v1",
     "footer": "v1",
-    "product_card": "v2",
+    "product_card": "v2",          // Soporta talles (S, M, L) y estado único de prenda
     "hero": "v1",
-    "portfolio_card": "v1"
+    "maintenance": "v1"
   },
 
   // ===========================================================================
-  // INTERRUPTORES DE ACTIVACIÓN Y MÓDULOS DE INTERFAZ (Feature Flags)
-  // Permite encender o apagar secciones completas sin tocar el código fuente.
+  // FEATURE FLAGS (CONFIGURACIÓN MÍNIMA: SOLO HERO + CATÁLOGO + CARRITO) <!> agregame lso cometarios queiro saber que es 
   // ===========================================================================
   "features": {
-    "is_maintenance": false,          // 🚧 Modo Lanzamiento     | ✅ true: pantalla de construcción | ❌ false: web activa
-    "has_cart": true,                 // 🛒 Carrito de Compras   | ✅ true: activa pedidos por WhatsApp | ❌ false: vitrina informativa
-    "has_products": true,             // 📦 Catálogo Tienda      | ✅ true: activa productos y buscador | ❌ false: oculta tienda
-    "has_services": false,            // 🩺 Servicios Ofrecidos  | ✅ true: muestra especialidades | ❌ false: oculta servicios
-    "has_health_plans": false,        // <!> Esto me falta ponerlo a go  📋 Planes y Membresías  | ✅ true: muestra suscripciones | ❌ false: oculta planes
-    "has_appointments": false,        // 📅 Reservas de Turnos   | ✅ true: citas online | ❌ false: directo por WhatsApp
-    "has_emergency_button": false,    // <!> Esto refisarlo Revisarlo GO 🚨 Urgencias 24 Horas   | ✅ true: botón de emergencias | ❌ false: desactivado
-    "has_portfolio": false,           // <!> 🖼️ Galería Trabajos     | ✅ true: fotos de trabajos | ❌ false: desactivado
-    "has_locations": true,            // 📍 Ubicación y Mapas    | ✅ true: muestra dirección física y mapa | ❌ false: sin mapa
-    "has_hero": true,                 // ✨ Portada Principal    | ✅ true: portada Hero inicial | ❌ false: directo en catálogo
-    "has_floating_bottom_bar": false,  // <!> 📱 Barra Flotante       | ✅ true: barra inferior WhatsApp fijo | ❌ false: menú clásico
-    "has_dividers": false,             // 🌊 Divisores Ondas      | ✅ true: curvas SVG orgánicas | ❌ false: diseño plano
-    "has_background_animation": false,// 🎬 Animación 3D Fondo   | ✅ true: video WebM interactivo | ❌ false: sin animación
-    "has_about": false                 // ℹ️ Sobre Nosotros       | ✅ true: sección institucional | ❌ false: oculta
+    "is_maintenance": false,        // Web activa en producción
+    "has_cart": true,              // 🛒 Carrito de compras y checkout por WhatsApp
+    "has_products": true,          // 📦 Catálogo de ropa con buscador integrado
+    "has_hero": true,              // ✨ Portada principal de bienvenida
+    
+    // Módulos apagados para mantener la interfaz minimalista
+    
+    "has_floating_bottom_bar": false,   // 📱 Barra flotante inferior para acceso rápido al carrito
+    "has_services": false,              // Desactivado (no aplica a tienda de ropa)
+    "has_health_plans": false,          // Desactivado
+    "has_appointments": false,          // Desactivado
+    "has_emergency_button": false,      // Desactivado
+    "has_locations": false,             // Desactivado (solo envíos o retiro coordinado)
+    "has_dividers": false,               // Diseño plano moderno sin ondas vectorialesç
+    "has_about": false                  // ✅ true: muestra la sección Sobre Nosotros | ❌ false: la oculta del DOM
   },
 
-
-  // Contenido de la sección de portada (Hero)
+  // ===========================================================================
+  // PORTADA PRINCIPAL (Hero Section)
+  // ===========================================================================
   "hero": {
-    // "title_image_url": "/tenant/hero-title1.png",
-    "title_html": "Alquiler de vajilla y <span class='text-vete-primary'>Decoración</span>",
-    "description": "Transformá tu celebración en un evento único. Ofrecemos mobiliario, cristalería y ambientación integral. Armá tu pedido y consultanos al instante por WhatsApp.",
+    "title_image_url": null,
+    "title_html": "Renová tu placard con <span class='text-vete-primary'>Moda Circular</span>",
+    "description": "Prendas seleccionadas, calidad premium y consumo consciente. ¡Proba nuestra nueva plataforma de pedidos! Todos los precios son negociables y aceptamos cambios. Estamos lanzando este portal para ofrecerte una experiencia de compra más ágil y cercana. ¡Explorá, elegí y consultanos directamente por WhatsApp!",
     "has_section_dividers": false
   },
 
-  // Datos de contacto, horarios y geolocalización
+  // ===========================================================================
+  // CONTACTO Y CANAL DE ATENCIÓN DIRECTA
+  // ===========================================================================
   "contact": {
-    "admin_phone": "091226327",
+    "admin_phone": "096368021",
     "emergency_phone": "",
     "whatsapp_country_code": "598",
-    "email": "",
-    "city_label": "Salto, Uruguay",
-    "address": "Diegolama 1080, Salto",
+    "email": "contacto@ecopercha.uy",
+    "address": "Showroom / Envíos a todo el país",
     "google_maps_url": "",
     "google_maps_direct_url": "",
-
-    "schedule": {
-      "weekdays": "Sabados: 09:00 – 13:00", // <!> esto tambien 
-      "saturdays": "Lunes a Viernes 9:00 a 13:30 y 17:00 a 22:00" // <!> Arreglar esto 
-    },
     "social_networks": {
-      "instagram": "https://www.instagram.com/decoenfamilia.byf/",
-      "facebook": "https://www.facebook.com/people/Decoenfamiliabyf/100046447721845/"
-      // "tiktok": "https://www.tiktok.com/"
+      "instagram": "",
+      "facebook": "",
+      "tiktok": ""
     }
   },
 
-  // Cuentas bancarias soportadas <!> Actualizarcon los datos reales 
+  // ===========================================================================
+  // CUENTAS BANCARIAS PARA TRANSFERENCIA  <!> Aca tengo que cambiar 
+  // ===========================================================================
   "bank_accounts": [
-    {
-      "bank_name": "BROU",
-      "currency": "UYU",
-      "account_number": "001774199-00001",
-      "beneficiary": "Flavia Esponda"
-    },
     {
       "bank_name": "Prex",
       "currency": "UYU",
-      "account_number": "63785",
-      "beneficiary": "Flavia Esponda (Cédula: 4.749.323/8)"
+      "account_number": "19513183",
+      "beneficiary": "Ary Gimenez"
     }
   ],
 
-  // Formas de pago soportadas
+  // ===========================================================================
+  // FORMAS DE COBRO HABILITADAS
+  // ===========================================================================
   "payment_methods": {
     "efectivo": true,
     "transferencia": true,
@@ -129,22 +132,16 @@
     "mercadopago": false
   },
 
-  // Plantillas de texto para mensajes de WhatsApp
+  // ===========================================================================
+  // MENSAJES PREDEFINIDOS PARA WHATSAPP
+  // ===========================================================================
   "custom_messages": {
-    "cart_header_subtitle": "Su Pedido en", 
-    "whatsapp_contact_label": "Consultar por WhatsApp",
-    "whatsapp_order_prefix": "NUEVO PEDIDO WEB",
-    "cash_payment_note": "Pago en efectivo",
+    "whatsapp_contact_label": "Consultar",
+    "whatsapp_order_prefix": "PEDIDO ECOPERCHA",
+    "product_unavailable_label": "Vendida",
+    "product_unavailable_btn": "Prenda no disponible",
+    "cash_payment_note": "Pago en efectivo al recibir",
     "pos_payment_note": "Pago con tarjeta",
-    "transfer_note": "Transferencia bancaria",
-    "product_unavailable_label": "Agotado",
-    "product_unavailable_btn": "Consultar reposición"
-  },
-
-  // Sección de Ubicación
-  "location_section": {
-    // "title_image_url": "/tenant/location-title1.png",
-    "title_html": "¿<span class='text-vete-text-base'> Dónde estamos</span>?",
-    "description_html": "Visítanos por cualquier consulta personal ."
+    "transfer_note": "Adjuntaré comprobante de transferencia"
   }
 }
